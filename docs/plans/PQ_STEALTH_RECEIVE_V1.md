@@ -256,7 +256,7 @@ Two viable approaches:
 - Simplest initial implementation and no custom HD derivation.
 - Risk: a backup made before invoice creation cannot recover that invoice unless the wallet has a separate automatic backup/secure storage sync.
 
-**B. Deterministic per-invoice derivation from wallet MasterSeed (recommended for review)**
+**B. Deterministic per-invoice derivation from wallet MasterSeed (future option)**
 - Derive a **48-byte child MasterSeed** from the encrypted wallet MasterSeed using HKDF-SHA3-512. The existing public `derive_keypair_from_seed` API expects a 48-byte MasterSeed; it does not accept a 32-byte raw key-generation seed.
 - Use a distinct, versioned info string such as `qaspa.pq.invoice.v1`, plus the canonical network ID, account ID, suite ID and a monotonically increasing invoice index, with unambiguous length-prefix encoding.
 - Construct a zeroizing `MasterSeed` from the 48-byte child output and call `derive_keypair_from_master_seed`. Alternatively, expose a reviewed public helper for deriving directly from a 32-byte ML-DSA keygen seed, but do not pass 32 bytes to the current 48-byte API.
@@ -264,9 +264,9 @@ Two viable approaches:
 - Backups must preserve the counter and invoice lifecycle; restore must rescan the derivation range and recover all issued-but-unspent invoices.
 - Domain separation must ensure invoice keys cannot collide with the existing ML-DSA master, delegation, direct address or future payment-code key domains.
 
-Option B improves recovery and pool batch generation but adds derivation protocol and counter rollback complexity. It must not be implemented by reusing the current fixed `derive_keypair_from_master_seed` unchanged, because that returns the same keypair each time. The KDF info, index encoding and network/account binding must be normative and tested with cross-language vectors.
+Option B improves deterministic recovery and pool batch generation but adds derivation protocol and counter rollback complexity. The current `MasterSeed` derivation is deterministic but returns one keypair for a given seed; it must not be reused unchanged for every invoice. The KDF info, index encoding and network/account binding must be normative and tested with cross-language vectors.
 
-**Owner decision:** choose A for the smallest implementation, or B for stronger deterministic recovery/batch generation. Recommendation: B only if the wallet can persist a rollback-safe monotonic counter and recovery scan; otherwise A with automatic encrypted backup after every invoice is safer than an incomplete HD scheme.
+**MVP recommendation:** A — random per-invoice keypair persisted in encrypted wallet storage, with an automatic wallet backup/journal update before invoice export. This avoids introducing a new HD derivation protocol and counter semantics into the first mainnet release. Choose B only if backup/recovery and rollback-safe index management are implemented and tested; otherwise a rolled-back counter or stale backup can cause invoice-key reuse or loss.
 
 
 
@@ -705,6 +705,7 @@ Inspected current source at the reviewed base commit `d32b0316c63b20b87f9bd3341f
 - [`wallet/keys/src/keypair_mldsa.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/wallet/keys/src/keypair_mldsa.rs): ML-DSA key generation and direct address construction exist, but the normal wallet transaction signer is not an ML-DSA signer.
 - [`wallet/core/src/tx/generator/signer.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/wallet/core/src/tx/generator/signer.rs): standard signer stores 32-byte secp256k1 private keys and calls the legacy `sign_with_multiple_v2`; it does not sign ML-DSA transaction inputs.
 - [`wallet/core/src/account/variants/mldsa_master.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/wallet/core/src/account/variants/mldsa_master.rs): ML-DSA master account signs master/delegation messages, not ordinary UTXO transaction inputs. A dedicated ML-DSA transaction signer and integration with wallet input selection/signing are required.
+- [`crypto/mldsa/src/master.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/mldsa/src/master.rs): the public deterministic derivation API requires a 48-byte `MasterSeed`, then derives a 32-byte ML-DSA seed using HKDF-SHA3-512 and fixed info `kaspa.mldsa.master`. A per-invoice HD design must first derive a unique 48-byte child MasterSeed with a separate Qaspa invoice domain and unambiguous network/account/index encoding; do not pass a 32-byte output to the existing API.
 - [`mining/src/mempool/check_transaction_standard.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/mining/src/mempool/check_transaction_standard.rs): standard scriptSig cap is 2,500 bytes; direct ML-DSA has a 2,466-byte input estimate and all other classes fall back to 148 bytes.
 - [`consensus/core/src/mass/mod.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/consensus/core/src/mass/mod.rs): actual input size includes 36-byte outpoint, 8-byte script length, script bytes and 8-byte sequence; transient mass is serialized-size based.
 - [`wallet/core/src/tx/mass.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/wallet/core/src/tx/mass.rs): unsigned-signature estimate uses a 66-byte generic signature constant and dust uses a 148-byte input assumption; it needs PQ-specific accounting.
