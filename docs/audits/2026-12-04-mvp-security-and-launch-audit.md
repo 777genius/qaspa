@@ -489,7 +489,7 @@ This is a stronger finding than merely saying that the genesis needs replacement
 
 ### 18.3 Direct ML-DSA coinbase payout does not fit the current coinbase script limit
 
-The standard ML-DSA pay-to-address script is 1,315 bytes (pushdata opcode + 2-byte length + 1,312-byte public key + ML-DSA check opcode). However `MAINNET_PARAMS.coinbase_payload_script_public_key_max_len` is still 150 bytes. The ML-DSA script is therefore too large for the current direct coinbase miner payout field.
+The standard ML-DSA pay-to-address script is 1,316 bytes (pushdata opcode + 2-byte length + 1,312-byte public key + ML-DSA check opcode). However `MAINNET_PARAMS.coinbase_payload_script_public_key_max_len` is still 150 bytes. The ML-DSA script is therefore too large for the current direct coinbase miner payout field.
 
 This makes the earlier “mine a block directly to a PubKeyMLDSA address” plan unproven and likely invalid under current mainnet parameters. Do not simply raise the limit without assessing block/coinbase payload limits and serialization/DoS consequences.
 
@@ -534,7 +534,7 @@ If pool source cannot be recovered quickly, solo Bridge is a narrower launch opt
 Add these explicit P0 gates to the earlier table:
 1. Define and implement a unique Qaspa NetworkType/NetworkId and address prefix; prevent any Qaspa node/wallet from silently connecting to Kaspa.
 2. Replace inherited mainnet genesis and all network identity constants as one reviewed protocol change.
-3. Resolve the 150-byte coinbase miner script limit vs 1,315-byte direct ML-DSA pay-to-address script; prove a compact PQ-safe payout path.
+3. Resolve the 150-byte coinbase miner script limit vs 1,316-byte direct ML-DSA pay-to-address script; prove a compact PQ-safe payout path.
 4. Recover and inspect ignored local `repos/qaspa-pool` before deciding whether a pool can be included in MVP.
 5. Run mainnet-like multi-node E2E using the exact independent Qaspa identity and actual miner payout path, not only `--devnet`.
 
@@ -549,7 +549,7 @@ A more precise wallet finding from `wallet/core/src/account/variants/mldsa_maste
 - The account's purpose and methods are explicitly master anchor / metadata / delegation signing.
 - The generic wallet `Signer` in `wallet/core/src/tx/generator/signer.rs` derives secp256k1 secret keys and calls `sign_with_multiple_v2`; it does not sign ML-DSA.
 - The account implementation does not provide a demonstrated ML-DSA `create_address_private_keys` spend path.
-- Separately, the coinbase script length limit (150 bytes) prevents treating this 1,315-byte direct ML-DSA script as a proven miner payout.
+- Separately, the coinbase script length limit (150 bytes) prevents treating this 1,316-byte direct ML-DSA script as a proven miner payout.
 
 Thus the CLI can create a master account and display a PQ address, but **the end-to-end path “mine to this address → mature → spend with ML-DSA” is not established and appears incomplete**. This is the exact acceptance test, not something to infer from the address display.
 
