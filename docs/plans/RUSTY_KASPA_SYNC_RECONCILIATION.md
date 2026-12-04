@@ -600,6 +600,7 @@ This is a source-confirmed unbounded-allocation pattern. Its exact remote reacha
 3. Test the minimum valid 46-byte key, the maximum valid 10,046-byte key, one byte below/above both bounds, truncated key data and `u32::MAX`.
 4. Add a wRPC integration test that submits a short frame with a huge declared key length and proves the connection receives a bounded protocol error without large allocation, panic or process termination.
 5. Ensure gRPC/WRPC and the custom Rust serializer agree on the maximum cursor length and error behavior.
+6. Audit all other dynamic-length RPC fields (`Vec`, `String`, optional byte arrays and nested collections) against the actual `workflow_serializer`/Borsh decoding path. Do not assume the manual cursor deserializer and generic collection decoders have identical allocation behavior; add a bounded per-message allocation budget where the shared decoder needs it.
 
 **Disposition:** P1, Qaspa-specific API hardening. It does not change consensus rules or the upstream merge selection, but it belongs in the service/RPC qualification work package and must not be lost when reconciling `rpc/core/src/model/message.rs`.
 
