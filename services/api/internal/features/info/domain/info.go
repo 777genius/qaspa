@@ -25,6 +25,7 @@ type NetworkInfo struct {
 	ServerVersion  string
 	IsUtxoIndexed  bool
 	IsSynced       bool
+	NodeStatusKnown bool
 	VirtualDAAScore uint64
 }
 
