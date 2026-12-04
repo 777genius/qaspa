@@ -327,7 +327,7 @@ Do not select a provider or claim “anonymous hosting” as a security control.
 | Fair launch | No premine/founder allocation/hidden fees; publish genesis and schedule | Agreed direction |
 | Mainnet go/no-go | Only after all P0 checks above pass | Not ready |
 
-**Bottom line:** Qaspa has a substantial reusable codebase and good direction for a PQ BlockDAG, but it is not yet a complete, production-qualified quantum-resistant coin. The best path is to narrow scope sharply, make every spendable coin PQ-safe, disable the current Schnorr-based stealth path for MVP, verify the mainnet identity and actual Kaspa ASIC flow, and replace smoke-test PASS with a true multi-node coinbase-to-wallet-to-wallet E2E.
+**Bottom line:** Qaspa has a substantial reusable codebase and good direction for a PQ BlockDAG, but it is not yet a complete, production-qualified quantum-resistant coin. The best path is to narrow scope sharply, settle the owner decision between Strict PQ-only and Mixed mainnet policy, implement the corresponding consensus rules without ambiguity, disable the current Schnorr-based stealth path for PQ claims, verify the mainnet identity and actual Kaspa ASIC flow, and replace smoke-test PASS with a true multi-node coinbase-to-wallet-to-wallet E2E.
 
 
 ## 14. CLI wallet: precise readiness assessment
@@ -392,6 +392,7 @@ Why it matters: it can save us from writing and maintaining ASIC protocol handli
 - First MVP may expose a documented **solo Stratum endpoint** (one payout address per miner/operator) if the bridge path passes qualification.
 - Do not claim “Kaspa miners can mine Qaspa” until at least one real ASIC/software miner has submitted a valid Qaspa block on an isolated Qaspa network.
 - Do not claim pooled mining until share accounting and payouts have been separately implemented and tested.
+- **Independent cryptographic/protocol review is a P0 launch gate:** obtain review by a qualified reviewer independent of the implementation team, publish the reviewed scope and disposition, and resolve or explicitly reject every critical/high finding before Genesis/mainnet launch. AI review and internal E2E do not satisfy this gate.
 - Record the 51%/hashrate concentration risk as an explicit mainnet go/no-go decision; ASIC compatibility means the same external hash market can potentially attack a small Qaspa network.
 
 ### Bridge qualification test
@@ -413,7 +414,7 @@ The following are easy to miss when reviewing modules independently. They must a
 - **One source of truth for network identity:** genesis hash, network ID/magic, address prefix, P2P/RPC/Stratum ports, DNS seeds, data directory, wallet network selection, explorer config, mining bridge config and release metadata must all identify the same Qaspa network.
 - **No accidental Kaspa mainnet fallback:** default CLI server, RPC resolver, node seeds and bridge defaults must not silently connect to Kaspa mainnet or accept Kaspa addresses.
 - **Consensus activation schedule:** every ML-DSA opcode/script version, master/delegation rule and stealth feature must have identical activation parameters on every node. Prefer PQ rules active from genesis; avoid a late activation that creates legacy spendable funds.
-- **No mixed protection loophole:** no alternate script version, coinbase path, multisig path, stealth path or legacy transaction path can spend a UTXO advertised as PQ-protected using Schnorr/ECDSA.
+- **No mixed protection loophole (policy choice must be explicit):** Under **Strict PQ-only**, consensus must reject every non-PQ spendable output at creation (including coinbase/miner outputs) and reject every legacy/non-PQ spend path; mempool policy alone is insufficient. Non-spendable data outputs may be allowed only if they cannot carry spendable value or bypass validation. Under **Mixed**, classical outputs may exist, but the wallet/Explorer must label them as not PQ-protected and product claims must not say every spendable coin is quantum-resistant. The selected policy is an owner decision tracked in [Genesis v1 PQ invoice specification](../plans/PQ_STEALTH_RECEIVE_V1.md); do not silently assume one policy. In either mode, an output labelled PQ-protected must have no alternate Schnorr/ECDSA spend path.
 - **Block/transaction limits:** max script size, max block mass, sig-op accounting, mempool limits, RPC limits, P2P message limits, relay policy and miner template selection must all accommodate PQ key/signature sizes while rejecting oversized DoS payloads.
 - **Wallet key lifecycle:** creation, encryption, backup, restore, password changes, account rotation, watch-only, address reuse and accidental BIP32 account selection must be consistent with the PQ security promise.
 - **Explorer privacy boundary:** public API must not reveal stealth scan keys or falsely offer stealth address history; hide/defer stealth entirely if disabled for MVP.
