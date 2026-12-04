@@ -122,7 +122,7 @@ The inspected workspace manifest declares `ml-dsa = "0.1.0-rc.2"`, while the cur
 
 The currently locked `rc.7` is above those fixed-version boundaries, so these three published advisories do **not** establish that the currently locked build is vulnerable. However, the workspace manifest still advertises the stale `rc.2` prerelease constraint, and the lockfile's `rc.7` resolution is not the same as adopting the stable release line.
 
-As of this review, RustCrypto `ml-dsa 0.1.2` is available and implements final FIPS 204, but its own documentation explicitly says it has **never been independently audited**. Its API has moved to generic `SigningKey<MlDsa44>` / `VerifyingKey<MlDsa44>` types; Qaspa's current wrapper uses the older `generate_keypair`, `try_sign`, `MlDsaLevel`, `PublicKey` and `SecretKey` API. Do not bump the version string blindly.
+As of this review, RustCrypto `ml-dsa 0.1.2` is available and implements final FIPS 204, but its own documentation explicitly says it has **never been independently audited**. Its API has moved to generic `SigningKey<MlDsa44>` / `VerifyingKey<MlDsa44>` types; Qaspa's current wrapper uses the older `generate_keypair`, `try_sign`, `MlDsaLevel`, `PublicKey` and `SecretKey` API. Qaspa's current workspace MSRV is Rust 1.88, while the stable crate requires Rust 1.87, so the declared MSRV is not itself a blocker. Do not bump the version string blindly.
 
 Before Genesis:
 1. Migrate the wrapper to a stable release (currently 0.1.2 or later) in a dedicated PR, or document a reviewed reason to retain the patched rc7 implementation.
