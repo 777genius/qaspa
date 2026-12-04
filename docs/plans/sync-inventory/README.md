@@ -41,7 +41,7 @@ These manifests correct the earlier capped Compare API view. GitHub Compare retu
 
 ## Semantic review progress
 
-The reconciliation addendum records seven bounded source-inspected upstream batches (46 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
+The reconciliation addendum records eight bounded source-inspected upstream batches (52 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
 
 
 The first overlap review batch is recorded in the reconciliation addendum §17. It preserves the Qaspa-specific network identity and mass model, and explicitly rejects a blind copy of upstream Toccata script/mempool limits.
@@ -74,7 +74,7 @@ The seventh upstream review batch covers WASM mempool request compatibility and 
 
 For the concise operational checklist of P0/P1 implementation gates and the distinction between starting Phase 0/1 and starting a specific implementation package, see reconciliation addendum §31.
 
-The ScriptClass overlap review explicitly protects serialized enum discriminants: append PQ key-hash and covenant classes without reordering existing variants; add old-index and Borsh round-trip compatibility vectors (§32).
+The ScriptClass compatibility review explicitly protects serialized enum discriminants: append PQ key-hash and covenant classes without reordering existing variants; add old-index and Borsh round-trip compatibility vectors (§32).
 
 The ScriptClass review in reconciliation addendum §32 concerns a Qaspa-only divergence from the common base; it is deliberately not counted as one of the 141 same-path overlap entries.
 
@@ -91,3 +91,5 @@ The eighth upstream review batch identifies a Qaspa genesis-pruning-point guard 
 The daemon UTXO-propagation test race is also fixed in PR #20: listeners are subscribed before maturity mining, final block/DAA notifications are awaited from both nodes, and stale notifications are drained before fresh propagation checks (§37).
 
 The sixth overlap review batch also covers persistent SMT stability flags, `storageMass`/`covenantId` WASM compatibility and preservation of Qaspa's default stealth-only mempool policy (§39).
+
+The sixth overlap batch covers persistent SMT stability flags, WASM `storageMass`/`covenantId` compatibility, and Qaspa's default stealth-only mempool policy; see reconciliation addendum §39.
