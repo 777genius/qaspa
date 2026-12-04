@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   explorer-e2e:
-    name: Devnet → indexer → PostgreSQL → REST API
+    name: Devnet → indexer → PostgreSQL → API → Explorer browser
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -42,8 +42,37 @@ jobs:
       - name: Start devnet and mining agents
         run: make -C services/e2e-tests/explorer testnet-up
 
-      - name: Run full-stack Explorer E2E
-        run: make -C services/e2e-tests/explorer test
+      - name: Start indexer and REST API
+        run: make -C services/e2e-tests/explorer up
+
+      - name: Run API and database consistency E2E
+        run: make -C services/e2e-tests/explorer test-only
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/explorer/package-lock.json
+
+      - name: Install Explorer dependencies
+        working-directory: services/explorer
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: services/explorer
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser-level Explorer E2E
+        working-directory: services/explorer
+        env:
+          CI: 'true'
+          VITE_API_BASE: http://localhost:8080
+          VITE_SOCKET_URL: http://localhost:8080
+          VITE_NETWORK_ID: devnet
+          VITE_ADDRESS_PREFIX: kaspadev
+          VITE_ENABLE_STEALTH: 'true'
+        run: npm run test:e2e
 
       - name: Collect failure diagnostics
         if: failure()
