@@ -607,3 +607,25 @@ This is a source-confirmed unbounded-allocation pattern. Its exact remote reacha
 ### Updated overlap progress
 
 The existing `rpc/core/src/model/message.rs` overlap disposition now records this additional resource-bound finding. The reviewed-path count remains 22 of 141; this adds a new acceptance gate to one already reviewed path, not a newly reviewed path.
+
+
+## 26. Pool adapter is not yet an independent Qaspa/PQ payout path
+
+The current-master audit update in PR #20 adds a useful, source-grounded qualification of the restored pool. Direct source inspection at Qaspa master `d32b0316` confirms:
+
+- `services/pool/src/network/qaspa-adapter.ts`, blob `41330948ae3ae7f6a34ebf8ea34cb81e19759dca`:
+  - maps `mainnet` to `kaspa:`, `testnet` to `kaspatest:`, and `devnet` to `kaspadev:`;
+  - `isReady()` calls `getServerInfo()` and returns only `info.isSynced`; it does not compare a configured Qaspa genesis hash or immutable chain ID;
+  - `validateAddress()` accepts the stealth-address predicate or checks only the generic prefix and a minimum string length; it does not perform full network-bound address decoding.
+- `services/pool/src/payment-main.ts`, blob `d79c3c4febd4096f290a41f4628edb659d43b604`, conditionally starts the stealth payout processor when `stealthPayoutsEnabled` is enabled.
+- The restored pool README now correctly labels its current adapter as Kaspa-compatible development behavior, not an independent Qaspa chain or a PQ invoice payout path.
+
+**Disposition:** pool payouts must remain disabled/deferred for an independent Qaspa PQ mainnet until the adapter:
+1. uses a unique Qaspa NetworkId/HRP and validates a cryptographic chain identity (genesis hash or immutable chain ID) returned by the node, not merely `isSynced`;
+2. fully decodes and validates destination addresses for the configured network; no prefix/length-only acceptance;
+3. uses the approved one-time ML-DSA key-hash invoice and production PQ signer/mass estimator, not the inherited classical stealth/Schnorr spend path;
+4. proves pool batch reservation, payout idempotency, reorg handling, maturity, fee/mass selection and wallet restore with multi-node E2E.
+
+If the initial MVP uses solo mining through the Stratum Bridge, keep the pool outside that MVP and do not claim pool payout support. If pooled payouts are enabled, this becomes a P0 launch gate.
+
+This finding does not require rewriting the pool now. It prevents the migration plan from treating restored source presence or a successful `isSynced` check as independent-chain/PQ qualification.
