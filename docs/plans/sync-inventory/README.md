@@ -41,7 +41,7 @@ These manifests correct the earlier capped Compare API view. GitHub Compare retu
 
 ## Semantic review progress
 
-The reconciliation addendum records nine bounded source-inspected upstream batches (58 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
+The reconciliation addendum records ten bounded source-inspected upstream batches (64 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
 
 
 The first overlap review batch is recorded in the reconciliation addendum §17. It preserves the Qaspa-specific network identity and mass model, and explicitly rejects a blind copy of upstream Toccata script/mempool limits.
@@ -95,3 +95,5 @@ The sixth overlap review batch also covers persistent SMT stability flags, `stor
 The sixth overlap batch covers persistent SMT stability flags, WASM `storageMass`/`covenantId` compatibility, and Qaspa's default stealth-only mempool policy; see reconciliation addendum §39.
 
 The ninth upstream review batch covers covenant VM stack-extraction/public APIs, WASM covenant-genesis helpers, introspection opcodes and covenant-activation minimal-data policy; see reconciliation addendum §40.
+
+The tenth upstream review batch records the Toccata pre/post script-limit, resource-meter, block-version and activation changes as a single deferred consensus-fork package; see reconciliation addendum §41.
