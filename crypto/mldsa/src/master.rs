@@ -40,6 +40,9 @@ impl MasterSeed {
     }
 
     /// Consumes the seed and returns the inner bytes.
+    ///
+    /// The returned array is raw secret material; the caller must zeroize it
+    /// after use (or immediately wrap it in a zeroizing owner).
     pub fn into_bytes(mut self) -> [u8; MASTER_SEED_LEN] {
         let mut out = [0u8; MASTER_SEED_LEN];
         out.copy_from_slice(&self.bytes);
