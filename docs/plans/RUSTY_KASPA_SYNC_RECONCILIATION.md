@@ -475,3 +475,18 @@ At the latest live refresh:
 - PR #20 has no independent review or review threads at that check.
 
 **Migration-plan disposition:** preserve this as a separate P1 services-security work package and require it before public API exposure. It does not change Qaspa consensus/Genesis and does not make the API production-ready: Kaspad connectivity/readiness, TLS/private-network gRPC, CORS, service E2E and chain identity remain separate gates.
+
+
+## 21. Qaspa service-restoration baseline review
+
+The two Qaspa-side commits that establish the post-restore baseline are now reviewed in the commit ledger:
+
+- `c29980a4` is the owner-authored restoration checkpoint for the API, Explorer, indexer, socket, pool, faucet and E2E sources. Its PR #17 record describes checksum-verified bundles for three upstream histories and a separate recovery archive for local-only branches, stashes, worktrees and original files. Four workflows / 12 jobs were reported PASS for that restoration checkpoint; pool/faucet remain manual, and full devnet/ASIC/payout/mainnet qualification was explicitly not claimed.
+- `d32b0316` is the signed two-parent merge of the pre-restore master `e671e737` and restoration checkpoint `c29980a4`. It is the post-restore Qaspa baseline used by this plan's inventories and source evidence.
+
+Disposition: preserve the restoration and provenance artifacts; do not repeat the old assumption that service source is missing. The separate service audit/security PR #20 now uses this post-restore baseline.
+
+### Updated commit ledger progress
+
+- 34 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 335 rows remain unreviewed.
