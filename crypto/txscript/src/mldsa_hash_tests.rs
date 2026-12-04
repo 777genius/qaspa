@@ -20,6 +20,7 @@ use smallvec::SmallVec;
 use crate::caches::Cache;
 use crate::opcodes::codes;
 use crate::script_builder::ScriptBuilder;
+use crate::script_class::ScriptClass;
 use crate::{TxScriptEngine, TxScriptError};
 
 fn key_hash_output_script(public_key: &[u8]) -> Vec<u8> {
@@ -62,6 +63,22 @@ fn execute_spend(
     );
     vm.execute()?;
     Ok(vm.used_sig_ops())
+}
+
+#[test]
+fn compact_mldsa_key_hash_script_is_currently_nonstandard() {
+    let keypair = generate_keypair(MlDsaLevel::Level2).expect("generate ML-DSA-44 keypair");
+    let script_public_key = ScriptPublicKey::new(
+        0,
+        SmallVec::from_vec(key_hash_output_script(keypair.public_key.as_bytes())),
+    );
+
+    // The VM understands the script, but ScriptClass has no PQ key-hash variant yet,
+    // so the current mempool standardness gate rejects this output.
+    assert_eq!(
+        ScriptClass::from_script(&script_public_key),
+        ScriptClass::NonStandard,
+    );
 }
 
 #[test]
