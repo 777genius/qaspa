@@ -1,87 +1,69 @@
-# Welcome to React Router!
+# Qaspa Explorer
 
-A modern, production-ready template for building full-stack React applications using React Router.
+React Router 7 + TypeScript frontend for the Qaspa development network. This is a restored development snapshot, not a production-qualified explorer deployment.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
+## Features in this snapshot
 
-## Features
+- Block and transaction browsing
+- Address lookup and balance/history views
+- Mempool and network analytics
+- Socket.IO live updates through the Go REST API
+- Legacy stealth-output views (secp256k1 ECDH/Schnorr only; **not post-quantum safe**)
 
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
+The proposed Genesis v1 ML-DSA one-time invoice format is not implemented in this frontend yet. Do not present legacy stealth views as PQ privacy.
 
-## Getting Started
+## Requirements
 
-### Installation
+- Node.js 22
+- A running Qaspa-compatible node/indexer/API stack for live data
 
-Install the dependencies:
-
-```bash
-npm install
-```
-
-### Development
-
-Start the development server with HMR:
+## Local development
 
 ```bash
+npm ci
 npm run dev
 ```
 
-Your application will be available at `http://localhost:5173`.
+The dev server defaults to http://localhost:5173.
 
-## Building for Production
+## Configuration
 
-Create a production build:
+Vite reads these values at build/dev-server startup:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VITE_API_BASE` | `https://api.qaspa.org` | REST API base URL |
+| `VITE_SOCKET_URL` | `https://api.qaspa.org` | Socket.IO origin; client path is `/ws/socket.io` |
+| `VITE_NETWORK_ID` | `qaspa-mainnet` | SDK/UI network label; not cryptographic chain identity |
+| `VITE_ADDRESS_PREFIX` | `qaspa` | Address prefix used by the UI |
+| `VITE_ENABLE_STEALTH` | disabled unless `true` | Shows legacy stealth UI only |
+
+For the local inherited devnet E2E harness, use the workflow's devnet values (`VITE_API_BASE=http://localhost:8080`, `VITE_SOCKET_URL=http://localhost:8080`, `VITE_NETWORK_ID=devnet`, `VITE_ADDRESS_PREFIX=kaspadev`). These values do not establish a unique Qaspa genesis or ChainId.
+
+## Checks
 
 ```bash
+npm test
+npm run typecheck
 npm run build
 ```
 
-## Deployment
-
-### Docker Deployment
-
-To build and run using Docker:
+Browser smoke tests use Playwright and require the API to be running:
 
 ```bash
-docker build -t my-app .
-
-# Run the container
-docker run -p 3000:3000 my-app
+npx playwright install chromium
+npm run test:e2e
 ```
 
-The containerized application can be deployed to any platform that supports Docker, including:
+Playwright starts the frontend dev server on port 5173. The full-stack CI workflow starts the devnet, miners, indexer and API before running the browser suite.
 
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
+## Docker
 
-### DIY Deployment
+The Dockerfile builds the production React Router server. Configure the `VITE_*` build arguments to point at the intended API/network before building; Vite values are embedded at build time. Do not use the default endpoint or `qaspa-mainnet` label as proof of a deployed, independently identified Qaspa mainnet.
 
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
+## Qualification limits
 
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+- No verified production deployment or release artifact is established by this repository snapshot.
+- The frontend currently consumes the restored Go API and legacy network data model.
+- It does not yet create or decode Genesis v1 PQ invoices, prove ML-DSA spends, or verify a unique immutable Qaspa ChainId.
+- Legacy stealth routes must remain clearly labeled as classical cryptography until replaced or disabled for a PQ-only network.
