@@ -5,6 +5,7 @@
 
 use blake2b_simd::Params;
 use kaspa_consensus_core::{
+    constants::TX_VERSION,
     hashing::sighash::{SigHashReusedValuesUnsync, calc_schnorr_signature_hash},
     hashing::sighash_type::SIG_HASH_ALL,
     subnets::SUBNETWORK_ID_NATIVE,
@@ -47,7 +48,7 @@ fn execute_spend(
         900,
         ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
     );
-    let tx = Transaction::new(1, vec![input.clone()], vec![output], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
+    let tx = Transaction::new(TX_VERSION, vec![input.clone()], vec![output], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
     let populated = PopulatedTransaction::new(&tx, vec![utxo_entry.clone()]);
     let reused_values = SigHashReusedValuesUnsync::new();
     let sig_cache = Cache::new(0);
@@ -76,8 +77,7 @@ fn compact_mldsa_key_hash_script_is_37_bytes_and_spendable() {
         900,
         ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
     );
-    let unsigned_tx = Transaction::new(
-        1,
+    let unsigned_tx = Transaction::new(TX_VERSION,
         vec![unsigned_input],
         vec![unsigned_output.clone()],
         0,
@@ -118,8 +118,7 @@ fn compact_mldsa_key_hash_script_rejects_wrong_public_key() {
     let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([8u8; 32]), 0);
     let unsigned_input = TransactionInput::new(outpoint, vec![], 0, 1);
     let unsigned_output = TransactionOutput::new(900, ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])));
-    let unsigned_tx = Transaction::new(
-        1,
+    let unsigned_tx = Transaction::new(TX_VERSION,
         vec![unsigned_input],
         vec![unsigned_output],
         0,
@@ -158,8 +157,7 @@ fn compact_mldsa_key_hash_script_rejects_invalid_signature() {
         900,
         ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
     );
-    let unsigned_tx = Transaction::new(
-        1,
+    let unsigned_tx = Transaction::new(TX_VERSION,
         vec![unsigned_input],
         vec![unsigned_output],
         0,
