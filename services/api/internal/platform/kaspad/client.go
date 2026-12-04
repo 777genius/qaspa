@@ -8,6 +8,7 @@ import (
 
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/qaspa-org/qaspa/services/api/internal/platform/kaspad/protowire"
@@ -52,18 +53,36 @@ func NewClient(address string, logger *zap.Logger) (*Client, error) {
 		// respChan is created fresh for each request in send()
 	}
 
-	if err := client.connect(); err != nil {
-		cancel()
-		conn.Close()
-		return nil, err
-	}
-
+	// Start the reconnect loop immediately. A grpc.NewClient connection is lazy,
+	// so constructing a ClientConn does not prove that the node is reachable.
 	go client.receiveLoop()
 
 	return client, nil
 }
 
+func waitForReady(ctx context.Context, conn *grpc.ClientConn) error {
+	conn.Connect()
+	for {
+		state := conn.GetState()
+		if state == connectivity.Ready {
+			return nil
+		}
+		if state == connectivity.Shutdown {
+			return fmt.Errorf("gRPC connection shut down before becoming ready")
+		}
+		if !conn.WaitForStateChange(ctx, state) {
+			return fmt.Errorf("timed out waiting for gRPC transport readiness")
+		}
+	}
+}
+
 func (c *Client) connect() error {
+	ctx, cancel := context.WithTimeout(c.ctx, 5*time.Second)
+	defer cancel()
+	if err := waitForReady(ctx, c.conn); err != nil {
+		return fmt.Errorf("kaspad transport is not ready: %w", err)
+	}
+
 	rpcClient := protowire.NewRPCClient(c.conn)
 	// Use client context so stream is cancelled when client is closed
 	stream, err := rpcClient.MessageStream(c.ctx)
@@ -100,12 +119,17 @@ func (c *Client) receiveLoop() {
 		c.mu.Unlock()
 
 		if !connected || stream == nil {
-			// Use context-aware sleep to allow graceful shutdown
+			// A ClientConn may be lazy or temporarily unavailable. Retry the
+			// transport handshake rather than reporting a stream as connected
+			// merely because NewStream returned a client-side handle.
 			reconnectTimer.Reset(time.Second)
 			select {
 			case <-c.ctx.Done():
 				return
 			case <-reconnectTimer.C:
+			}
+			if err := c.connect(); err != nil {
+				c.logger.Warn("Kaspad transport is not ready; will retry", zap.Error(err))
 			}
 			continue
 		}
