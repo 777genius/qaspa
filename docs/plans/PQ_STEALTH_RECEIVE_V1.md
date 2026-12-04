@@ -355,6 +355,8 @@ The invoice should be compact enough for ordinary QR scanners. Generate QR test 
 
 A single-use invoice is not a static stealth address. It requires the recipient to create and privately deliver a fresh invoice for each payment.
 
+**One-time is an issuance/UX rule, not a consensus-enforced one-payment limit.** The script commits to a public key hash and has no global spent-key registry; multiple independent UTXOs can be created with the same invoice key hash and all can later be spent by that key. Wallets should mark the invoice used after the first observed/confirmed payment, warn on subsequent payments and generate a fresh invoice for the next payer, but cannot prevent a sender or third party from reusing an already-known invoice. Reuse links those outputs to the same commitment and defeats the intended receiver unlinkability between those payments. Pool batch payout logic must atomically reserve one invoice per logical payout and reject duplicate reservations at the application/database layer; this is not a consensus invariant.
+
 Wallet UX may make this convenient by:
 - generating invoices with one click;
 - copying a QR/link;
