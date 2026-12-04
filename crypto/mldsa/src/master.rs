@@ -87,8 +87,6 @@ pub fn derive_keypair_from_master_seed(master_seed: &MasterSeed, level: MlDsaLev
 
 mod serde_seed {
     use super::*;
-    use std::borrow::Cow;
-
     pub fn serialize<S>(bytes: &[u8; MASTER_SEED_LEN], serializer: S) -> std::result::Result<S::Ok, S::Error>
     where
         S: Serializer,
@@ -100,12 +98,13 @@ mod serde_seed {
     where
         D: Deserializer<'de>,
     {
-        let data: Cow<'de, [u8]> = Deserialize::deserialize(deserializer)?;
+        // Keep the owned deserialization buffer under a zeroizing guard.
+        let data = Zeroizing::new(Vec::<u8>::deserialize(deserializer)?);
         if data.len() != MASTER_SEED_LEN {
             return Err(de::Error::invalid_length(data.len(), &format!("expected {MASTER_SEED_LEN} bytes").as_str()));
         }
         let mut out = [0u8; MASTER_SEED_LEN];
-        out.copy_from_slice(&data);
+        out.copy_from_slice(data.as_slice());
         Ok(out)
     }
 }
