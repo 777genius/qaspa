@@ -2,7 +2,7 @@
 
 > Restored development snapshot in the Qaspa monorepo. Production/mainnet readiness is not established; see [service status](../README.md). Historical feature claims below require fresh validation.
 >
-> **Independent-chain qualification:** the current `QaspaNetworkAdapter` still maps `mainnet` to `kaspa:`, `testnet` to `kaspatest:` and `devnet` to `kaspadev:` and passes only the generic `mainnet` / `testnet` / `devnet` NetworkId to `kaspa-wasm`. The wallet adapter uses the inherited `PrivateKey` / `Generator` transaction path and legacy ScriptPublicKey v16 stealth outputs. This is Kaspa-compatible development behavior, not an independent Qaspa chain identity or a PQ invoice payout path.
+> **Independent-chain qualification:** the current `QaspaNetworkAdapter` still maps `mainnet` to `kaspa:`, `testnet` to `kaspatest:` and `devnet` to `kaspadev:` and passes only the generic `mainnet` / `testnet` / `devnet` NetworkId to `kaspa-wasm`. Its readiness check calls `getServerInfo()` but validates only `isSynced`; it does not compare a configured Qaspa genesis hash or immutable chain ID. The wallet adapter uses the inherited `PrivateKey` / `Generator` transaction path and legacy ScriptPublicKey v16 stealth outputs. This is Kaspa-compatible development behavior, not an independent Qaspa chain identity or a PQ invoice payout path.
 
 Mining pool for Qaspa (Kaspa fork with stealth addresses and MLDSA post-quantum signatures).
 
