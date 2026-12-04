@@ -350,7 +350,7 @@ The `address` command calls the selected account's `receive_address()`; `address
 
 - Underlying native CLI shell and wallet lifecycle (BIP32): **7/10** as an inherited Kaspa starting point.
 - Qaspa-specific ML-DSA wallet creation / receive / spend / recovery: **3/10** based on source inspection; full spend path not proven.
-- Overall CLI wallet readiness for the stated Qaspa MVP: **4/10**.
+- Overall CLI wallet readiness for the stated Qaspa MVP: **3/10** (revised after confirming the Schnorr-sized 66-byte mass estimator and P2PK dust assumptions).
 
 This is a source-based estimate, not an executed wallet test. Before raising it, implement and test:
 1. A deliberate PQ wallet/account creation path and documented ML-DSA level.
@@ -652,3 +652,12 @@ Required MVP change:
 5. Verify fee selection is sufficient under the exact Qaspa mainnet parameters and relay policy.
 
 This is a P0 wallet usability/transaction-acceptance blocker and is now included in the critical work breakdown.
+
+
+
+### Readiness scores updated after fee/mass and integration review
+
+- Existing inherited CLI shell: **7/10** as a Kaspa-derived BIP32 wallet interface.
+- Qaspa PQ CLI MVP: **3/10**; no complete native CLI PQ send/restore path, and fee/mass/dust estimation remains Schnorr-sized.
+- Stratum Bridge code availability: **7/10** as a reusable upstream-derived adapter with several ASIC protocol handlers.
+- Qaspa mainnet Bridge qualification: **3/10** until unique network ID, PQ coinbase payout, real hardware block acceptance and reward spending are proven.
