@@ -133,7 +133,7 @@ async def sample_block(api: QaspaAPIClient, wait_for_blocks: int) -> dict:
 async def sample_transaction(
     api: QaspaAPIClient,
     sample_block: dict,
-) -> dict | None:
+) -> dict:
     """Get a sample transaction for testing."""
     tx_ids = sample_block.get("verboseData", {}).get("transactionIds", [])
     if not tx_ids:
