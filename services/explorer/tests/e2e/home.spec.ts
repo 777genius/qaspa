@@ -30,6 +30,7 @@ test.describe('Home Page', () => {
 
   test('has a working blocks navigation link', async ({ page }) => {
     await page.goto('/');
+    await page.getByText('Explore', { exact: true }).hover();
     const blocksLink = page.getByRole('link', { name: /blocks/i }).first();
 
     await expect(blocksLink).toBeVisible();
