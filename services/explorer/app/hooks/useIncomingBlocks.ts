@@ -1,11 +1,8 @@
 import { useSocketRoom } from "./useSocketRoom";
+import { getOutputAmount, type BlockOutput } from "../utils/block";
+export { getOutputAmount } from "../utils/block";
+export type { BlockOutput } from "../utils/block";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-export interface BlockOutput {
-  address: string | null;
-  amount: number | string;
-  isStealth?: boolean;
-}
 
 export interface Block {
   block_hash: string;
@@ -23,11 +20,6 @@ export interface Block {
     outputs: BlockOutput[];
   }[];
 }
-
-// Both the Go API and Python Socket.IO service emit output objects.
-export const getOutputAmount = (output: BlockOutput): number => {
-  return Number(output.amount) || 0;
-};
 
 export const useIncomingBlocks = () => {
   const [blocks, setBlocks] = useState<Block[]>([]);
