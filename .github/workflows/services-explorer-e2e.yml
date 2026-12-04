@@ -93,7 +93,7 @@ jobs:
         env:
           CI: 'true'
           VITE_API_BASE: http://localhost:8080
-          VITE_SOCKET_URL: http://localhost:8080
+          VITE_SOCKET_URL: http://localhost:8081
           VITE_NETWORK_ID: devnet
           VITE_ADDRESS_PREFIX: kaspadev
           VITE_ENABLE_STEALTH: 'true'
@@ -114,6 +114,7 @@ jobs:
         if: failure()
         run: |
           docker compose -f services/e2e-tests/explorer/docker-compose.e2e.yml logs --no-color --tail=200 || true
+          docker logs --tail=200 e2e_socket_server || true
           for container in qaspa_seed qaspa_peer_1 qaspa_peer_2 qaspa_postgres qaspa_controller; do
             docker logs --tail=200 "$container" || true
           done
