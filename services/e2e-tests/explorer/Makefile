@@ -11,9 +11,8 @@ install:
 testnet-up:
 	@echo "Building the miner-agent image required by the testnet controller..."
 	cd $(TESTNET_DIR) && make build-miner
-	@echo "Starting the devnet nodes, database and controller..."
-	cd $(TESTNET_DIR) && make up
-	sh ./scripts/start-devnet-miners.sh
+	@echo "Starting devnet, waiting for healthy nodes/controller, and creating three verified miner agents..."
+	cd $(TESTNET_DIR) && make up-dag
 
 # Stop testnet and remove dynamically-created miner containers
 testnet-down:
