@@ -737,3 +737,80 @@ The pool and faucet root workflows are `workflow_dispatch` only. The Pool workfl
 The repository now has more than design documents: it has a tracked Go API and React Explorer snapshot with successful isolated service CI, plus an indexer/socket source tree and a documented Compose-based E2E harness. The right conclusion is **implemented development components, not a production-qualified explorer stack**. Missing proof remains: deployment/configuration against the final independent Qaspa chain ID, real node RPC connectivity, indexer ingestion and reorg correctness, API/database consistency, WebSocket event behavior, Explorer end-to-end flows, privacy-safe output classification, and automated execution of the full-stack E2E suite.
 
 Do not repeat the old claim that the Explorer/API source does not exist. Equally, do not upgrade the readiness rating merely because source and unit workflows now exist.
+
+
+## 24. Additional cross-check: PQ key-hash spends are not yet relayable under current mempool policy
+
+This is a concrete gap between the proposed compact PQ receive output and the existing network policy. It is not solved by the VM proof-of-concept or by the existing direct-P2PK ML-DSA support.
+
+### 24.1 Consensus accepts a larger script than the mempool relays
+
+Current master source establishes:
+- `consensus/core/src/config/params.rs` sets `max_signature_script_len = 10_000` for the current mainnet parameter set.
+- `mining/src/mempool/check_transaction_standard.rs` sets `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` to `kaspa_txscript::MAX_SCRIPT_ELEMENT_SIZE`, currently 2,500 bytes.
+- The same mempool file's dust estimator explicitly handles `ScriptClass::PubKeyMLDSA` with a 2,466-byte input estimate, then falls back to 148 bytes for every other script class.
+
+For the proposed ML-DSA-44 key-hash input:
+- signature+sighash element: 2,421 bytes;
+- pushed signature script contribution: 2,424 bytes;
+- public key element: 1,312 bytes;
+- pushed public-key contribution: 1,315 bytes;
+- complete push-only scriptSig: **3,739 bytes**.
+
+Therefore the current consensus ceiling is sufficient, but the 2,500-byte standard mempool ceiling rejects this valid-in-principle key-hash spend before relay/mining. The direct ML-DSA P2PK case fits because it pushes only the signature; it is not evidence that the key-hash design works.
+
+### 24.2 Required implementation before the key-hash output can be used
+
+Do not raise `MAX_SCRIPT_ELEMENT_SIZE`: neither individual pushed element exceeds 2,500 bytes. Instead, after the v1 output/opcode format is frozen:
+1. Raise the standard *whole signature-script* cap to at least 3,739 bytes; 4,000 is the proposed bounded value, still below the 10,000-byte consensus/script limit.
+2. Add exact standardness boundary tests: the canonical 3,739-byte key-hash scriptSig is accepted; a 4,001-byte scriptSig is rejected.
+3. Add the new key-hash script class to the dust estimator. The current generic 148-byte fallback materially underestimates its spend cost; estimate the full signature + public-key scriptSig and keep wallet/consensus dust calculations aligned.
+4. Add exact transaction-mass and 1–7-input boundary tests. Current standard transaction mass is 100,000 and transient-mass factor is 4; the plan estimates roughly 3,791 serialized bytes per key-hash input before other transaction overhead, so the multi-input boundary must be calculated by the actual consensus mass calculator, not by a hand estimate.
+5. Benchmark ML-DSA-44 verification on minimum supported hardware and confirm the existing mainnet `mass_per_sig_op = 800` bounds CPU cost. The script parser's sigop upper-bound counter and runtime sigop counter must both count the new versioned opcode exactly once.
+6. Verify the exact wallet fee estimator and pool batching calculations against consensus mass, including worst-case block/mempool verification CPU.
+
+**Status:** identified and specified; not implemented in PR #20 because the new opcode, key-hash output and chain-bound sighash are still part of the unmerged Genesis v1 protocol proposal in PR #19. Changing generic mempool policy before that format is frozen would create protocol surface without a spendable end-to-end implementation.
+
+## 25. Decisions that must be frozen before Genesis v1
+
+These are product/protocol choices, not facts inferred from the existing code. Recommendations are proposals for the owner to accept or reject.
+
+### 25.1 Cryptography policy for every spendable coin
+
+- **A — Strict PQ-only (recommended if the promise is that every spendable Qaspa coin is quantum-resistant):** consensus rejects legacy classical spendable outputs and legacy spend paths from Genesis; only reviewed, chain-bound ML-DSA spend templates are accepted. Generic ScriptHash remains disabled unless a PQ-only redeem-script policy is reviewed. PQ multisig can be deferred. Explicitly unspendable data outputs may remain.
+- **B — Mixed cryptography:** retain classical PubKey/Schnorr/ECDSA, generic ScriptHash and legacy stealth for compatibility. Wallet and Explorer must label each output's security class; product claims must say Qaspa *supports PQ-protected outputs*, not that every coin is quantum-resistant.
+
+This is the highest-impact decision because it determines consensus compatibility and what the project can honestly promise.
+
+### 25.2 Immutable chain identity, address prefix and replay protection
+
+- **A — Explicit immutable 32-byte ChainId (recommended):** choose it before genesis construction and commit it into genesis metadata/parameters; use the same value in P2P, RPC, signing domains, invoices and wallet configuration. This supports explicit identity even if networks share/import similar state.
+- **B — Derive the signing replay domain from the final genesis block hash:** simpler, but only safe if every Qaspa network instance is guaranteed to have a unique genesis hash and every signer/verifier uses the exact canonical hash.
+- Separately choose the canonical Qaspa HRP/prefix. Keeping the inherited `kaspa:` HRP as an alias is possible but risks confusing Qaspa with Kaspa; a dedicated Qaspa HRP is clearer for an independent chain. The current pool adapter still hardcodes `kaspa:`, `kaspatest:`, `kaspadev:` and the generic SDK NetworkId, so it cannot express a unique Qaspa identity yet.
+
+Whichever option is selected, the chain ID must be in the actual signed preimage, not only address metadata or UI labels. A versioned ML-DSA signing domain must bind ChainId, algorithm/suite, sighash version/type and transaction/input context; publish known-answer vectors and replay tests across Kaspa and two Qaspa networks.
+
+### 25.3 ML-DSA parameter set
+
+- **A — ML-DSA-44 (recommended for Genesis v1):** matches the current Level-2 verification work and smaller signature/public-key sizes. Freeze the suite explicitly; do not imply that the current consensus supports Level 3/5.
+- **B — ML-DSA-65:** higher NIST security category, but requires consensus verifier, script limits, wallet, fees, mass, benchmarks and vectors to be upgraded before Genesis. It is not a drop-in configuration change.
+
+### 25.4 Invoice-key recovery
+
+- **A — Random keypair per invoice, encrypted and journaled before export (recommended for v1):** simplest and avoids inventing an HD derivation/counter protocol. Every outstanding and historical unspent invoice key must be in encrypted backups.
+- **B — Deterministic per-invoice derivation from MasterSeed:** easier recovery and batch generation, but requires a versioned domain-separated KDF, exact network/account/index encoding, rollback-safe counters, cross-language vectors and careful seed zeroization. Do not reuse the existing `kaspa.mldsa.master` derivation directly; repeated use of the same seed/context can reproduce the same keypair.
+
+### 25.5 Invoice expiry and pool batching
+
+- **Expiry A (recommended):** advisory wallet/pool expiry only; never consensus invalidation. A late on-chain payment remains spendable.
+- **Expiry B:** omit expiry entirely; simpler protocol, less convenient for operational payout batches.
+- **Batching A (recommended):** miners pre-generate one-time invoice batches; pool stores public descriptors only and atomically consumes each once. Supports offline miners.
+- **Batching B:** pool requests a fresh invoice for every payout; simpler initial state model, but requires the miner wallet to be online during payout.
+
+### 25.6 Payment URI
+
+- **A:** define a versioned `qaspa:` URI only after the canonical HRP/ChainId is selected; strictly parse amount, denomination, label/message, expiry and invoice ID, reject duplicate fields, use RFC 3986 encoding, require payer confirmation, and never fetch remote payment instructions.
+- **B (simplest Genesis v1):** ship canonical Bech32 addresses only and defer amount/label/expiry URI metadata to a later wallet UX release.
+
+Do not silently inherit the upstream `kaspa:` URI proposal as a Qaspa standard. It remains provisional and is not an implemented Qaspa payment protocol.
+
