@@ -238,25 +238,25 @@ pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
 pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlDsaKeypair {
     use ml_dsa::KeyGen;
 
-    let mut seed_bytes = *seed;
+    let seed_bytes = Zeroizing::new(*seed);
 
     let (pk, sk) = match level {
         MlDsaLevel::Level2 => {
-            let keypair = ml_dsa::MlDsa44::from_seed((&seed_bytes).into());
+            let keypair = ml_dsa::MlDsa44::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
             let sk_encoded = keypair.signing_key().to_expanded();
             (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
         }
         MlDsaLevel::Level3 => {
-            let keypair = ml_dsa::MlDsa65::from_seed((&seed_bytes).into());
+            let keypair = ml_dsa::MlDsa65::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
             let sk_encoded = keypair.signing_key().to_expanded();
             (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
         }
         MlDsaLevel::Level5 => {
-            let keypair = ml_dsa::MlDsa87::from_seed((&seed_bytes).into());
+            let keypair = ml_dsa::MlDsa87::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
             let sk_encoded = keypair.signing_key().to_expanded();
@@ -264,7 +264,6 @@ pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlD
         }
     };
 
-    seed_bytes.zeroize();
     MlDsaKeypair { public_key: PublicKey { bytes: pk, level }, secret_key: SecretKey { bytes: sk, level } }
 }
 
