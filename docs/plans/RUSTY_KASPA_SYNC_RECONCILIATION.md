@@ -933,7 +933,7 @@ Four more overlap paths were inspected at both exact baseline refs and assigned 
 
 ## 40. Ninth bounded upstream review batch: covenant VM APIs and client helpers
 
-Five additional upstream commits were inspected at patch level and assigned explicit dispositions:
+Six additional upstream commits were inspected at patch level and assigned explicit dispositions:
 
 | Upstream commit | Patch finding | Disposition |
 |---|---|---|
@@ -952,5 +952,5 @@ The covenant genesis API changes transaction output fields and client serializat
 
 ### Updated commit ledger progress
 
-- 70 of 369 commit rows now have explicit reviewed status, disposition and evidence (57 upstream, 13 Qaspa).
-- 299 rows remain unreviewed.
+- 71 of 369 commit rows now have explicit reviewed status, disposition and evidence (58 upstream, 13 Qaspa).
+- 298 rows remain unreviewed.
