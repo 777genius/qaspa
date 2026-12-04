@@ -5,6 +5,7 @@ on:
     paths:
       - 'services/e2e-tests/explorer/**'
       - 'services/explorer/**'
+      - 'services/explorer/**'
       - 'services/api/**'
       - 'services/indexer/**'
       - 'services/socket/**'
