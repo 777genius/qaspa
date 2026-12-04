@@ -1,0 +1,61 @@
+# Build artifacts
+/target/
+debug/
+release/
+
+# Cargo
+Cargo.lock
+*.rs.bk
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Environment
+.env
+.env.local
+.env.*.local
+*.env
+
+# Secrets (NEVER commit these)
+*.pem
+*.key
+*.secret
+secrets/
+private_key*
+wallet_key*
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Coverage
+*.profraw
+*.profdata
+coverage/
+tarpaulin-report.html
+
+# Documentation (generated)
+target/doc/
+
+# Test artifacts
+*.tmp
+*.bak
+
+# Database files (local dev)
+*.db
+*.sqlite
+*.sqlite3
+
+# Redis dump
+dump.rdb
+
+# Docker
+docker-compose.override.yml

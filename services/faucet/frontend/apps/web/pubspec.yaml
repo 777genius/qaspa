@@ -1,0 +1,48 @@
+name: qaspa_faucet_web
+description: Qaspa Faucet Web Application
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.27.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+  # Modularity
+  modularity_core: ^0.1.0
+  modularity_flutter: ^0.1.0
+  modularity_get_it: ^0.1.0
+  modularity_injectable: ^0.1.1
+
+  # DI
+  injectable: ^2.7.1
+  get_it: ^8.0.0
+
+  # Routing
+  go_router: ^17.0.1
+
+  # Features
+  claim_presentation:
+  status_presentation:
+  history_presentation:
+  admin_presentation:
+
+  # Core
+  design_system:
+  faucet_domain:
+  faucet_data:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  modularity_test: ^0.1.0
+  mocktail: ^1.0.4
+  build_runner: ^2.4.15
+  injectable_generator: ^2.6.2

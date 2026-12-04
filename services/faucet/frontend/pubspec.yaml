@@ -1,0 +1,33 @@
+name: qaspa_faucet_workspace
+description: Qaspa Faucet Flutter Frontend Monorepo
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+workspace:
+  # Apps
+  - apps/web
+  # Core
+  - packages/core/faucet_domain
+  - packages/core/faucet_data
+  # UI
+  - packages/ui/design_system
+  - packages/ui/faucet_widgets
+  # Features - Claim
+  - packages/features/claim/claim_domain
+  - packages/features/claim/claim_presentation
+  # Features - Status
+  - packages/features/status/status_domain
+  - packages/features/status/status_presentation
+  # Features - History
+  - packages/features/history/history_domain
+  - packages/features/history/history_presentation
+  # Features - Admin
+  - packages/features/admin/admin_domain
+  - packages/features/admin/admin_presentation
+
+dev_dependencies:
+  melos: ^7.3.0
+  build_runner: ^2.4.15
+  lints: ^5.1.1

@@ -1,0 +1,27 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "db/sqlc/queries/"
+    schema: "db/sqlc/schema.sql"
+    gen:
+      go:
+        package: "sqlcdb"
+        out: "internal/db/sqlc"
+        sql_package: "pgx/v5"
+        emit_json_tags: true
+        emit_empty_slices: true
+        emit_result_struct_pointers: true
+        emit_interface: true
+        overrides:
+          - db_type: "script_type"
+            go_type: "string"
+          - column: "tx_outputs.amount"
+            go_type: "uint64"
+          - column: "utxos.amount"
+            go_type: "uint64"
+          - column: "stealth_outputs.amount"
+            go_type: "uint64"
+          - column: "address_tx.amount"
+            go_type: "uint64"
+          - column: "blocks.nonce"
+            go_type: "string"

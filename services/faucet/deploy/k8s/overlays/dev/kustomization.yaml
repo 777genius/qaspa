@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: qaspa-faucet-dev
+
+namespace: qaspa-faucet-dev
+
+resources:
+  - ../../base
+
+nameSuffix: -dev
+
+labels:
+  - pairs:
+      environment: dev
+    includeSelectors: false
+
+patches:
+  - path: deployment-patch.yaml
+  - path: hpa-patch.yaml
+  - path: ingress-patch.yaml
+
+configMapGenerator:
+  - name: faucet-config
+    behavior: merge
+    literals:
+      - RUST_LOG=debug
+      - FAUCET__CAPTCHA__ENABLED=false
+      - FAUCET__ADMIN__ENABLED=true

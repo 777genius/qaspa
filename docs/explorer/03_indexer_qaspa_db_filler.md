@@ -700,7 +700,7 @@ class Config:
 ### Локально
 
 ```bash
-cd repos/qaspa-db-filler
+cd services/indexer
 
 # Установка зависимостей
 pip install -r requirements.txt
@@ -710,11 +710,11 @@ cp .env.example .env
 # Edit .env
 
 # Запуск миграций (из qaspa-rest-api)
-cd ../qaspa-rest-api
+cd ../api
 goose -dir db/migrations postgres "$DATABASE_URL" up
 
 # Запуск индексатора
-cd ../qaspa-db-filler
+cd ../indexer
 python main.py
 ```
 
@@ -737,7 +737,7 @@ CMD ["python", "main.py"]
 # docker-compose.yml (часть)
 services:
   db-filler:
-    build: ./repos/qaspa-db-filler
+    build: ./services/indexer
     environment:
       - KASPAD_HOST=qaspad:16110
       - DATABASE_URL=postgresql://qaspa:qaspa@postgres:5432/qaspa

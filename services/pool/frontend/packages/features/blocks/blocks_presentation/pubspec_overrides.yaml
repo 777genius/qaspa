@@ -1,0 +1,10 @@
+# melos_managed_dependency_overrides: blocks_domain,design_system,pool_data,pool_domain
+dependency_overrides:
+  blocks_domain:
+    path: ../blocks_domain
+  design_system:
+    path: ../../../ui/design_system
+  pool_data:
+    path: ../../../core/pool_data
+  pool_domain:
+    path: ../../../core/pool_domain

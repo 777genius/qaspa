@@ -1,0 +1,44 @@
+name: claim_presentation
+description: Claim feature presentation layer
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Domain
+  claim_domain:
+  faucet_domain:
+
+  # UI
+  design_system:
+
+  # State Management
+  mobx: ^2.5.0
+  flutter_mobx: ^2.3.0
+
+  # Routing
+  go_router: ^17.0.1
+
+  # DI & Modularity
+  modularity_core: ^0.1.0
+  modularity_flutter: ^0.1.0
+  modularity_injectable: ^0.1.1
+  injectable: ^2.7.1
+  get_it: ^8.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: ^2.4.15
+  mobx_codegen: ^2.6.1
+  injectable_generator: ^2.6.2
+  modularity_test: ^0.1.0
+  mocktail: ^1.0.4

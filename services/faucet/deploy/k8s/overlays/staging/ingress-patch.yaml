@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: faucet
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-staging"
+spec:
+  tls:
+    - hosts:
+        - faucet.staging.qaspa.org
+      secretName: faucet-staging-tls
+  rules:
+    - host: faucet.staging.qaspa.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: faucet-staging
+                port:
+                  name: http

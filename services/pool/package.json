@@ -1,0 +1,83 @@
+{
+  "name": "qaspa-pool",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --import tsx --watch src/index.ts",
+    "dev:payment": "node --import tsx --watch src/payment-main.ts",
+    "build": "npm run build:main && npm run build:payment",
+    "build:main": "esbuild src/index.ts --bundle --platform=node --target=node22 --outfile=dist/index.js --format=esm --packages=external",
+    "build:payment": "esbuild src/payment-main.ts --bundle --platform=node --target=node22 --outfile=dist/payment.js --format=esm --packages=external",
+    "start": "node dist/index.js",
+    "start:payment": "node dist/payment.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:e2e:watch": "vitest --config vitest.e2e.config.ts",
+    "test:e2e:pipeline": "vitest run --config vitest.e2e.config.ts test/e2e/devnet/pipeline/",
+    "test:e2e:integration": "vitest run --config vitest.e2e.config.ts test/e2e/devnet/integration/",
+    "test:e2e:real-miners": "vitest run --config vitest.e2e.config.ts test/e2e/devnet/integration/real-miners-distribution.test.ts",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix",
+    "format": "prettier --write src/",
+    "type-check": "tsc --noEmit",
+    "prepare": "husky",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:pull": "prisma db pull",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.4.0",
+    "@noble/hashes": "^1.4.0",
+    "@prisma/adapter-pg": "^7.2.0",
+    "@prisma/client": "^7.2.0",
+    "@scure/base": "^1.2.1",
+    "async-mutex": "^0.5.0",
+    "denque": "^2.1.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.0.1",
+    "express-rate-limit": "^8.2.1",
+    "isomorphic-ws": "^5.0.0",
+    "kaspa-wasm": "file:../../wasm/nodejs/kaspa",
+    "pg": "^8.13.1",
+    "prisma": "^7.2.0",
+    "prom-client": "^15.1.3",
+    "redis": "^4.7.0",
+    "undici": "^7.16.0",
+    "websocket": "^1.0.35",
+    "winston": "^3.17.0",
+    "winston-daily-rotate-file": "^5.0.0",
+    "ws": "^8.18.3",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "@types/websocket": "^1.0.10",
+    "@vitest/coverage-v8": "^2.1.8",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.17.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.2.11",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.2",
+    "vitest": "^2.1.8"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
+  }
+}

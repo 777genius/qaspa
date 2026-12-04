@@ -1,0 +1,34 @@
+# Dart/Flutter
+.dart_tool/
+.packages
+build/
+*.iml
+.metadata
+pubspec.lock
+
+# Generated files
+*.g.dart
+*.freezed.dart
+*.config.dart
+*.mocks.dart
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+*.pem
+
+# Web build
+/apps/web/build/
+/apps/web/web/flutter_service_worker.js
+
+# Coverage
+coverage/
+*.lcov
+
+# Melos
+.melos_packages

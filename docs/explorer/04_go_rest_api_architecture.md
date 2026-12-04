@@ -56,7 +56,7 @@ internal/features/
 ## Структура проекта
 
 ```
-repos/qaspa-rest-api/
+services/api/
 ├── cmd/
 │   └── api/
 │       └── main.go                 # Composition Root

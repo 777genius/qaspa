@@ -109,7 +109,7 @@ services:
   # ============================================================
   db-filler:
     build:
-      context: ./qaspa-db-filler
+      context: ./indexer
       dockerfile: Dockerfile
     container_name: qaspa-db-filler
     environment:
@@ -135,7 +135,7 @@ services:
   # ============================================================
   rest-api:
     build:
-      context: ./qaspa-rest-api
+      context: ./api
       dockerfile: Dockerfile
     container_name: qaspa-rest-api
     environment:
@@ -164,7 +164,7 @@ services:
   # ============================================================
   socket-server:
     build:
-      context: ./qaspa-socket-server
+      context: ./socket
       dockerfile: Dockerfile
     container_name: qaspa-socket-server
     environment:
@@ -187,7 +187,7 @@ services:
   # ============================================================
   explorer:
     build:
-      context: ./qaspa-explorer-ng
+      context: ./explorer
       dockerfile: Dockerfile
       args:
         # Важно: Vite/React Router подхватывает import.meta.env.* на этапе BUILD.
@@ -438,7 +438,7 @@ tools:
 
 ## Скрипты
 
-### repos/scripts/init-dev.sh
+### services/scripts/init-dev.sh
 
 ```bash
 #!/bin/bash
@@ -511,7 +511,7 @@ echo ""
 echo "Done! Happy developing!"
 ```
 
-### repos/scripts/reset-db.sh
+### services/scripts/reset-db.sh
 
 ```bash
 #!/bin/bash
@@ -550,7 +550,7 @@ fi
 ### REST API
 
 ```bash
-cd qaspa-rest-api
+cd api
 
 # Установить зависимости
 go mod download
@@ -578,7 +578,7 @@ go run ./cmd/api
 ### Frontend
 
 ```bash
-cd qaspa-explorer-ng
+cd explorer
 
 # Установить зависимости
 npm install
@@ -594,7 +594,7 @@ npm run dev
 ### Socket Server
 
 ```bash
-cd qaspa-socket-server
+cd socket
 
 # Создать venv
 python -m venv venv

@@ -1,0 +1,102 @@
+-- =============================================================================
+-- BLOCKS QUERIES
+-- =============================================================================
+
+-- name: GetBlockByHash :one
+-- Получение полного блока по хэшу
+SELECT
+    hash,
+    version,
+    daa_score,
+    blue_score,
+    blue_work,
+    pruning_point,
+    timestamp,
+    hash_merkle_root,
+    accepted_id_merkle_root,
+    utxo_commitment,
+    bits,
+    nonce,
+    difficulty,
+    selected_parent_hash,
+    is_chain_block,
+    miner_address,
+    miner_info,
+    color
+FROM blocks
+WHERE hash = $1;
+
+-- name: GetDAAScoreByHash :one
+-- Получение DAA score блока по хэшу (для ListAfterHash)
+SELECT daa_score
+FROM blocks
+WHERE hash = $1;
+
+-- name: ListRecentBlocks :many
+-- Список последних блоков с пагинацией
+SELECT
+    hash,
+    version,
+    daa_score,
+    blue_score,
+    blue_work,
+    timestamp,
+    is_chain_block,
+    difficulty,
+    miner_address
+FROM blocks
+ORDER BY daa_score DESC
+LIMIT $1 OFFSET $2;
+
+-- name: ListBlocksAfterDAAScore :many
+-- Список блоков после указанного DAA score (для lowHash пагинации)
+SELECT
+    hash,
+    version,
+    daa_score,
+    blue_score,
+    blue_work,
+    timestamp,
+    is_chain_block,
+    difficulty,
+    miner_address
+FROM blocks
+WHERE daa_score > $1
+ORDER BY daa_score ASC
+LIMIT $2;
+
+-- name: ListBlocksFromBlueScore :many
+-- Список блоков начиная с указанного blue score
+SELECT
+    hash,
+    version,
+    daa_score,
+    blue_score,
+    blue_work,
+    timestamp,
+    is_chain_block,
+    difficulty,
+    miner_address
+FROM blocks
+WHERE blue_score >= $1
+ORDER BY blue_score ASC
+LIMIT $2;
+
+-- name: GetBlockParentHashes :many
+-- Получение родительских хэшей блока
+SELECT parent_hash
+FROM block_parents
+WHERE block_hash = $1
+ORDER BY parent_level;
+
+-- name: GetBlockTransactionIDs :many
+-- Получение ID транзакций блока
+SELECT transaction_id
+FROM transaction_blocks
+WHERE block_hash = $1;
+
+-- name: GetBlocksTransactionIDs :many
+-- Batch получение ID транзакций для нескольких блоков (избежание N+1)
+SELECT block_hash, transaction_id
+FROM transaction_blocks
+WHERE block_hash = ANY(@block_hashes::text[]);

@@ -1,0 +1,50 @@
+# E2E тесты для Qaspa Explorer
+# Подключается к уже запущенному testnet
+
+services:
+  # db-filler для индексации блоков
+  db-filler:
+    build:
+      context: ../../indexer
+      dockerfile: Dockerfile
+    container_name: e2e_db_filler
+    environment:
+      KASPAD_HOST_1: "172.28.0.10:16210"
+      SQL_URI: "postgresql://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
+      DATABASE_URL: "postgresql://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
+      ENABLE_STEALTH_INDEXING: "true"
+      ENABLE_UTXO_TABLE: "true"
+      ENABLE_ADDRESS_TX: "true"
+      LOG_LEVEL: "DEBUG"
+    networks:
+      - qaspa_testnet_net
+    restart: unless-stopped
+
+  # REST API для доступа к данным
+  rest-api:
+    build:
+      context: ../../api
+      dockerfile: Dockerfile
+    container_name: e2e_rest_api
+    environment:
+      DATABASE_URL: "postgresql://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
+      KASPAD_RPC_ADDRESS: "172.28.0.10:16210"
+      KASPAD_ENABLED: "true"
+      ENABLE_STEALTH: "true"
+      LOG_LEVEL: "debug"
+      RATE_LIMIT_RPS: "1000"
+      RATE_LIMIT_BURST: "2000"
+    ports:
+      - "8080:8080"
+    networks:
+      - qaspa_testnet_net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+networks:
+  qaspa_testnet_net:
+    external: true

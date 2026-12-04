@@ -1,0 +1,21 @@
+# Local Configuration Example
+#
+# Copy this file to config/local.toml and fill in your actual values.
+# config/local.toml is gitignored - NEVER commit it!
+
+[database]
+url = "postgres://your_user:your_password@localhost:5432/faucet"
+
+[redis]
+url = "redis://localhost:6379"
+
+[captcha]
+enabled = true
+turnstile_secret = "your-turnstile-secret-key"
+turnstile_site_key = "your-turnstile-site-key"
+
+# Devnet with real wallet
+[networks.devnet]
+enabled = true
+private_key = "your-hex-private-key-here"
+faucet_address = "kaspadev:your-actual-faucet-address"

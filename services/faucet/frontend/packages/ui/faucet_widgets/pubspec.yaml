@@ -1,0 +1,17 @@
+name: faucet_widgets
+description: Faucet-specific UI widgets
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.27.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  design_system:
+  faucet_domain:
+  cloudflare_turnstile: ^3.6.2

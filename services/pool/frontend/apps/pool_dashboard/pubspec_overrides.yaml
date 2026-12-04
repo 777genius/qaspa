@@ -1,0 +1,30 @@
+# melos_managed_dependency_overrides: design_system,pool_data,pool_domain,blocks_domain,blocks_presentation,dashboard_domain,dashboard_presentation,miners_domain,miners_presentation,payouts_domain,payouts_presentation,settings_presentation,miner_detail_domain,miner_detail_presentation
+dependency_overrides:
+  blocks_domain:
+    path: ../../packages/features/blocks/blocks_domain
+  blocks_presentation:
+    path: ../../packages/features/blocks/blocks_presentation
+  dashboard_domain:
+    path: ../../packages/features/dashboard/dashboard_domain
+  dashboard_presentation:
+    path: ../../packages/features/dashboard/dashboard_presentation
+  design_system:
+    path: ../../packages/ui/design_system
+  miner_detail_domain:
+    path: ../../packages/features/miner_detail/miner_detail_domain
+  miner_detail_presentation:
+    path: ../../packages/features/miner_detail/miner_detail_presentation
+  miners_domain:
+    path: ../../packages/features/miners/miners_domain
+  miners_presentation:
+    path: ../../packages/features/miners/miners_presentation
+  payouts_domain:
+    path: ../../packages/features/payouts/payouts_domain
+  payouts_presentation:
+    path: ../../packages/features/payouts/payouts_presentation
+  pool_data:
+    path: ../../packages/core/pool_data
+  pool_domain:
+    path: ../../packages/core/pool_domain
+  settings_presentation:
+    path: ../../packages/features/settings/settings_presentation

@@ -1,0 +1,105 @@
+version: "3.9"
+
+# Production deployment with resource limits
+# Usage: docker compose -f docker/docker-compose.prod.yml up -d
+
+services:
+  pool:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: qaspa_pool
+    restart: unless-stopped
+    ports:
+      - "3333:3333"   # VarDiff Stratum
+      - "3334:3334"   # Static 512
+      - "3335:3335"   # Static 2048
+      - "9300:9300"   # Metrics/Health
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgres://qaspa_pool:${DB_PASSWORD}@postgres:5432/qaspa_pool
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - ../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: qaspa_pool_postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    environment:
+      POSTGRES_USER: qaspa_pool
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: qaspa_pool
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qaspa_pool"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: qaspa_pool_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+volumes:
+  postgres_data:
+  redis_data:

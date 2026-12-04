@@ -1,0 +1,24 @@
+name: Services faucet (manual development checks)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: services/faucet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install core build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler clang libssl-dev pkg-config
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/faucet -> target
+      - name: Library unit tests (not payout qualification)
+        run: cargo test --locked --lib

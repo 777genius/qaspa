@@ -1,0 +1,49 @@
+# RBAC for backup ServiceAccount
+# Provides minimal permissions needed for backup operations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: backup-role
+  namespace: qaspa-faucet
+  labels:
+    app.kubernetes.io/name: qaspa-faucet
+    app.kubernetes.io/component: backup
+rules:
+  # Read PersistentVolumeClaims for backup storage
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    resourceNames: ["backup-storage"]
+    verbs: ["get", "list", "watch"]
+  # Read ConfigMaps for backup scripts
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["backup-scripts", "backup-config"]
+    verbs: ["get"]
+  # Read Secrets for database credentials and AWS access
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["faucet-secrets", "aws-credentials", "alerting-secrets"]
+    verbs: ["get"]
+  # Read pods for health checks
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: backup-rolebinding
+  namespace: qaspa-faucet
+  labels:
+    app.kubernetes.io/name: qaspa-faucet
+    app.kubernetes.io/component: backup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: backup-role
+subjects:
+  - kind: ServiceAccount
+    name: backup-sa
+    namespace: qaspa-faucet

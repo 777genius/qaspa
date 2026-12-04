@@ -1,0 +1,4 @@
+# melos_managed_dependency_overrides: pool_domain
+dependency_overrides:
+  pool_domain:
+    path: ../pool_domain

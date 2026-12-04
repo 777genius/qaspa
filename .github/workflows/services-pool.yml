@@ -1,0 +1,44 @@
+name: Services pool (manual development checks)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CC_wasm32_unknown_unknown: clang
+      AR_wasm32_unknown_unknown: llvm-ar
+      DATABASE_URL: postgresql://qaspa_pool:local_test_only@localhost:5435/qaspa_pool
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/pool/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install WASM build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler clang llvm lld gcc-multilib
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+      - uses: Swatinem/rust-cache@v2
+      - name: Build local Node SDK
+        working-directory: wasm
+        run: bash build-node
+      - run: npm ci
+        working-directory: services/pool
+      - run: npm run db:generate
+        working-directory: services/pool
+      - run: npm run build
+        working-directory: services/pool
+      - name: Unit subset (known failures remain visible)
+        working-directory: services/pool
+        run: npm test -- test/unit

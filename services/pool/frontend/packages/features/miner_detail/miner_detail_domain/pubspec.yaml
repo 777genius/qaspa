@@ -1,0 +1,18 @@
+name: miner_detail_domain
+description: Miner detail feature domain layer
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  pool_domain:
+    path: ../../../core/pool_domain
+  pool_data:
+    path: ../../../core/pool_data
+  injectable: ^2.7.0
+
+dev_dependencies:
+  test: ^1.25.8
+  mocktail: ^1.0.4

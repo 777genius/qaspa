@@ -1,0 +1,8 @@
+name: pool_dashboard_workspace
+description: Pool Dashboard monorepo workspace
+
+environment:
+  sdk: ^3.8.0
+
+dev_dependencies:
+  melos: ^6.3.2

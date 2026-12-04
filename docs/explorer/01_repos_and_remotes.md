@@ -37,7 +37,7 @@ cd repos
 
 # Клонируем upstream
 git clone https://github.com/lAmeR1/kaspa-explorer-ng.git qaspa-explorer-ng
-cd qaspa-explorer-ng
+cd explorer
 
 # Настраиваем remotes
 git remote rename origin upstream
@@ -56,7 +56,7 @@ cd ..
 
 ```bash
 git clone https://github.com/lAmeR1/kaspa-db-filler.git qaspa-db-filler
-cd qaspa-db-filler
+cd indexer
 
 git remote rename origin upstream
 git remote add origin git@github.com:<your-org>/qaspa-db-filler.git
@@ -71,7 +71,7 @@ cd ..
 
 ```bash
 git clone https://github.com/lAmeR1/kaspa-socket-server.git qaspa-socket-server
-cd qaspa-socket-server
+cd socket
 
 git remote rename origin upstream
 git remote add origin git@github.com:<your-org>/qaspa-socket-server.git
@@ -86,7 +86,7 @@ cd ..
 
 ```bash
 mkdir qaspa-rest-api
-cd qaspa-rest-api
+cd api
 
 # Инициализируем Go модуль
 go mod init github.com/<your-org>/qaspa-rest-api

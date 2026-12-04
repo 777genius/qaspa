@@ -1,0 +1,194 @@
+version: "3.9"
+
+networks:
+  qaspa_pool_net:
+    name: qaspa_pool_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+
+  # External network for Qaspa testnet
+  qaspa_testnet_net:
+    external: true
+    name: qaspa_testnet_net
+
+volumes:
+  pool_db_data:
+  redis_data:
+  victoria_data:
+  grafana_data:
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # PostgreSQL Database
+  pool-db:
+    image: postgres:16-alpine
+    container_name: qaspa_pool_db
+    networks:
+      qaspa_pool_net:
+        ipv4_address: 172.30.0.5
+    volumes:
+      - pool_db_data:/var/lib/postgresql/data
+      - ../sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    environment:
+      POSTGRES_USER: qaspa_pool
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-pool_secret}
+      POSTGRES_DB: qaspa_pool
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qaspa_pool"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+    restart: unless-stopped
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: qaspa_pool_redis
+    networks:
+      qaspa_pool_net:
+        ipv4_address: 172.30.0.6
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging
+    restart: unless-stopped
+
+  # Main Pool Application
+  pool-app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: qaspa/pool:${VERSION:-latest}
+    container_name: qaspa_pool_app
+    networks:
+      qaspa_pool_net:
+        ipv4_address: 172.30.0.10
+      qaspa_testnet_net:
+        # Connect to testnet to access kaspad
+    ports:
+      - "3333:3333"   # VarDiff Stratum
+      - "3334:3334"   # Static 512
+      - "3335:3335"   # Static 2048
+      - "9300:9300"   # Metrics/Health
+    volumes:
+      - ../logs:/app/logs
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+      # Network
+      NETWORK_ID: devnet
+      # IMPORTANT: IP of kaspad node in testnet network
+      # Check: docker inspect qaspa_kaspad | grep IPAddress
+      QASPA_GRPC_URL: ${QASPA_GRPC_URL:-grpc://172.28.0.10:16210}
+      QASPA_WRPC_URL: ${QASPA_WRPC_URL:-ws://172.28.0.10:17210}
+
+      # Database
+      DATABASE_URL: postgres://qaspa_pool:${DB_PASSWORD:-pool_secret}@172.30.0.5:5432/qaspa_pool
+
+      # Redis
+      REDIS_URL: redis://172.30.0.6:6379
+
+      # Pool
+      POOL_ADDRESS: ${POOL_ADDRESS:-qdev:qr0000000000000000000000000000000000000000000000000000000000}
+      POOL_FEE_PERCENT: ${POOL_FEE_PERCENT:-1.0}
+      POOL_EXTRA_DATA: qaspa-pool
+
+      # Stratum
+      STRATUM_PORT: 3333
+      STRATUM_INITIAL_DIFFICULTY: ${STRATUM_INITIAL_DIFFICULTY:-512}
+      STRATUM_SHARES_PER_MIN: ${STRATUM_SHARES_PER_MIN:-10}
+
+      # Stealth
+      STEALTH_PAYOUTS_ENABLED: ${STEALTH_PAYOUTS_ENABLED:-true}
+
+      # Payout
+      MIN_PAYOUT_AMOUNT: ${MIN_PAYOUT_AMOUNT:-100000000}
+      PAYOUT_INTERVAL_MS: ${PAYOUT_INTERVAL_MS:-3600000}
+      MAX_PAYOUTS_PER_TX: ${MAX_PAYOUTS_PER_TX:-50}
+
+    depends_on:
+      pool-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    logging: *default-logging
+    restart: unless-stopped
+
+  # VictoriaMetrics for monitoring
+  victoria-metrics:
+    image: victoriametrics/victoria-metrics:v1.93.4
+    container_name: qaspa_pool_victoria
+    networks:
+      qaspa_pool_net:
+        ipv4_address: 172.30.0.20
+    ports:
+      - "8428:8428"
+    volumes:
+      - victoria_data:/victoria-metrics-data
+    command:
+      - "-retentionPeriod=90d"
+      - "-selfScrapeInterval=10s"
+    logging: *default-logging
+    restart: unless-stopped
+
+  # vmagent for scraping metrics
+  vmagent:
+    image: victoriametrics/vmagent:v1.93.4
+    container_name: qaspa_pool_vmagent
+    networks:
+      qaspa_pool_net:
+        ipv4_address: 172.30.0.21
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - "-promscrape.config=/etc/prometheus/prometheus.yml"
+      - "-remoteWrite.url=http://172.30.0.20:8428/api/v1/write"
+    depends_on:
+      - victoria-metrics
+      - pool-app
+    logging: *default-logging
+    restart: unless-stopped
+
+  # Grafana Dashboard
+  grafana:
+    image: grafana/grafana:10.2.3
+    container_name: qaspa_pool_grafana
+    networks:
+      qaspa_pool_net:
+        ipv4_address: 172.30.0.22
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    depends_on:
+      - victoria-metrics
+    logging: *default-logging
+    restart: unless-stopped
