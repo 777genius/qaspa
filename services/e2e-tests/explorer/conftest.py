@@ -92,18 +92,21 @@ async def wait_for_blocks(
             api_count = int(api_info.get("blockCount", 0))
             api_blocks = await api.get_blocks(limit=1)
             indexer_lag = last_node_count - last_indexed_count
+            api_tips = set(api_info.get("tipHashes", []))
+            node_sink = node_dag.get("sink_hash")
 
             if (
                 last_node_count >= min_blocks
                 and last_indexed_count >= min_blocks
                 and 0 <= indexer_lag <= 10
                 and api_count == last_indexed_count
+                and node_sink in api_tips
                 and api_blocks
             ):
                 print(
                     f"\nLive node/indexer ready after {attempt + 1} attempts: "
                     f"node={last_node_count}, indexed DB={last_indexed_count}, "
-                    f"indexer lag={indexer_lag}"
+                    f"indexer lag={indexer_lag}, node sink indexed={node_sink in api_tips}"
                 )
                 return last_indexed_count
         except Exception:
