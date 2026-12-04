@@ -70,40 +70,51 @@ async def wait_for_services(api: QaspaAPIClient):
 async def wait_for_blocks(
     api: QaspaAPIClient,
     db: asyncpg.Pool,
+    testnet: TestnetClient,
     wait_for_services: None,
 ) -> int:
-    """Wait until the node has mined blocks and the indexer has persisted them."""
+    """Wait until the live node DAG and the independently indexed DB agree near the tip."""
     max_retries = 180
     min_blocks = 10
     last_node_count = 0
     last_indexed_count = 0
+    nodes = await testnet.get_nodes()
+    seed = next((node for node in nodes if node.get("name") == "seed"), None)
+    if seed is None:
+        pytest.fail(f"Testnet controller did not report a seed node: {nodes}")
 
     for attempt in range(max_retries):
         try:
-            info = await api.get_blockdag_info()
-            last_node_count = int(info.get("blockCount", 0))
+            node_dag = await testnet.get_dag_info(seed["id"])
+            last_node_count = int(node_dag.get("block_count", 0))
             last_indexed_count = int(await db.fetchval("SELECT COUNT(*) FROM blocks") or 0)
+            api_info = await api.get_blockdag_info()
+            api_count = int(api_info.get("blockCount", 0))
             api_blocks = await api.get_blocks(limit=1)
+            indexer_lag = last_node_count - last_indexed_count
 
             if (
                 last_node_count >= min_blocks
                 and last_indexed_count >= min_blocks
+                and 0 <= indexer_lag <= 10
+                and api_count == last_indexed_count
                 and api_blocks
             ):
                 print(
-                    f"\nDevnet/indexer ready after {attempt + 1} attempts: "
-                    f"node={last_node_count}, indexed={last_indexed_count}"
+                    f"\nLive node/indexer ready after {attempt + 1} attempts: "
+                    f"node={last_node_count}, indexed DB={last_indexed_count}, "
+                    f"indexer lag={indexer_lag}"
                 )
                 return last_indexed_count
         except Exception:
             # Startup races are expected while the indexer catches up; the final
-            # failure reports both node and database counts for diagnosis.
+            # failure reports authoritative node and independent DB counts.
             pass
         await asyncio.sleep(1)
 
     pytest.fail(
-        f"Indexer did not catch up after {max_retries}s: "
-        f"node blocks={last_node_count}, indexed DB blocks={last_indexed_count}"
+        f"Indexer did not catch up within {max_retries}s: "
+        f"live node blocks={last_node_count}, indexed DB blocks={last_indexed_count}"
     )
 
 
