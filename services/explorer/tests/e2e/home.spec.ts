@@ -70,4 +70,12 @@ test.describe('Home Page', () => {
     // The page must render at least one navigable row from the live indexed data.
     await expect(page.locator('tbody a[href^="/blocks/"]').first()).toBeVisible();
   });
+
+  test('does not expose an unverified legacy donation address', async ({ page }) => {
+    await page.goto('/donate');
+
+    await expect(page.getByText(/donation details are not available yet/i)).toBeVisible();
+    await expect(page.getByText(/do not send funds to addresses copied from Kaspa/i)).toBeVisible();
+    await expect(page.locator('a[href*="kaspa:"]')).toHaveCount(0);
+  });
 });
