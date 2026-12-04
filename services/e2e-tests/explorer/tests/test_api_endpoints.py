@@ -133,3 +133,14 @@ async def test_invalid_transaction_returns_404(api: QaspaAPIClient):
 
     with pytest.raises(api.NotFoundError):
         await api.get_transaction(invalid_id)
+
+
+@pytest.mark.e2e
+async def test_network_info_reports_configured_devnet_and_unknown_node_status(api: QaspaAPIClient):
+    """The API must not label the devnet as mainnet or invent node readiness."""
+    info = await api.get_network_info()
+
+    assert info["networkName"] == "qaspa-devnet"
+    assert info["nodeStatusKnown"] is False
+    assert info["isSynced"] is False
+    assert info["isUtxoIndexed"] is False
