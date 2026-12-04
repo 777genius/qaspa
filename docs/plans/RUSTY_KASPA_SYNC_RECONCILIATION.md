@@ -254,3 +254,43 @@ For the proposed ML-DSA-44 witness, the signature plus sighash byte is 2,421 byt
 **Disposition:** remove the claim that a 4,000-byte whole-scriptSig mempool cap is required to make this version-0 invoice relayable. The evidence currently indicates the 2,500-byte per-element limit and 10,000-byte total script bound already accommodate the demonstrated encoding. Still add a true end-to-end mempool/peer-relay test: the VM test alone does not prove every admission, serialization, network or standardness path. Only change limits if that test or a separate source-path audit identifies a distinct real cap.
 
 This correction does not solve transaction mass, sigop CPU cost, address/ScriptClass standardness, wallet signing, coinbase construction, key lifecycle, chain-bound signing or consensus PQ policy. Those remain independent gates.
+
+
+## 12. First semantic upstream commit-review batch
+
+A first bounded source-patch review batch was completed against the exact upstream commit objects, not only commit subjects. Twelve high-impact commits from the existing 369-row ledger now have explicit review status, disposition and evidence notes in `sync-inventory/commit-review-ledger.tsv`.
+
+| Upstream commit | Finding from patch inspection | Plan disposition |
+|---|---|---|
+| `3d33ae16` — covenant ID + SeqCommit | Cross-cuts consensus, UTXO, txid/sighash, script engine, P2P, RPC, PSKT, wallet and pruning | Defer as one coherent Qaspa covenant/SeqCommit protocol bundle; do not cherry-pick fragments |
+| `65121fb0` — covenant fields in transaction/UTXO/PSKT/RPC/JS | Propagates consensus fields across serialization and client surfaces | Defer with the same coherent bundle; require compatibility vectors across every encoding |
+| `690cf0a9` — multidimensional mass | Changes consensus compute/transient/storage accounting, block selection, mempool, RBF and wallet dependencies | Adapt only after Qaspa-specific ML-DSA transaction corpus, CPU/storage benchmarks and activation design |
+| `d1e37613` — Toccata lane/gas limits | Couples consensus limits to mempool policy, selector, mining and wallet | Defer with Toccata activation bundle |
+| `5ff8c8c6` — Toccata pre-state | Adds pre-Toccata state/UTXO migration and database compatibility behavior | Defer pending Qaspa state transition and recovery vectors |
+| `aea66c80` — TN10 hard fork | Contains upstream testnet activation/configuration | Skip upstream activation choice; Qaspa must define its own activation |
+| `f94053a0` — P2P version + Toccata IBD guard | Couples protocol version and IBD behavior to upstream activation | Defer until Qaspa protocol/activation compatibility is specified |
+| `f2f87ff6` — 20 MiB chunked headers | Changes IBD flow, proofs, trusted data and P2P messages | Adapt after old/new peer, interrupted IBD, memory-bound and resume tests |
+| `eb0a856d` — reject coinbase from mempool | Adds an early coinbase-subnetwork rejection plus a regression test that still rejects when non-standard txs are allowed | Port as a bounded generic admission hardening change; exercise every Qaspa ingress path and prove block-context coinbase remains valid |
+| `b32d832b` — txscript limit/benchmark finalization | Bundles script limits/opcodes/resource meters with Toccata behavior | Defer/adapt as part of the coherent script-metering bundle |
+| `53cb0f3e` — transient-mass activation | Changes delayed consensus/mempool activation, RBF and wallet/mass behavior | Defer; Qaspa activation and mass transitions must be independently designed |
+| `bd6d582f` — standard mass 1,000,000 → 500,000 | A parameter-only upstream standardness reduction | Do not copy the 500,000 value; derive Qaspa limits from its own mass profile and benchmarks |
+
+### Specific source-confirmed port candidate: coinbase mempool rejection
+
+The upstream patch `eb0a856d` is small and explicit:
+- rejects `transaction.tx.is_coinbase()` before other pre-validation;
+- returns a dedicated `RejectCoinbase(transaction_id)`;
+- tests that rejection still occurs when `accept_non_standard=true`;
+- asserts the coinbase transaction is absent from mempool afterwards.
+
+The inspected Qaspa admission function at baseline `d32b0316` did not have the equivalent guard. This matches the existing source evidence in main-plan section 119. The migration task should port the invariant and error behavior, but broaden regression coverage to Qaspa's RPC, P2P and local admission entry points. Do not reject coinbase transactions in block/consensus validation; the guard is specifically for mempool admission.
+
+### Review batch limits
+
+This batch establishes a first evidence-backed subset, not completion of the ledger:
+- 12 of 369 commit rows now have reviewed status and explicit dispositions;
+- 357 rows remain unreviewed;
+- the 55 merge-ancestry rows still require parent/merge topology accounting where not already covered by a reviewed feature bundle;
+- the 141 overlapping paths still require per-path textual and semantic reconciliation.
+
+The review statuses are deliberately split: `REVIEWED_SOURCE_PATCH` means the patch itself was inspected; `REVIEWED_SCOPE` means the commit's architectural coupling and safe migration disposition were assessed, but does not claim every transitive behavior/test has been fully qualified. No implementation or runtime port is claimed by this documentation PR.
