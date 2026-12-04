@@ -824,3 +824,29 @@ This is a meaningful reduction in accidental secret copies and early-return resi
 **Disposition:** keep the Clone removal and zeroize feature. Do not claim private-key storage is safe until every serialization call site is traced and the stored representation is shown to be an authenticated encrypted envelope with key separation, tamper rejection, backup/restore coverage and no plaintext logging/export path. Add tests that verify encrypted-store round-trip and reject tampering; test that no generic API serializes raw `SecretKey`/`MasterSeed` outside that boundary.
 
 This hardening is separate from the missing typed ML-DSA transaction signer and PQ mass/fee estimator in §33; zeroizing a key does not prove that the wallet can spend a PQ UTXO.
+
+
+## 36. Seventh source-level overlap batch: Kaspad configuration, mining manager and mempool policy
+
+Four more same-path overlaps were inspected and assigned explicit dispositions:
+
+| Path | Source-confirmed difference | Safe disposition |
+|---|---|---|
+| `kaspad/src/args.rs` | Upstream adds `covenant_index` (default false) and optional `ua_rule`; Qaspa lacks both | Add covenant-index CLI/config only with the optional index migration gate; treat user-agent rules as optional peer policy, not required sync scope. Both still map only generic Mainnet/Testnet/Devnet/Simnet; Qaspa needs its own immutable chain identity |
+| `kaspad/src/daemon.rs` | Upstream calculates a preset-derived RocksDB memory budget and passes it into DB builders; Qaspa currently relies on the builder's 64 MiB default. Qaspa retains a legacy pinned-key DB upgrade check and uses checked/floating-point retention estimates | Preserve Qaspa's legacy DB compatibility and overflow-safe retention estimate. Adapt memory budgets/LowIo only after target-hardware and multi-database memory benchmarks; do not blindly replace DB reset/migration semantics |
+| `mining/src/manager.rs` | Qaspa feerate estimator uses `maximum_mass_per_block`; upstream adds lane limits and derives estimates from `mempool_mass_cofactors.reference` | Defer with multidimensional mass, per-lane gas, relay-fee and tx-v1 activation; do not port the estimator alone |
+| `mining/errors/src/mempool.rs` | Upstream adds coinbase/impossible-outpoint errors and reshapes compute/transient/storage/gas errors; Qaspa has explicit non-stealth input/output policy errors | Port the bounded coinbase mempool guard; preserve Qaspa stealth policy; defer enum/fee-policy restructuring with the Toccata mass/gas bundle |
+
+### RocksDB memory-budget distinction
+
+Qaspa's `ConnBuilder` already has a `mem_budget` field and defaults it to 64 MiB, but the current `kaspad::configure_rocksdb` path returns only preset/cache/WAL settings and does not pass a preset-derived budget. Upstream calculates `preset.mem_budget(ram_scale)` and applies it to meta/consensus DB builders. This is a resource/performance configuration difference, not a reason to copy the optional LowIo preset. First measure aggregate memory across meta, consensus and UTXO-index databases under IBD, steady state, pruning and concurrent compaction; then set explicit per-database budgets and test the total process ceiling.
+
+### Notification test-helper clarification
+
+The Qaspa-only `notify/src/notification.rs` delta is separately tracked in `non-overlap-source-review.tsv`, not the 141-path overlap ledger. `StealthUtxosChangedNotification` appears only inside `notify::notification::test_helpers::TestNotification`; the production `EventType`, `Scope` and subscription API do not expose a stealth-UTXO event. It is test scaffolding, not a live wallet notification feature. If a production stealth/PQ notification is required, implement and test the entire event/scope/subscription/RPC path, including reorg semantics.
+
+### Updated review accounting
+
+- 35 of 141 overlap paths have source-level review status and explicit dispositions; 106 remain `NOT_REVIEWED`.
+- The separate non-overlap sidecar now has 4 reviewed paths (3 wallet paths and the Qaspa-only notification test helper).
+- The commit ledger remains 59 of 369 reviewed; these source-path reviews do not change the commit count.
