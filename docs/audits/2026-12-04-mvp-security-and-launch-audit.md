@@ -210,6 +210,7 @@ A fair launch does not itself guarantee equal distribution.
 |---|---|---|---|
 | P0 | Mainnet genesis/network identity still inherited from Kaspa | `consensus/core/src/config/params.rs` mainnet params | New genesis, network magic/id, address prefix, ports, seeds, DNS, checkpoints, replay separation; verify clean sync |
 | P0 | PQ coinbase-to-spend path unproven | ML-DSA account exists; test guide examples do not prove mainnet payout | Mine reward to PQ address, maturity, spend, receive, spend again on independent nodes |
+| P0 | Independent cryptographic/protocol review not completed | AI review and internal E2E do not establish cryptographic assurance | Obtain independent review of the exact Genesis protocol, ML-DSA implementation, sighash/domain, key lifecycle and consensus rules; resolve all critical/high findings before launch |
 | P0 | Stealth spends are Schnorr | `crypto/stealth` documents secp256k1 ECDH; `stealth_signer.rs` uses Schnorr | Disable stealth for MVP or design/review PQ-safe spend |
 | P0 | Existing network E2E can false-pass | `tests/network_e2e.sh` does not mine/transfer; final PASS checks node liveness/log grep | Replace with assertions on RPC semantic results, block hashes, txids, UTXOs and balances |
 | P0 | ML-DSA wallet fuzz failure unresolved | 2026-06-10 workflow failed in `wallet_mldsa_master_state`; logs now 410 | Re-run current fuzz target, reproduce/fix or explain minimized failure, add regression |
