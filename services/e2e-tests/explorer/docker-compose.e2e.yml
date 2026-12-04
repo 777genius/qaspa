@@ -55,6 +55,7 @@ services:
     environment:
       KASPAD_HOST_1: "172.28.0.10:16210"
       DATABASE_URL: "postgresql://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
+      SQL_URI: "postgresql+asyncpg://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
       HOST: "0.0.0.0"
       PORT: "8081"
       EMIT_STEALTH_STATS: "true"
