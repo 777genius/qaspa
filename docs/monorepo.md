@@ -5,11 +5,6 @@ paths remain at the root; application services have independent package manifest
 and lockfiles under `services/`. This restoration preserves development source
 and historical documentation. It does not qualify these snapshots for mainnet.
 
-**Protocol architecture:** [PQ one-time receive invoice specification](plans/PQ_STEALTH_RECEIVE_V1.md)
-is the proposed Genesis v1 privacy contract. All services must use the same
-network ID, output type/version, suite ID, key-hash serialization and lifecycle.
-Legacy secp256k1 stealth code is not PQ-safe and is not the Genesis v1 contract.
-
 ## Source mapping
 
 | Former local path | Monorepo path |
@@ -71,6 +66,7 @@ repository root, inspect the development stack before starting it:
 
 ```sh
 docker compose -f services/docker-compose.yml config --quiet
+# Starts local development infrastructure and persistent volumes:
 docker compose -f services/docker-compose.yml up --build
 ```
 
@@ -128,9 +124,19 @@ branches and all nine stash entries outside this public repository. Four old Cur
 worktree registrations refer to missing directories; they were preserved, not pruned.
 
 The pool Flutter dashboard still references an external local `dio_http_client`
-package. Its source is preserved, but that frontend is not reproducible from
+package. Its source is preserved, but that frontend is not yet reproducible from
 this checkout and is excluded from the restored CI guarantees.
 
 Socket dependency hashes are exported from its existing Pipfile.lock to
 requirements.txt; update both together (`pipenv requirements --hash`). Faucet
 container contexts include the repository root so local core crates remain visible.
+
+
+## PQ privacy protocol contract
+
+Genesis v1's proposed receiver-unlinkability design is documented in
+[PQ one-time receive invoice specification](plans/PQ_STEALTH_RECEIVE_V1.md).
+Rust consensus, CLI, Explorer, REST API, indexer, socket, pool and faucet must
+share the exact network ID, output type/version, suite ID, key-hash serialization,
+invoice lifecycle and reorg semantics. Existing secp256k1 ECDH/Schnorr stealth
+is legacy/classical and is not PQ-safe.
