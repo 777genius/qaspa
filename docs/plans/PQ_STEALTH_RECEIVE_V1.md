@@ -902,9 +902,10 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
    - Recommended: miners pre-generate batches of one-time invoices; pool stores public descriptors only and atomically consumes each once.
    - Alternative: pool asks the miner for a fresh invoice for every payout; simpler initial code but requires online miner wallet interaction and hurts offline miners.
 
-5. **Legacy classical outputs**
-   - Recommended: clearly segregate legacy PubKey/Schnorr/ECDSA and script-v16 stealth from PQ-protected outputs; do not advertise those outputs as quantum-resistant. Decide whether mainnet permits legacy spends at all.
-   - Alternative: enforce PQ-only spends for every ordinary output type from Genesis, which is a larger compatibility break and needs a clear policy for multisig, script hash and existing test assets.
+5. **Mainnet-wide PQ policy**
+   - **A. Strict PQ-only (recommended if every spendable Qaspa coin must be quantum-resistant):** consensus rejects all non-PQ spendable outputs and legacy spend paths from Genesis; only approved chain-bound/context-bound ML-DSA spend templates are allowed. Generic ScriptHash is disabled unless a PQ-only redeem-script policy is reviewed. PQ multisig is deferred. Explicitly approved unspendable data outputs may remain.
+   - **B. Mixed cryptography:** classical PubKey/Schnorr/ECDSA, generic ScriptHash and legacy stealth may remain spendable, but wallets/Explorer must label them as non-PQ and product claims must say only that Qaspa supports PQ-protected outputs, not that every coin is quantum-resistant.
+   - This is a material compatibility/product decision. Do not mix the policies or leave a legacy spend path accidentally enabled.
 
 6. **Sighash domain separation — mandatory before independent Genesis**
    - The current `calc_schnorr_signature_hash` implementation serializes transaction context (including the previous ScriptPublicKey/version and amount) into the generic BLAKE2b `TransactionSigningHash` domain (the hasher macro's literal domain tag is `TransactionSigningHash`), but it does not bind a unique Qaspa chain identifier or an ML-DSA-specific signature domain.
@@ -917,6 +918,16 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
    - Recommended: after selecting the independent Qaspa HRP/network identity, define a `qaspa:` URI wrapping the canonical one-time address with strictly parsed optional amount, label/message, expiry and invoice ID. Use RFC 3986 percent-encoding, explicit denomination/precision, duplicate-field rejection, and required/optional extension semantics. Require explicit payer confirmation and never fetch remote payment instructions in v1.
    - Alternative: ship the Bech32 address only in Genesis v1 and defer amount/label/expiry URI metadata to a wallet UX update. This is simpler and avoids freezing an application protocol before the chain identity is chosen.
    - The existing upstream `kaspa:` URI proposal is still an open provisional issue, not an implemented or finalized Qaspa standard. Do not silently inherit the `kaspa:` scheme for an independent Qaspa chain.
+
+8. **Chain ID derivation**
+   - **A. Derive the replay domain from the final genesis block hash:** simplest if every Qaspa network instance is guaranteed to have a unique genesis hash.
+   - **B. Define an explicit 32-byte immutable chain ID before genesis construction and commit it in genesis metadata/parameters:** recommended if importing a state snapshot or operating multiple networks with similar genesis state. Use the same value in P2P, RPC and transaction signing.
+   - NetworkId and HRP are not substitutes for this cryptographic identifier.
+
+9. **Invoice-key recovery strategy**
+   - **A. Random ML-DSA keypair per invoice, encrypted and journaled before export (recommended for v1):** simplest, avoids a custom HD derivation/counter protocol, but every outstanding and historical unspent invoice key must be included in encrypted backups.
+   - **B. Deterministic per-invoice derivation from the wallet MasterSeed:** easier recovery and batch generation, but requires a versioned domain-separated KDF, exact network/account/index encoding, rollback-safe counters, cross-language vectors and careful seed-copy/zeroization handling.
+   - Do not derive every invoice directly from the existing `kaspa.mldsa.master` KDF; reusing one MasterSeed with that helper produces the same keypair.
 
 
 ### Standard PQ transaction input count — policy/performance decision
