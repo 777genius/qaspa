@@ -67,23 +67,44 @@ async def wait_for_services(api: QaspaAPIClient):
 
 
 @pytest.fixture
-async def wait_for_blocks(api: QaspaAPIClient, wait_for_services: None) -> int:
-    """Wait for blocks to be mined and indexed."""
-    max_retries = 120
+async def wait_for_blocks(
+    api: QaspaAPIClient,
+    db: asyncpg.Pool,
+    wait_for_services: None,
+) -> int:
+    """Wait until the node has mined blocks and the indexer has persisted them."""
+    max_retries = 180
     min_blocks = 10
+    last_node_count = 0
+    last_indexed_count = 0
 
     for attempt in range(max_retries):
         try:
             info = await api.get_blockdag_info()
-            block_count = int(info.get("blockCount", 0))
-            if block_count >= min_blocks:
-                print(f"\n{block_count} blocks indexed after {attempt + 1} attempts")
-                return block_count
+            last_node_count = int(info.get("blockCount", 0))
+            last_indexed_count = int(await db.fetchval("SELECT COUNT(*) FROM blocks") or 0)
+            api_blocks = await api.get_blocks(limit=1)
+
+            if (
+                last_node_count >= min_blocks
+                and last_indexed_count >= min_blocks
+                and api_blocks
+            ):
+                print(
+                    f"\nDevnet/indexer ready after {attempt + 1} attempts: "
+                    f"node={last_node_count}, indexed={last_indexed_count}"
+                )
+                return last_indexed_count
         except Exception:
+            # Startup races are expected while the indexer catches up; the final
+            # failure reports both node and database counts for diagnosis.
             pass
         await asyncio.sleep(1)
 
-    pytest.fail(f"Not enough blocks indexed after {max_retries} seconds")
+    pytest.fail(
+        f"Indexer did not catch up after {max_retries}s: "
+        f"node blocks={last_node_count}, indexed DB blocks={last_indexed_count}"
+    )
 
 
 @pytest.fixture
