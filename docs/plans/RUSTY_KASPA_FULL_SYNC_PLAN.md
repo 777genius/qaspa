@@ -6042,3 +6042,42 @@ For each row:
 - Semantic work package ledger catches cross-path behavior that neither commit nor file list can prove.
 
 All three are required for high-confidence synchronization. The new TSV is an execution ledger template, not a claim that 369 patches have already received semantic review.
+
+
+## 121. Confirmed bridge arithmetic-safety deltas in two Qaspa files
+
+Patch review identified a broad upstream arithmetic-safety policy. Direct source comparison now confirms two concrete unchecked arithmetic paths remain in Qaspa's bridge.
+
+### 121.1. Bitmain extranonce length
+
+- Qaspa `bridge/src/default_client.rs`, blob `7d75645d7eb223d4047dd992b2ce8d82519109d2`:
+  - line 125: `8 - (extranonce.len() / 2)`;
+  - line 356: same unchecked subtraction.
+- Upstream `bridge/src/default_client.rs`, blob `d96f78babc1a4ccc9ace60bd522c10d65d7006c2`:
+  - both locations use `8usize.checked_sub(...).ok_or(...)?`.
+
+If the extranonce exceeds the expected 8-byte nonce budget, the Qaspa arithmetic can underflow/panic depending on build mode instead of returning a controlled protocol error.
+
+### 121.2. In-process node file-descriptor budget
+
+- Qaspa `bridge/src/inprocess_node.rs`, blob `d8eb51b280934fae5e7e714aa6e0e807b9829f30`:
+  - line 18 subtracts `rpc_max_clients`, `inbound_limit` and `outbound_target` from the descriptor limit using unchecked casts/subtractions.
+- Upstream `bridge/src/inprocess_node.rs`, blob `6feba461e9eac80aa78fb464ce9d992cffcb34e9`:
+  - uses `i32::try_from` for each conversion;
+  - chains `checked_sub`;
+  - rejects a non-positive remaining budget with `ensure!`.
+
+This protects against truncating oversized CLI values and underflow/exhaustion of the process descriptor budget.
+
+### 121.3. Required adaptation
+
+1. Port checked extranonce subtraction at both subscribe/notification sites.
+2. Reject malformed/oversized extranonce configuration before sending a Stratum response.
+3. Port checked integer conversions for all descriptor-budget inputs.
+4. Port checked subtraction and the positive-budget guard.
+5. Add tests at exact boundaries, one beyond the boundary, and for values exceeding `i32::MAX`.
+6. Verify the normal ASIC extranonce formats still produce the same response bytes.
+7. Verify in-process node startup succeeds with valid budgets and fails cleanly with exhausted/invalid budgets.
+8. Review adjacent arithmetic in bridge difficulty conversion, timestamp deltas, retry counters, metrics and share accounting under the upstream arithmetic-safety policy.
+
+**Disposition: P0/P1 PORT/ADAPT.** These are concrete correctness and availability fixes in the mining bridge and should be included in the first generic upstream hardening batch. They do not require any Toccata consensus adoption.
