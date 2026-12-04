@@ -18,30 +18,25 @@ func RequestLogger(logger *zap.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 
-			// Wrap response writer to capture status code
-			wrapped := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
-
+			// Use Chi's wrapper so logging preserves optional interfaces such as
+			// http.Hijacker and http.Flusher required by WebSocket/streaming handlers.
+			wrapped := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(wrapped, r)
+
+			status := wrapped.Status()
+			if status == 0 {
+				status = http.StatusOK
+			}
 
 			logger.Info("HTTP request",
 				zap.String("method", r.Method),
 				zap.String("path", r.URL.Path),
-				zap.Int("status", wrapped.statusCode),
+				zap.Int("status", status),
 				zap.Duration("duration", time.Since(start)),
 				zap.String("remote_ip", getIP(r)),
 			)
 		})
 	}
-}
-
-type responseWriter struct {
-	http.ResponseWriter
-	statusCode int
-}
-
-func (rw *responseWriter) WriteHeader(code int) {
-	rw.statusCode = code
-	rw.ResponseWriter.WriteHeader(code)
 }
 
 // SecurityHeaders adds security headers to responses
@@ -64,6 +59,7 @@ type RateLimiter struct {
 	r        rate.Limit
 	b        int
 	stopCh   chan struct{}
+	stopOnce sync.Once
 	maxSize  int
 }
 
@@ -91,7 +87,7 @@ func NewRateLimiter(rps int, burst int) *RateLimiter {
 
 // Stop stops the cleanup goroutine
 func (rl *RateLimiter) Stop() {
-	close(rl.stopCh)
+	rl.stopOnce.Do(func() { close(rl.stopCh) })
 }
 
 func (rl *RateLimiter) getVisitor(ip string) *rate.Limiter {
