@@ -27,7 +27,9 @@ func NewServer(cfg *config.Config, logger *zap.Logger) *Server {
 
 	// Global middleware
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	// Do not install middleware.RealIP: it blindly trusts forwarding headers and
+	// overwrites RemoteAddr. getIP() below uses the socket peer by default and
+	// only reads proxy headers when TrustProxy is explicitly enabled.
 	r.Use(middleware.Recoverer)
 	r.Use(RequestLogger(logger))
 	r.Use(SecurityHeaders)
