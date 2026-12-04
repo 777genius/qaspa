@@ -589,15 +589,15 @@ A separate source review of Qaspa's custom RPC serialization found a potentially
 - `rpc/wrpc/server/src/service.rs:16,149` sets the maximum WebSocket message size to 128 MiB. This frame limit does not constrain the declared cursor key length to the number of bytes actually present in the frame.
 - A small frame can therefore carry a 4-byte length prefix such as `u32::MAX`; if the cursor deserializer is reached, it attempts a multi-gigabyte allocation before `read_exact` returns an EOF/error.
 - The cursor is consumed by the Qaspa `GetUtxosByScriptVersion` RPC path; the service clamps the result limit to 10,000 but does not clamp the serialized cursor-key length.
-- The index key format in `indexes/utxoindex/src/stores/indexed_utxos.rs` is: 2-byte script version + 8-byte script length + script bytes + 36-byte outpoint. With Qaspa's 10,000-byte maximum script public key, a valid full cursor key is at most 10,046 bytes.
+- The index key format in `indexes/utxoindex/src/stores/indexed_utxos.rs` is: 2-byte script version + 8-byte script length + script bytes + 36-byte outpoint. With Qaspa's 10,000-byte maximum script public key, a structurally valid cursor key is between 46 and 10,046 bytes.
 
 This is a source-confirmed unbounded-allocation pattern. Its exact remote reachability through each enabled wRPC deployment must be demonstrated in the implementation E2E, but it must be treated as a P1 hardening task before exposing the script-version cursor to untrusted clients.
 
 ### Required correction and tests
 
-1. Reject `key_len > 10_046` (or derive the limit from the same canonical consensus maximum and fixed key overhead) **before allocating**.
+1. Reject `key_len < 46` or `key_len > 10_046` (or derive both bounds from the canonical key format and consensus maximum) **before allocating**.
 2. Use checked conversions and a bounded read; do not rely on the WebSocket/gRPC outer frame limit as the only bound.
-3. Test a valid maximum-size key, one byte over the maximum, zero length, truncated key data and `u32::MAX`.
+3. Test the minimum valid 46-byte key, the maximum valid 10,046-byte key, one byte below/above both bounds, truncated key data and `u32::MAX`.
 4. Add a wRPC integration test that submits a short frame with a huge declared key length and proves the connection receives a bounded protocol error without large allocation, panic or process termination.
 5. Ensure gRPC/WRPC and the custom Rust serializer agree on the maximum cursor length and error behavior.
 
