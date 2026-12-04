@@ -102,7 +102,7 @@ async def test_invalid_block_hash_returns_404(api: QaspaAPIClient):
 @pytest.mark.e2e
 async def test_transaction_by_id(
     api: QaspaAPIClient,
-    sample_transaction: dict | None,
+    sample_transaction: dict,
 ):
     """GET /transactions/{tx_id} returns transaction details."""
     tx_id = sample_transaction["transaction_id"]
@@ -116,8 +116,7 @@ async def test_transaction_by_id(
 async def test_transaction_search(api: QaspaAPIClient, sample_block: dict):
     """POST /transactions/search returns matching transactions."""
     tx_ids = sample_block.get("verboseData", {}).get("transactionIds", [])
-    if not tx_ids:
-        pytest.skip("No transactions in sample block")
+    assert tx_ids, "Indexed live block has no transaction IDs (including coinbase)"
 
     result = await api.search_transactions(tx_ids[:3])
 
