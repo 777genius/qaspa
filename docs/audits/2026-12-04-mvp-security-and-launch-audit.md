@@ -823,8 +823,9 @@ Do not silently inherit the upstream `kaspa:` URI proposal as a Qaspa standard. 
 
 Current source review of `crypto/mldsa/src/keypair.rs` and `wallet/keys/src/keypair_mldsa.rs` confirms a security-hardening gap:
 - `SecretKey` itself deliberately does not implement `Clone` and zeroizes its byte vector on drop.
-- The parent crypto `MlDsaKeypair` nevertheless implements a manual `Clone` that directly duplicates `SecretKey.bytes` into a second allocation, bypassing that explicit non-Clone boundary.
-- The wallet-level `kaspa_wallet_keys::keypair_mldsa::MlDsaKeypair` derives `Clone`, which transitively permits this secret duplication.
+- The parent crypto `MlDsaKeypair` previously implemented a manual `Clone` that directly duplicated `SecretKey.bytes` into a second allocation, bypassing that explicit non-Clone boundary. **PR #20 removes this implementation.**
+- The wallet-level `kaspa_wallet_keys::keypair_mldsa::MlDsaKeypair` previously derived `Clone`, transitively permitting the same secret duplication. **PR #20 removes that derive as well.**
+- `MasterSeed` previously derived `Clone`; PR #20 removes implicit cloning from this secret-bearing seed too. Its test now uses an explicit `from_slice` copy to exercise zeroization.
 - The crypto keypair/secret types also implement generic Serde serialization of secret bytes. This is not encryption; any caller that serializes them outside an authenticated encrypted-storage envelope can write plaintext key material to a file, debug artifact, RPC payload or backup.
 
 This does not prove that a current call site is leaking a key, but it makes accidental duplication/plaintext serialization possible and contradicts the adjacent comments that secret keys are intentionally non-Clone. Before the production wallet path:
@@ -834,4 +835,4 @@ This does not prove that a current call site is leaking a key, but it makes acci
 4. Add tests proving lock/drop clears owned secret buffers, wrong-password/tampered backups fail, and no debug/log/IPC path serializes raw private material.
 5. Audit temporary expanded signing-key and seed buffers when migrating from the current prerelease ML-DSA wrapper to the selected stable implementation; enable and test zeroize-on-drop features rather than assuming the outer `SecretKey::drop` clears internal crate copies.
 
-**Status:** documented as a pre-production wallet hardening item; not changed in PR #20 because it affects the public crypto/wallet API and requires a usage audit before removing a Clone contract.
+**Status:** PR #20 removes implicit `Clone` from the crypto keypair, wallet keypair wrapper and master seed. CI must confirm the public API change compiles across the full workspace. Generic Serde serialization remains available for compatibility; wallet code must keep it strictly inside authenticated encrypted storage until a dedicated encrypted-storage adapter replaces raw serialization.
