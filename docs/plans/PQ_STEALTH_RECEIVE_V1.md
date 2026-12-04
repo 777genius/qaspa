@@ -130,6 +130,7 @@ Before Genesis:
 3. Preserve the FIPS 204 known-answer vectors for all supported levels and add Wycheproof valid/invalid ML-DSA verification vectors, including repeated-hint rejection and edge-case `UseHint` coverage.
 4. Run the test vectors against both signing and consensus verification paths.
 5. Obtain independent cryptographic implementation review/audit; a successful Rust CI build is not an audit.
+6. Enable and verify the ML-DSA dependency's `zeroize` feature. The Qaspa wrapper's `SecretKey` byte vector zeroizes on drop, but the workspace dependency currently does not enable the upstream `ml-dsa/zeroize` feature. Upstream `SigningKey` and `ExpandedSigningKey` zeroize-on-drop implementations are feature-gated; temporary internal key objects used during key generation/signing may otherwise retain secret material in memory. Verify the exact resolved rc7 source and stable replacement, enable the feature, and test/document key zeroization boundaries.
 
 This is a dependency and assurance gate for every ML-DSA spend, not a feature specific to the new invoice script.
 
