@@ -399,3 +399,32 @@ Exact source blobs are recorded in the overlap TSV. These five reviews are limit
 - 5 of 141 overlap paths have source-level review status and dispositions.
 - 136 overlap paths remain unreviewed.
 - Same-path overlap is not automatically a textual conflict; this review records semantic coupling and a safe next action, not a claim that the files can be merged mechanically.
+
+
+## 18. Second source-level overlap batch: address, transaction version, signer and opcode map
+
+Five more overlapping paths were inspected at both Qaspa and upstream baseline refs and added to the overlap ledger:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `consensus/core/src/constants.rs` | Both retain `TX_VERSION=0`; upstream adds `TX_VERSION_TOCCATA=1` | Treat transaction v1 as a consensus/txid protocol change; defer until Qaspa defines activation, hashing and compatibility |
+| `consensus/core/src/sign.rs` | Both generic core signing helpers use Schnorr sighash/signatures | Keep legacy Schnorr support where policy permits; implement an explicit script-class-aware ML-DSA signer with fail-closed no-downgrade |
+| `consensus/client/src/sign.rs` | Both client signing adapters are secp256k1/Schnorr | Do not infer PQ support from the client API; add an explicit typed ML-DSA signing path |
+| `crypto/addresses/src/lib.rs` | Qaspa adds `qaspa` HRP aliases to generic Kaspa prefixes and direct `PubKeyMLDSA` address version 2 with a 1,312-byte payload | PR #19's 32-byte key-hash invoice requires a distinct version, validated construction, exhaustive conversion updates and cross-network round-trip vectors; HRP aliases are not chain identity |
+| `crypto/txscript/src/opcodes/mod.rs` | Qaspa ML-DSA opcode is at `0xa7`; Qaspa `0xc4` is `OpUnknown196`, but upstream Toccata uses `0xc4` for `OpTxPayloadLen` | **Do not allocate `0xc4` to a Qaspa context-aware ML-DSA opcode without resolving the upstream collision.** Choose a collision-free opcode or a versioned script/opcode map after full compatibility review |
+
+### Newly identified protocol collision: candidate opcode 0xc4
+
+This is a concrete cross-branch conflict, not a hypothetical naming issue:
+
+- Qaspa baseline `d32b0316`, `crypto/txscript/src/opcodes/mod.rs` blob `f50920c465100ef9c8f9358b5043b5983e1a9e55`: `0xa7` is `OpCheckSigMLDSA`; `0xc4` is `OpUnknown196`.
+- Rusty Kaspa upstream baseline `68cf8a51`, same file blob `60d420565ace453c2674ffd06bfa52464438e451`: `0xc4` is `OpTxPayloadLen`.
+- PR #19 currently describes `0xc4` as a candidate for a new context-aware Qaspa ML-DSA opcode.
+
+If the Toccata opcode map is brought across, assigning `0xc4` to Qaspa ML-DSA would reinterpret the same byte differently on the two protocol lines. The plan must therefore require a complete opcode-map diff and a collision-free allocation/versioned script semantics before freezing the invoice script. Do not assume the one-byte encoding can be retained at the expense of protocol compatibility.
+
+### Updated overlap progress
+
+- 10 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 131 overlap paths remain `NOT_REVIEWED`.
+- The newly found `0xc4` collision must be reflected in any future Genesis v1 protocol decision record and in the Toccata adaptation package.
