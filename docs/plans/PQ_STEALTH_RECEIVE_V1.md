@@ -187,6 +187,16 @@ The input signature script is push-only and contains:
 
 Use canonical minimal push encodings. Approximate signature-script serialized size is 3,739 bytes including push prefixes. Each individual pushed element fits the current `MAX_SCRIPT_ELEMENT_SIZE = 2,500`; the complete script fits the current `MAX_SCRIPTS_SIZE = 10,000`.
 
+**Critical mempool finding (inspected current source):** consensus permits signature scripts up to the configured 10,000-byte `max_signature_script_len`, and the script engine permits complete scripts up to 10,000 bytes, but the mempool's `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` is currently set to `MAX_SCRIPT_ELEMENT_SIZE` (2,500 bytes). That is enough for the existing direct-P2PK ML-DSA signature push, but **not** for this key-hash design because the witness must reveal both the 2,421-byte signature+sighash element and the 1,312-byte public key. The canonical push-only scriptSig is 3,739 bytes (2,424 + 1,315), so a valid spend would be consensus-valid in principle but rejected as non-standard by current mempool relay.
+
+Genesis v1 must therefore include a mempool policy change before this output is usable in ordinary wallets:
+- raise the standard signature-script cap from 2,500 to at least 3,739 bytes; proposed cap: **4,000 bytes** (still below the 10,000-byte consensus/script limit);
+- keep the per-element cap at 2,500 bytes; this is not a reason to raise `MAX_SCRIPT_ELEMENT_SIZE`, because neither pushed element exceeds it;
+- add a regression test that the exact 3,739-byte scriptSig is accepted and a 4,001-byte scriptSig is rejected as non-standard;
+- verify compute/transient mass and per-input sigop limits still bound resource use. With current mainnet mass parameters, a single input contributes approximately 3,739 bytes of serialized input plus one 800-mass sigop before other transaction/output costs; verify exact mass using the consensus calculator rather than relying on this estimate.
+
+The mempool dust estimator also needs a new `ScriptClass::PubKeyMLDSAHash` case. It currently estimates 2,466 bytes for direct `PubKeyMLDSA` inputs and 148 bytes for all other classes. The new key-hash output needs an estimate derived from the full signature+public-key scriptSig, not the legacy 148-byte default. Wallet dust/unsigned-fee estimation must use the same PQ spend-size contract.
+
 The exact scriptSig encoding must be tested against:
 - minimal push rules;
 - max element size;
@@ -355,6 +365,25 @@ Benchmark signature verification CPU and mempool memory. Do not assume the curre
 - Wallet fee estimator must match consensus mass exactly.
 - Pool payout batching must account for multiple 3.7 KB inputs and 37-byte outputs.
 - Add tests for worst-case input counts and standard transaction mass.
+
+
+
+### 5.6 Mempool standardness and dust — required consensus-adjacent change
+
+Source review of `mining/src/mempool/check_transaction_standard.rs` found:
+- `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` is currently set to `kaspa_txscript::MAX_SCRIPT_ELEMENT_SIZE` (2,500 bytes);
+- the new key-hash invoice's exact canonical scriptSig is 3,739 bytes, so it is rejected by the mempool even though the consensus signature-script cap is 10,000 bytes and each pushed element is within the 2,500-byte element limit;
+- the dust estimator has a special 2,466-byte input estimate for direct `PubKeyMLDSA`, but every other ScriptClass falls back to 148 bytes.
+
+Required implementation:
+1. Introduce a named standard signature-script cap of at least 3,739 bytes; proposed 4,000 bytes, with a regression test for exact boundary behavior. Do not raise the per-element cap.
+2. Add `ScriptClass::PubKeyMLDSAHash` and use it in the mempool output classifier.
+3. Calculate the dust spend-size estimate from the exact canonical 3,739-byte PQ scriptSig and the transaction serialization rules. Avoid reusing the direct-MLDSA 2,466-byte estimate or the legacy 148-byte fallback.
+4. Update wallet unsigned-signature mass estimation: `wallet/core/src/tx/mass.rs` currently uses `SIGNATURE_SIZE = 66` in its estimated-signature helpers and a 148-byte dust assumption. The new input requires signature, sighash byte, public key and two push prefixes.
+5. Verify standard compute mass, transient mass, sigop count, relay fee and block inclusion with the consensus mass calculator for one and multiple PQ inputs.
+6. Keep consensus `max_signature_script_len=10,000`, `MAX_SCRIPTS_SIZE=10,000`, and `MAX_SCRIPT_ELEMENT_SIZE=2,500` unless measurements reveal another justified change. The two pushed elements are 2,421 and 1,312 bytes respectively.
+
+This is a newly discovered **must-fix** for the proposed output, not optional tuning. Without it, the wallet can create a valid witness that normal peers will not relay.
 
 ### 5.5 Coinbase and miner rewards
 
