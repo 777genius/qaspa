@@ -4,19 +4,19 @@ on:
   push:
     branches: [master]
     paths:
-        - 'services/e2e-tests/explorer/**'
-        - 'services/explorer/**'
-        - 'services/api/**'
-        - 'services/indexer/**'
-        - 'services/socket/**'
-        - 'testnet/**'
-        - 'consensus/**'
-        - 'mining/**'
-        - 'crypto/txscript/**'
-        - 'crypto/addresses/**'
-        - 'rpc/**'
-        - 'app/**'
-        - '.github/workflows/services-explorer-e2e.yml'
+      - 'services/e2e-tests/explorer/**'
+      - 'services/explorer/**'
+      - 'services/api/**'
+      - 'services/indexer/**'
+      - 'services/socket/**'
+      - 'testnet/**'
+      - 'consensus/**'
+      - 'mining/**'
+      - 'crypto/txscript/**'
+      - 'crypto/addresses/**'
+      - 'rpc/**'
+      - 'app/**'
+      - '.github/workflows/services-explorer-e2e.yml'
   pull_request:
     paths:
       - 'services/e2e-tests/explorer/**'
