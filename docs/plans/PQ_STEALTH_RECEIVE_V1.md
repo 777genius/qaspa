@@ -461,11 +461,11 @@ Benchmark signature verification CPU and mempool memory. Do not assume the curre
 
 ### 5.4 Sigops and mass
 
-The current UTXO plurality function uses a 63-byte fixed UTXO overhead and 100-byte storage units. A 37-byte PQ key-hash script makes the UTXO exactly 100 bytes and therefore keeps **plurality = 1**, the same as ordinary standard outputs. This avoids the large persistent storage-mass penalty of the 1,316-byte direct ML-DSA P2PK script (which occupies roughly 14 units). Confirm this with a regression test using `utxo_plurality` before finalizing the output format.
+The current UTXO plurality function uses a 63-byte fixed UTXO overhead and 100-byte storage units. A 37-byte PQ key-hash script makes the UTXO exactly 100 bytes and therefore keeps **plurality = 1**, the same as ordinary standard outputs. This avoids the large persistent storage-mass penalty of the 1,316-byte direct ML-DSA P2PK script (which occupies roughly 14 units). The new test-only `test_mldsa_key_hash_invoice_transient_mass_boundary` verifies `utxo_plurality=1` for the 37-byte script and checks the 1–7 input non-contextual mass boundary; it does not yet validate contextual storage mass against populated real UTXOs.
 
 The current mainnet `mass_per_sig_op` is 800 (the source comment says it was reduced from 1,000 while adding ML-DSA support). Do not assume one ML-DSA verification has the same CPU cost as one Schnorr verification merely because both count as one sigop. Benchmark ML-DSA-44 verification on minimum supported hardware, then calibrate a class-specific or global sigop mass so an attacker cannot submit many cheap-to-fee but expensive-to-verify PQ spends. Include worst-case block and mempool CPU budgets, not only byte/mass arithmetic.
 
-- The standard script parser must count the new `OP_CHECKSIGMLDSA_QASPA_V1` opcode as one sigop; the current upper-bound counter recognizes only the legacy `OP_CHECKSIGMLDSA`, so update it and add exact-count/upper-bound tests.
+- The standard script parser must count the new `OP_CHECKSIGMLDSA_QASPA_V1` opcode as one sigop; current source confirms both `get_sig_op_count_by_opcodes` and `check_mldsa_signature` account for the legacy `OP_CHECKSIGMLDSA` exactly once (static upper bound and runtime counter respectively). Add the new opcode to both paths and add exact-count/upper-bound tests.
 - Runtime sigop accounting for the new opcode must also consume exactly one sigop through the shared runtime counter.
 - Transaction mass must account for actual signature-script bytes.
 - Dust calculation must use a PQ spend-size estimate, not the current generic 148-byte Schnorr/P2PK input assumption.
@@ -497,7 +497,7 @@ Source review of `mining/src/mempool/check_transaction_standard.rs` found:
 - the dust estimator has a special 2,466-byte input estimate for direct `PubKeyMLDSA`, but every other ScriptClass falls back to 148 bytes.
 
 Required implementation:
-1. Introduce a named standard signature-script cap of at least 3,739 bytes; proposed 4,000 bytes, with a regression test for exact boundary behavior. Do not raise the per-element cap.
+1. Raise the isolation-stage coarse standard signature-script cap to 4,000 bytes (it runs before UTXO context is available), then enforce a class-aware contextual cap: allow up to 4,000 bytes only for `PubKeyMLDSAHash` and preserve the existing 2,500-byte cap for all legacy input classes. Add exact 3,739/4,001-byte PQ and 2,501-byte legacy boundary tests. Do not raise the per-element cap.
 2. Add `ScriptClass::PubKeyMLDSAHash` and use it in the mempool output classifier.
 3. Calculate the dust spend-size estimate from the exact canonical 3,739-byte PQ scriptSig and the transaction serialization rules. Avoid reusing the direct-MLDSA 2,466-byte estimate or the legacy 148-byte fallback.
 4. Update wallet unsigned-signature mass estimation. Exact source paths and gaps:
