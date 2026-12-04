@@ -898,3 +898,25 @@ Required E2E/regression coverage:
 4. UI and API never label an account Category 2 solely from `MlDsaLevel::Level2`; classification must include key-generation entropy provenance and the approved RBG policy.
 
 This is a wallet key-provenance gate, not a consensus parameter change. It does not alter the chosen ML-DSA parameter set or imply that a 24-word mnemonic alone proves the deployed RBG/entropy-source certification.
+
+## 39. Sixth source-level overlap batch: consensus DB flags, WASM model compatibility and mempool policy
+
+Four more overlap paths were inspected at both exact baseline refs and assigned explicit dispositions:
+
+| Overlap path | Confirmed source difference | Safe disposition |
+|---|---|---|
+| `consensus/src/consensus/mod.rs` | Upstream persists a separate `pruning_smt_stable_flag` during transitional DB upgrades and resets it for staging consensus; Qaspa currently tracks only UTXO stability | Defer with SMT commitment/pruning and IBD/trusted-data. Do not add a default-true flag without DB migration, crash recovery and the invariant that UTXO stability implies SMT stability |
+| `consensus/client/src/transaction.rs` | Upstream adds `storageMass` while accepting legacy `mass`; Qaspa has only `mass`. Qaspa returns structured errors for malformed subnetwork IDs, while upstream's setter panics on invalid values | Add backward-compatible `storageMass` alias/round-trip vectors, but preserve Qaspa's fallible validation. Do not import panic-on-invalid-input behavior. Compute-budget/v1 remains deferred |
+| `consensus/client/src/utxo.rs` | Upstream adds optional `covenantId` to UTXO JS/Serde conversions; Qaspa has no field | Add only with versioned client/wire compatibility, old JSON defaults, round-trip vectors and matching index/RPC support |
+| `mining/src/mempool/config.rs` | Qaspa defaults to stealth-only inputs/outputs and a 1,000 sompi/kg relay fee; upstream removes that policy, uses 100,000 sompi/kg and adds multidimensional mass/lane limits | Preserve Qaspa privacy policy and economics; redesign only with an approved PQ/privacy model, Qaspa-specific fee benchmarks and atomic mempool/block/wallet mass activation |
+
+### Compatibility and security implications
+
+- The new SMT stability bit is persistent consensus metadata. It cannot be copied as a field-only change: DB upgrade ordering, old database reopen, interrupted upgrade, staging consensus and IBD resume must all agree on the initial state.
+- The WASM transaction/UTXO models are public client surfaces. `storageMass` and `covenantId` need old/new serialization fixtures; unknown/malformed values must return errors rather than panic in wasm-bindgen boundaries.
+- Mempool stealth policy is an explicit Qaspa behavior, not incidental upstream divergence. Removing it while the PQ spend path is still incomplete could permit legacy classical spends contrary to Qaspa's intended privacy/security policy. Relay-fee constants are also not portable across Qaspa's current mass model.
+
+### Updated overlap progress
+
+- 39 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 102 overlap paths remain `NOT_REVIEWED`.
