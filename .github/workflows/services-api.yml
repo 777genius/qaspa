@@ -1,8 +1,10 @@
 name: Services API
 on:
   push:
+    branches: [master]
     paths: ['services/api/**', '.github/workflows/services-api.yml']
   pull_request:
+    branches: [master]
     paths: ['services/api/**', '.github/workflows/services-api.yml']
   workflow_dispatch:
 permissions:
