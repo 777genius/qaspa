@@ -14,6 +14,9 @@ pub mod wasm;
 
 pub mod runtime_sig_op_counter;
 
+#[cfg(test)]
+mod mldsa_hash_tests;
+
 use std::io::Write;
 
 use crate::caches::Cache;
