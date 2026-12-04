@@ -6496,7 +6496,7 @@ PR #20 is an open, non-Draft PR based on Qaspa master `d32b0316`. It carries the
 - default behavior uses the TCP peer; XFF is accepted only with configured trusted proxy CIDRs;
 - regression tests cover direct spoofed headers, valid trusted proxy chains and an untrusted direct peer attempting to spoof a trusted hop.
 
-At the latest refresh the PR head is `5de24323690fe70e314a4bdc2932f55cbdd062f3`; its eight changed files include API code, dependency lock, tests and the refreshed audit. CI runs `47411372546` and `47411372560` are queued; no PASS is claimed yet, and no independent review has been submitted. This is a bounded services-security work package, not proof of production API readiness.
+At the latest refresh the PR head is `5de24323690fe70e314a4bdc2932f55cbdd062f3`; its twelve changed files include API code, dependency lock, direct-peer spoof tests, refreshed audit and CI workflow coverage. CI runs `47411372546` and `47411372560` are queued; no PASS is claimed yet, and no independent review has been submitted. This is a bounded services-security work package, not proof of production API readiness.
 
 
 
