@@ -357,3 +357,24 @@ The transaction-v1 change is especially important: it is not a harmless hash ref
 
 - 26 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 343 rows remain unreviewed.
+
+
+## 16. Second Qaspa-history review batch: FFI, signer and master/delegation
+
+Six additional Qaspa commits were inspected at patch level and assigned explicit ledger dispositions (bringing the reviewed subset to 32 rows):
+
+| Qaspa commit | Patch finding | Disposition |
+|---|---|---|
+| `05076a21` — node sync/error handling snapshot | Adds four source snapshots under `.tmp/upstream/` and a pre-commit PATH helper; it does not itself implement runtime sync | Preserve provenance as history/audit material; do not treat temporary snapshots as runtime source or blindly port them |
+| `b2470d88` — mark ML-DSA FFI functions unsafe | Correctly makes raw-pointer FFI entry points `unsafe extern` | Preserve the caller-safety contract; separately audit pointer validity, lengths, output capacities and malformed inputs |
+| `f64836c3` — FFI level-aware parsing | Infers ML-DSA level from public/signature/secret lengths and validates matching parameter sizes | Preserve level consistency checks; add cross-level, malformed-length and buffer-boundary FFI tests; length alone is not a suite identity |
+| `68fc3887` — transaction signing/stealth helper | Makes the generic helper more fallible, but `sign_with_multiple_v2` and `try_sign_input` still calculate Schnorr sighashes and create Schnorr signatures | Do not mistake this for a PQ signer; it is error-handling work on the classical signing path |
+| `9b6fa88a` — ML-DSA master root | Adds deterministic master derivation from mnemonic, encrypted seed storage and FFI export | Preserve the master-key foundation; audit derivation domain, automatic hydration, seed export/zeroization and backup. It is not a first-class transaction spend account |
+| `456928ef` — delegation/stealth integration | Adds ML-DSA master-signed delegation metadata and storage, while the delegated stealth spend remains secp256k1/Schnorr | Preserve as deferred classical stealth/delegation history; do not allow it to satisfy a Strict PQ-only spend policy |
+
+This patch review supports a key distinction in the plan: ML-DSA master key custody and delegation can coexist with a classical transaction spend path. A master signature authorizing a stealth delegation does not make the actual stealth UTXO spend post-quantum.
+
+### Updated ledger progress
+
+- 32 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 337 rows remain unreviewed.
