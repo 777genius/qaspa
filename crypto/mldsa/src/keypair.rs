@@ -276,6 +276,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn upstream_mldsa_zeroize_feature_is_enabled() {
+        fn assert_zeroize<T: zeroize::Zeroize>() {}
+        fn assert_zeroize_on_drop<T: zeroize::ZeroizeOnDrop>() {}
+
+        assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa44>>();
+        assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa65>>();
+        assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa87>>();
+        assert_zeroize_on_drop::<ml_dsa::SigningKey<ml_dsa::MlDsa44>>();
+        assert_zeroize_on_drop::<ml_dsa::SigningKey<ml_dsa::MlDsa65>>();
+        assert_zeroize_on_drop::<ml_dsa::SigningKey<ml_dsa::MlDsa87>>();
+    }
+
+    #[test]
     fn test_generate_keypair_level2() {
         let kp = generate_keypair(MlDsaLevel::Level2).unwrap();
         assert_eq!(kp.public_key.len(), 1312);
