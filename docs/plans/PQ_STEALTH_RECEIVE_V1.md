@@ -827,6 +827,10 @@ These findings are from source inspection, not from a compiled implementation of
   Reusable static payment codes without interaction, but relies on secp256k1 ECDH and additive public-key tweaks.
 - BIP-47 — Reusable Payment Codes: https://bips.dev/47/  
   Useful UX/notification trade-off reference, not a PQ stealth protocol.
+- BIP-321 — Bitcoin URI Scheme: https://bips.dev/321/  
+  Modern payment-URI handling reference only; Bitcoin-specific, not a Qaspa standard.
+- Kaspa URI scheme proposal — rusty-kaspa issue #127: https://github.com/kaspanet/rusty-kaspa/issues/127  
+  Open provisional proposal for `kaspa:` address/amount/label/message/payload URIs; not a finalized or implemented Qaspa URI standard.
 
 ### Research conclusion
 
