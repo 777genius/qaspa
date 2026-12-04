@@ -139,7 +139,7 @@ function NetworkStatsSection({
                 ))}
               </Pie>
               <Tooltip
-                formatter={(value: number) => `${(value / 1_000_000_000).toFixed(2)}B QAS`}
+                formatter={(value) => typeof value === "number" ? `${(value / 1_000_000_000).toFixed(2)}B QAS` : "N/A"}
                 contentStyle={{
                   backgroundColor: "white",
                   border: "1px solid #e5e7eb",
@@ -189,14 +189,14 @@ function StealthPieChart({ stats }: { stats: StealthStats }) {
           outerRadius={100}
           paddingAngle={2}
           dataKey="value"
-          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(1)}%`}
+          label={({ name, percent }) => `${name} ${percent === undefined ? "N/A" : `${(percent * 100).toFixed(1)}%`}`}
         >
           {pieData.map((entry, index) => (
             <Cell key={`cell-${index}`} fill={entry.color} />
           ))}
         </Pie>
         <Tooltip
-          formatter={(value: number) => value.toLocaleString()}
+          formatter={(value) => typeof value === "number" ? value.toLocaleString() : "N/A"}
           contentStyle={{
             backgroundColor: "white",
             border: "1px solid #e5e7eb",
@@ -236,14 +236,14 @@ function VolumeChart({ stats }: { stats: StealthStats }) {
           outerRadius={100}
           paddingAngle={2}
           dataKey="value"
-          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(1)}%`}
+          label={({ name, percent }) => `${name} ${percent === undefined ? "N/A" : `${(percent * 100).toFixed(1)}%`}`}
         >
           {volumeData.map((entry, index) => (
             <Cell key={`cell-${index}`} fill={entry.color} />
           ))}
         </Pie>
         <Tooltip
-          formatter={(value: number) => `${value.toLocaleString()} QAS`}
+          formatter={(value) => typeof value === "number" ? `${value.toLocaleString()} QAS` : "N/A"}
           contentStyle={{
             backgroundColor: "white",
             border: "1px solid #e5e7eb",

@@ -17,5 +17,3 @@ export const config = {
     stealth: import.meta.env.VITE_ENABLE_STEALTH === "true",
   },
 } as const;
-
-

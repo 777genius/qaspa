@@ -1,10 +1,13 @@
-FROM python:3.11-slim
+FROM python:3.10-slim
 
 WORKDIR /app
 
 # Install Python dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 # Copy source
 COPY . .
@@ -21,4 +24,4 @@ EXPOSE 8081
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8081/')" || exit 1
 
-CMD ["python", "main.py"]
+CMD ["gunicorn", "-b", "0.0.0.0:8081", "-w", "1", "-k", "uvicorn.workers.UvicornWorker", "main:app", "--timeout", "120"]

@@ -312,4 +312,3 @@ class QaspaAPIClient:
     async def get_stealth_stats(self) -> dict[str, Any]:
         """GET /stealth/stats"""
         return await self._get("/stealth/stats")
-

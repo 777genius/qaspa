@@ -81,7 +81,7 @@ export function AreaChartComponent({
               borderRadius: "8px",
               color: "#f1f5f9",
             }}
-            formatter={(value: number) => [formatValue(value), "Value"]}
+            formatter={(value) => [typeof value === "number" ? formatValue(value) : "N/A", "Value"]}
           />
           <Area
             type="monotone"

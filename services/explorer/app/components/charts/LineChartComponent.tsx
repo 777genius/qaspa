@@ -64,13 +64,14 @@ export function LineChartComponent({ data, title }: Props) {
               borderRadius: "8px",
               color: "#f1f5f9",
             }}
-            formatter={(value: number, name: string) => {
+            formatter={(value, name) => {
               const labels: Record<string, string> = {
                 low: "Low Priority",
                 normal: "Normal Priority",
                 high: "High Priority",
               };
-              return [`${value} sompi/gram`, labels[name] || name];
+              const label = name === undefined ? "Value" : labels[String(name)] || String(name);
+              return [value === undefined ? "N/A" : `${value} sompi/gram`, label];
             }}
           />
           <Legend

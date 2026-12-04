@@ -5,7 +5,7 @@
 # because the faucet depends on local kaspa-* crates.
 #
 # Build command (from qaspa repo root):
-#   docker build -f faucet/deploy/docker/Dockerfile -t qaspa-faucet:latest .
+#   docker build -f services/faucet/deploy/docker/Dockerfile -t qaspa-faucet:latest .
 #
 # Or using docker-compose from faucet directory:
 #   docker-compose -f deploy/compose/docker-compose.yml build
@@ -13,7 +13,7 @@
 # =============================================================================
 # Stage 1: Build environment
 # =============================================================================
-FROM rust:1.83-bookworm AS builder
+FROM rust:1.93-bookworm AS builder
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y \
@@ -29,7 +29,7 @@ WORKDIR /build
 # Copy the entire qaspa repo (needed for local path dependencies)
 COPY . .
 
-WORKDIR /build/faucet
+WORKDIR /build/services/faucet
 
 # Build release binary with optimizations
 ENV CARGO_INCREMENTAL=0
@@ -50,10 +50,10 @@ RUN apt-get update && apt-get install -y \
     && useradd --create-home --user-group --shell /bin/false faucet
 
 # Copy binary from builder
-COPY --from=builder /build/faucet/target/release/qaspa-faucet /usr/local/bin/
+COPY --from=builder /build/services/faucet/target/release/qaspa-faucet /usr/local/bin/
 
 # Copy default config
-COPY --from=builder /build/faucet/config/default.toml /etc/qaspa-faucet/default.toml
+COPY --from=builder /build/services/faucet/config/default.toml /etc/qaspa-faucet/default.toml
 
 # Create directories for runtime
 RUN mkdir -p /var/log/qaspa-faucet /var/lib/qaspa-faucet \

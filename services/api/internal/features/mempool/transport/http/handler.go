@@ -102,4 +102,3 @@ func (h *Handler) GetSize(w http.ResponseWriter, r *http.Request) {
 		"size": info.Size,
 	})
 }
-

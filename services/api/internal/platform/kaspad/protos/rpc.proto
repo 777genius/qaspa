@@ -523,7 +523,7 @@ message GetUtxosByAddressesResponseMessage {
 }
 
 // GetBalanceByAddressRequest returns the total balance in unspent transactions towards a given address
-// 
+//
 // This call is only available when this kaspad was started with `--utxoindex`
 message GetBalanceByAddressRequestMessage {
   string address = 1;

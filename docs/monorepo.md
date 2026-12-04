@@ -107,3 +107,26 @@ GitHub only executes workflows under the repository-root `.github/workflows/`.
 Full-stack E2E remains a manual local development procedure, not an automatic
 release gate. A successful component build or test run is not a mainnet release
 qualification.
+
+## Source preservation and provenance
+
+The restored baseline is intentionally a single import checkpoint: splitting the
+interdependent, previously ignored sources would leave incomplete snapshots.
+Explorer, indexer and socket upstream Git histories are retained in self-contained
+[Git bundles](source-history/README.md), with exact original commit identities. Their component licenses and notices remain in place; the indexer is
+GPL-3.0 and the socket server is MIT. The root ISC license does not relicense
+third-party components. No license grant is inferred where an upstream component
+does not provide one.
+
+Local `.env` files, build/dependency caches and compiled API binaries are excluded
+from publication. Recovery copies retain the original Git metadata, local-only
+branches and all nine stash entries outside this public repository. Four old Cursor
+worktree registrations refer to missing directories; they were preserved, not pruned.
+
+The pool Flutter dashboard still references an external local `dio_http_client`
+package. Its source is preserved, but that frontend is not yet reproducible from
+this checkout and is excluded from the restored CI guarantees.
+
+Socket dependency hashes are exported from its existing Pipfile.lock to
+requirements.txt; update both together (`pipenv requirements --hash`). Faucet
+container contexts include the repository root so local core crates remain visible.

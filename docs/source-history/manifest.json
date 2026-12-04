@@ -1,0 +1,23 @@
+[
+  {
+    "component": "explorer",
+    "upstream": "https://github.com/lAmeR1/kaspa-explorer-ng.git",
+    "head": "6e7d84a69905e3fe9fa4921269cd3377ac14a353",
+    "bundle": "explorer.bundle",
+    "sha256": "4ec07e056879806734fca88f2a785846dce9a37985ab54138b76d7dd4a4a29ef"
+  },
+  {
+    "component": "indexer",
+    "upstream": "https://github.com/lAmeR1/kaspa-db-filler.git",
+    "head": "68d981e4b8a68ffbbdf537fa8171b42953a71e76",
+    "bundle": "indexer.bundle",
+    "sha256": "a69688241c470e341d00d2d94728f5d0f685822654949a330f4a7490f021e94a"
+  },
+  {
+    "component": "socket",
+    "upstream": "https://github.com/lAmeR1/kaspa-socket-server.git",
+    "head": "d8d5586fa7f950b1233f2319faec541f57ebda5a",
+    "bundle": "socket.bundle",
+    "sha256": "d13b7b87c9cd28385b1edd540639f1243193755bf8c32cbf29889bcff881ed3b"
+  }
+]

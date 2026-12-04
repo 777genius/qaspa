@@ -2,9 +2,9 @@
 # Optimized for fast iteration with cargo watch and debug symbols
 #
 # Build command (from qaspa repo root):
-#   docker build -f faucet/deploy/docker/Dockerfile.dev -t qaspa-faucet:dev .
+#   docker build -f services/faucet/deploy/docker/Dockerfile.dev -t qaspa-faucet:dev .
 
-FROM rust:1.83-bookworm
+FROM rust:1.93-bookworm
 
 # Install build dependencies and development tools
 RUN apt-get update && apt-get install -y \
@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/* \
     && cargo install cargo-watch
 
-WORKDIR /app
+WORKDIR /workspace/services/faucet
 
 # Create non-root user for development
 RUN useradd --create-home --user-group --shell /bin/bash faucet

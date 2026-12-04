@@ -428,4 +428,3 @@ func TestRepository_LargeBlockList_Integration(t *testing.T) {
 		assert.Less(t, elapsed, 5*time.Second, "Query took too long")
 	})
 }
-

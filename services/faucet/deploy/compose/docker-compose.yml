@@ -41,8 +41,8 @@ services:
   # Note: For full build, use docker-compose.prod.yml
   faucet:
     build:
-      context: ../../../  # qaspa repo root
-      dockerfile: faucet/deploy/docker/Dockerfile.dev
+      context: ../../../../  # qaspa repo root
+      dockerfile: services/faucet/deploy/docker/Dockerfile.dev
     container_name: faucet-api
     restart: unless-stopped
     depends_on:
@@ -69,10 +69,10 @@ services:
       FAUCET__NETWORKS__DEVNET__RPC_URL: "ws://host.docker.internal:16210"
     volumes:
       # Mount source for hot reload in development
-      - ../../../faucet:/app:cached
+      - ../../../../:/workspace:cached
       # Cache cargo registry for faster rebuilds
       - cargo_cache:/usr/local/cargo/registry
-      - target_cache:/app/target
+      - target_cache:/workspace/services/faucet/target
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 30s

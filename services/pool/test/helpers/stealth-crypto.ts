@@ -63,7 +63,7 @@ export function generateDeterministicKeypair(seed: string): {
   // Use sha256 of seed as private key
   const encoder = new TextEncoder();
   const seedBytes = encoder.encode(seed);
-  
+
   // Simple hash to create deterministic private key
   // For testing only - not cryptographically secure randomness
   const hash = new Uint8Array(32);
@@ -73,7 +73,7 @@ export function generateDeterministicKeypair(seed: string): {
   // Ensure valid scalar (not zero, less than curve order)
   hash[0] = hash[0] || 1;
   hash[31] = hash[31] & 0x7f;
-  
+
   return generateKeypair();
 }
 
