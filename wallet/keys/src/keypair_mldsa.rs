@@ -47,7 +47,7 @@ use zeroize::Zeroize;
 /// - Level 5: Maximum security (2592-byte pubkey, 4595-byte signature)
 ///
 /// Level 2 provides 128-bit post-quantum security and is suitable for most applications.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct MlDsaKeypair {
     /// The underlying crypto keypair
     keypair: CryptoMlDsaKeypair,
@@ -420,7 +420,7 @@ mod tests {
             *byte = i as u8;
         }
         let (_, _, master_seed) = MlDsaKeypair::from_bip39_root_seed(&root_seed, 0, MlDsaLevel::Level2).unwrap();
-        let mut seed_copy = master_seed.clone();
+        let mut seed_copy = MasterSeed::from_slice(master_seed.as_bytes()).unwrap();
         seed_copy.zeroize();
         assert_eq!(seed_copy.as_bytes(), &[0u8; MASTER_SEED_LEN]);
     }
