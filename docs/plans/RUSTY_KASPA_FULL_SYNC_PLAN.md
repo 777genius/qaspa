@@ -810,3 +810,30 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 **Синхронизировать техническую основу полностью; сохранять и проверять Qaspa-специфичные правила; новые сетевые функции включать только осознанно.**
 
 Успех измеряется не количеством перенесённых строк, а отсутствием потери изменений обеих сторон, отсутствием необъяснённого consensus drift, обязательной PQ-проверкой защищённых расходов и практичным MVP без лишней сложности.
+
+
+## 19. Результаты десяти предварительных ревизий этого плана
+
+Эти ревизии относятся к документу и его scope, а не к ещё не выполненной реализации. При реализации все десять проверок повторяются на фактическом diff и evidence.
+
+| Круг | Что критически перепроверено | Исправление/уточнение в плане |
+|---|---|---|
+| 1. Scope and architecture | Не превращается ли синхронизация в переписывание Qaspa или создание второй архитектуры | Зафиксированы одна integration branch, один основной implementation PR, reuse upstream и явные non-goals |
+| 2. History and completeness | Не потеряются ли Qaspa-only changes, ветки, удалённые файлы и восстановленные сервисы | Добавлены полный Git inventory, recovery bundle, PR #17 services и проверка deletions/renames |
+| 3. Consensus | Не наследуются ли случайно Kaspa genesis, NetworkId, activation, subsidy или covenant rules | Вынесены отдельные Qaspa network/economics invariants и consensus gate |
+| 4. PQ security | Может ли ML-DSA быть обойдён обычной подписью; доказана ли защита coinbase payout | Запрещён fallback; отдельно вынесены coinbase/script size design и end-to-end reward-to-spend |
+| 5. Privacy | Не называем ли Schnorr-based stealth spend постквантовым и не обещаем ли полную анонимность | Уточнены реальные privacy guarantees и временное ограничение небезопасного spend path |
+| 6. Network security | Не создадут ли слишком большие или слишком малые лимиты DoS либо отказ легитимным PQ transactions | Лимиты должны согласовываться с Qaspa block/tx/script constraints и покрываться resource tests |
+| 7. Data/API compatibility | Не сломаются ли transaction IDs, serialization, UTXO, DB, wallet backups и RPC | Добавлены golden vectors, state equality, migration/recovery и consumer compatibility checks |
+| 8. Mining and economics | Не смешаны ли Stratum Bridge, miner agent и pool; доказана ли ASIC совместимость | Разделены bridge, ASIC qualification и pool accounting; добавлен реальный reward maturity + PQ spend flow |
+| 9. Testing and evidence | Не выдаются ли smoke tests, старые CI или документационные примеры за E2E | Требуются fresh baseline, multi-node monetary E2E, реальные logs/results и актуальные CI |
+| 10. Simplicity and delivery | Не создаём ли лишние framework/PR/рефакторинги и не блокируем ли независимую работу | Добавлены non-goals, targeted tests, параллельная работа с одним владельцем integration branch и один implementation PR |
+
+### Проверка актуальности документа
+
+- Документ создан в отдельной ветке от Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`, то есть после интеграции восстановления сервисов PR #17.
+- Документ не меняет runtime code, consensus parameters, dependencies или genesis.
+- PR #16 остаётся отдельным источником аудиторских findings; его исторический base SHA не используется как база этой ветки.
+- Приведённые upstream/Qaspa SHAs в разделе 2 — исторические anchors предыдущего сравнения. Перед implementation требуется обновить оба HEAD и выполнить полный local Git inventory.
+- Десять ревизий документа не являются десятью ревизиями реализации и не заменяют независимое ревью кода.
+
