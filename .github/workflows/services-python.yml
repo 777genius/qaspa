@@ -1,8 +1,10 @@
 name: Services Python
 on:
   push:
+    branches: [master]
     paths: ['services/indexer/**', 'services/socket/**', '.github/workflows/services-python.yml']
   pull_request:
+    branches: [master]
     paths: ['services/indexer/**', 'services/socket/**', '.github/workflows/services-python.yml']
   workflow_dispatch:
 permissions:
