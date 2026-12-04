@@ -1,50 +1,49 @@
 # Privacy & Quantum Resistance Strategy
 
-> **Status (2026-12-04):** This file is a historical strategy snapshot. Its earlier “Master & Commander”, ECC delegation, secp256k1 ECDH stealth and “view tag” descriptions are NOT a valid post-quantum mainnet design. Do not use them as implementation requirements for PQ-protected funds.
+> **Status (2026-12-04):** The earlier ECC/Schnorr “Master & Commander” and ECDH stealth descriptions are historical, not a valid post-quantum mainnet design.
 
-## Canonical Genesis v1 decision
+## Canonical Genesis v1 proposal
 
-The selected privacy target is **receiver unlinkability with transparent amounts**.
+Qaspa's selected target is **post-quantum one-time receive invoices with receiver unlinkability and transparent amounts**.
 
-The current protocol proposal is:
-- a fresh one-time ML-DSA keypair for every receive invoice;
-- a compact, domain-separated 32-byte hash of the one-time ML-DSA public key in a dedicated PQ key-hash output;
-- reveal the public key only when spending;
-- consensus verifies both the key hash and ML-DSA signature;
-- no Schnorr/ECDSA fallback for this output type;
-- no ML-KEM in the interactive one-time invoice flow.
-
-The full normative proposal, including wallet, consensus, RPC, explorer, indexer, pool, faucet and E2E requirements, is:
-
+Normative design proposal:
 - [PQ one-time receive invoice protocol — Genesis v1](plans/PQ_STEALTH_RECEIVE_V1.md)
 
-This is a proposed design, not yet implemented or independently audited.
+The preferred compact implementation uses:
+- a fresh ML-DSA-44 keypair per invoice;
+- a 32-byte BLAKE2b-256 hash of the canonical ML-DSA public key;
+- a new address type, tentatively `PubKeyMLDSAHash` (proposed address version byte 3);
+- existing ScriptPublicKey version 0 and a 37-byte script:
+  `OP_DUP OP_BLAKE2B OP_DATA32 <key_hash> OP_EQUALVERIFY OP_CHECKSIGMLDSA`;
+- ML-DSA-only spending, with no Schnorr/ECDSA fallback for these outputs;
+- transparent amounts.
 
-## What v1 privacy means
+The current script engine already contains the required opcodes and currently verifies ML-DSA-44. The 37-byte script is a source-grounded proposal that could fit the 150-byte coinbase miner-script limit, but it is not yet implemented or proven by E2E.
 
-It hides the relationship between a recipient's persistent identity and individual one-time outputs from chain-only observers, provided invoices are fresh and shared privately.
+## What the privacy claim means
 
-It does NOT hide:
-- amounts;
-- sender inputs or transaction graph;
-- timing and block inclusion;
-- network origin/IP metadata;
-- information from the payer, public invoice publication, RPC/indexer/pool logs or compromised endpoints.
+Fresh one-time key hashes hide the recipient's persistent identity from chain-only observers, provided invoices are privately delivered and never reused. The payer knows the invoice. Amounts, sender inputs, graph, timing, block inclusion and network metadata remain public. When the output is spent, the public key is revealed and the spend is linked to that UTXO.
 
-Use the product description **“post-quantum one-time receive invoices with receiver unlinkability and transparent amounts.”** Do not claim full anonymity or confidential transactions.
+Do not describe v1 as full anonymity, confidential transactions, untraceable payments or network privacy.
 
-## Important correction: ML-DSA master/delegation
+## ML-DSA master/delegation correction
 
-A cold ML-DSA master that delegates spending to Schnorr/Ed25519 keys does not make those delegated spends post-quantum. A future quantum attacker can break the ECC spending key. Master/delegation may be used for wallet policy or PQ-safe authority, but every spend of funds marketed as PQ-protected must be authorized by ML-DSA under consensus.
+A cold ML-DSA master that delegates spending to Schnorr/Ed25519 keys does not make those delegated spends post-quantum. A future quantum attacker can break the ECC spending key. Every spend of funds marketed as PQ-protected must be authorized by ML-DSA under consensus.
 
-## Legacy stealth implementation
+## Legacy stealth
 
-The existing `crypto/stealth` and wallet stealth account use secp256k1 ECDH, view tags, public-key tweaks and Schnorr spending. Keep it separate for legacy/testnet compatibility if needed. Do not enable it as PQ-safe on Qaspa mainnet and do not reuse script version 16 for the new PQ key-hash output.
+Existing `crypto/stealth` and wallet stealth account use secp256k1 ECDH, view tags, public-key tweaks and Schnorr spending. Keep them separate for legacy/testnet compatibility if needed. Do not enable them as PQ-safe on Qaspa mainnet.
+
+## Why no ML-KEM in Genesis v1
+
+The chosen UX is an interactive one-time invoice. The recipient gives the payer the exact invoice; the wallet recognizes the output by its key hash. There is no encrypted discovery note to deliver, so ML-KEM adds complexity without improving this threat model.
+
+ML-KEM is relevant to a future non-interactive reusable payment code. That needs a separate design and key-anonymity analysis.
 
 ## Future privacy roadmap
 
-- Reusable payment convenience using batches of one-time invoices can be added at wallet/application/pool level while reusing the same consensus output.
-- A fully non-interactive KEM-based static payment code needs a separate protocol design and key-anonymity analysis. If it introduces new on-chain ciphertext/output semantics, assume a consensus upgrade/hard fork unless old-node compatibility is proven.
+- Batch/pre-generated invoices and reusable payment convenience can be added at wallet/application/pool level while reusing the same v1 output.
+- A fully non-interactive KEM-based static payment code may introduce new on-chain payload/semantics; assume a consensus upgrade/hard fork unless compatibility is proven.
 - Confidential amounts and sender anonymity require commitments/proofs and consensus changes. Assume a hard fork and migration plan.
 - Network-layer privacy is a separate node/network concern.
 
