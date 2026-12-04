@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOutputAmount } from "./useIncomingBlocks";
+import { getOutputAmount } from "../utils/block";
 
 describe("getOutputAmount", () => {
   it("reads numeric amounts from the Socket.IO output object", () => {
