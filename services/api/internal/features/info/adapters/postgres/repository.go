@@ -12,12 +12,13 @@ import (
 
 // Repository implements InfoRepository using sqlc.
 type Repository struct {
-	q *sqlcdb.Queries
+	q           *sqlcdb.Queries
+	networkName string
 }
 
 // NewRepository creates a new info repository.
-func NewRepository(q *sqlcdb.Queries) *Repository {
-	return &Repository{q: q}
+func NewRepository(q *sqlcdb.Queries, networkName string) *Repository {
+	return &Repository{q: q, networkName: networkName}
 }
 
 var _ app.InfoRepository = (*Repository)(nil)
@@ -25,7 +26,7 @@ var _ app.InfoRepository = (*Repository)(nil)
 // GetBlockDAGInfo retrieves block DAG information.
 func (r *Repository) GetBlockDAGInfo(ctx context.Context) (*domain.BlockDAGInfo, error) {
 	info := &domain.BlockDAGInfo{
-		NetworkName: "qaspa-mainnet",
+		NetworkName: r.networkName,
 		TipHashes:   []string{}, // Initialize to empty slice
 	}
 
