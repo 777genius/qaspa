@@ -378,3 +378,24 @@ This patch review supports a key distinction in the plan: ML-DSA master key cust
 
 - 32 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 337 rows remain unreviewed.
+
+
+## 17. First source-level overlap review batch
+
+The 141-path overlap manifest now includes four review columns: `review_status`, `disposition`, `evidence` and `reviewed_at`. Five consensus/script/mempool overlap paths have been inspected on both exact baseline refs and assigned explicit dispositions; the other 136 remain `NOT_REVIEWED`.
+
+| Overlap path | Source-level difference | Disposition |
+|---|---|---|
+| `consensus/core/src/config/params.rs` | Qaspa carries its ML-DSA mass fields and 150-byte coinbase payload script limit; upstream adds Toccata block mass limits | Preserve Qaspa network/economics; reconcile only through Qaspa-specific benchmarks and activation vectors |
+| `consensus/core/src/network.rs` | Both sides still expose only Mainnet/Testnet/Devnet/Simnet; Qaspa stealth prefixes map onto generic Mainnet/Testnet | Add an explicit Qaspa chain identity and update every network consumer; prefixes alone are insufficient |
+| `consensus/core/src/mass/mod.rs` | Qaspa includes per-signature-op mass; upstream adds covenant storage bytes and multidimensional Toccata mass | Adapt both models; retain ML-DSA verification CPU cost and do not wholesale replace Qaspa mass |
+| `crypto/txscript/src/lib.rs` | Qaspa uses 2,500-byte pushed-element limit and a special legacy stealth scriptSig bound; upstream Toccata raises element limit to 1,000,000 and adds covenant/zk metering | Preserve Qaspa limit until a versioned, benchmarked policy is approved; test element and complete-script bounds separately |
+| `mining/src/mempool/check_transaction_standard.rs` | Qaspa enforces 100,000 compute/transient/storage standard mass and 2,500-byte element policy; upstream changes policy for Toccata compute/transient/gas | Keep Qaspa policy; reconcile only with its own mass model and resource benchmarks |
+
+Exact source blobs are recorded in the overlap TSV. These five reviews are limited to the file-level behavior and migration disposition; callers, serialization, all ingress paths and cross-file semantics remain part of the full review for each path.
+
+### Updated overlap progress
+
+- 5 of 141 overlap paths have source-level review status and dispositions.
+- 136 overlap paths remain unreviewed.
+- Same-path overlap is not automatically a textual conflict; this review records semantic coupling and a safe next action, not a claim that the files can be merged mechanically.
