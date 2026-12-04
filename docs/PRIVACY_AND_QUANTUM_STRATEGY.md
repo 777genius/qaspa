@@ -63,3 +63,8 @@ The current source still uses Kaspa `MAINNET_PARAMS`, the Kaspa mainnet `GENESIS
 ## Genesis lineage and strict-PQ compatibility
 
 The current source's Genesis constant is inherited from Kaspa mainnet. If Qaspa imports an existing chain snapshot, the inherited UTXO state may contain classical Schnorr/ECDSA outputs; a strict PQ-only policy then needs a reviewed transition rule. A new independent Genesis avoids inheriting those outputs but requires a fresh supply/emission plan. This is a separate owner decision, not solved by changing the address HRP.
+
+
+## Wallet transaction-signing gap
+
+The inspected wallet has ML-DSA key generation and master/delegation message signing, but its normal transaction signer still uses secp256k1 keys and `sign_with_multiple_v2`. A dedicated ML-DSA UTXO transaction signer and wallet dispatch/storage integration are required before direct ML-DSA or key-hash invoice outputs can be spent through the normal wallet.
