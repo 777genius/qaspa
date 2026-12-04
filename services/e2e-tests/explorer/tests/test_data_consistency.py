@@ -8,12 +8,13 @@ import pytest
 import asyncpg
 
 from helpers.api_client import QaspaAPIClient
+from helpers.testnet_client import TestnetClient
 
 
 @pytest.mark.e2e
 async def test_block_count_matches_db(
     api: QaspaAPIClient,
-    testnet,
+    testnet: TestnetClient,
     db: asyncpg.Pool,
     wait_for_blocks: int,
 ):
