@@ -884,17 +884,17 @@ At Qaspa master `d32b0316`, `get_pruning_point_anticone_and_trusted_data()` read
 
 A source cross-check found a concrete gap between the wallet's accepted mnemonic lengths and the PR #20/NIST security note:
 
-- \`wallet/bip32/src/mnemonic/phrase.rs\` at Qaspa \`d32b0316\` defines \`Entropy16\` for \`WordCount::Words12\` and \`Entropy32\` for \`WordCount::Words24\`. The 12-word path therefore starts with 128 bits of entropy; the 24-word path starts with 256 bits.
-- \`wallet/flutter/packages/features/onboarding/onboarding_domain/lib/src/usecases/generate_mnemonic_usecase.dart\` defaults to 24 words, but exposes \`wordCount\` as a caller-selectable argument. The Rust mnemonic implementation accepts both 12 and 24 words.
-- \`wallet/keys/src/keypair_mldsa.rs\` at Qaspa \`d32b0316\` derives an ML-DSA master seed from a fixed 64-byte BIP39 root seed and account index. That 64-byte PBKDF2 output length does not reveal or increase the original mnemonic entropy; \`from_bip39_root_seed\` has no word-count/entropy-provenance input.
+- `wallet/bip32/src/mnemonic/phrase.rs` at Qaspa `d32b0316` defines `Entropy16` for `WordCount::Words12` and `Entropy32` for `WordCount::Words24`. The 12-word path therefore starts with 128 bits of entropy; the 24-word path starts with 256 bits.
+- `wallet/flutter/packages/features/onboarding/onboarding_domain/lib/src/usecases/generate_mnemonic_usecase.dart` defaults to 24 words, but exposes `wordCount` as a caller-selectable argument. The Rust mnemonic implementation accepts both 12 and 24 words.
+- `wallet/keys/src/keypair_mldsa.rs` at Qaspa `d32b0316` derives an ML-DSA master seed from a fixed 64-byte BIP39 root seed and account index. That 64-byte PBKDF2 output length does not reveal or increase the original mnemonic entropy; `from_bip39_root_seed` has no word-count/entropy-provenance input.
 - The PR #20 wallet documentation records the FIPS 204 / NIST IR 8547 constraint that ML-DSA-44 Category 2 requires at least 192-bit approved-RBG security strength. A 12-word BIP39 source has only 128 bits of entropy and cannot substantiate that Category 2 claim merely because HKDF expands its root seed to 48 bytes.
 
-**Disposition:** do not infer Category 2 strength from the ML-DSA-44 parameter set, 64-byte BIP39 seed buffer, or 48-byte derived \`MasterSeed\`. Before making a Category 2 claim for wallet-created PQ accounts, require verifiable source entropy of at least 192 bits (the existing 24-word/256-bit mnemonic path is the available BIP39 option), or generate a separate independent CSPRNG master seed with sufficient entropy and encrypt/back it up as wallet key material. If 12-word mnemonics remain supported for PQ accounts, persist entropy provenance and explicitly avoid a Category 2 claim for those accounts.
+**Disposition:** do not infer Category 2 strength from the ML-DSA-44 parameter set, 64-byte BIP39 seed buffer, or 48-byte derived `MasterSeed`. Before making a Category 2 claim for wallet-created PQ accounts, require verifiable source entropy of at least 192 bits (the existing 24-word/256-bit mnemonic path is the available BIP39 option), or generate a separate independent CSPRNG master seed with sufficient entropy and encrypt/back it up as wallet key material. If 12-word mnemonics remain supported for PQ accounts, persist entropy provenance and explicitly avoid a Category 2 claim for those accounts.
 
 Required E2E/regression coverage:
 1. 12-word and 24-word mnemonic imports preserve their entropy-strength classification through wallet creation and restore.
 2. ML-DSA master account creation either rejects 12-word provenance for Category 2 or records the lower classification.
 3. A separately generated PQ master seed is backed up, restored and deterministically reproduces the same key/anchor without leaking plaintext seed material.
-4. UI and API never label an account Category 2 solely from \`MlDsaLevel::Level2\`; classification must include key-generation entropy provenance and the approved RBG policy.
+4. UI and API never label an account Category 2 solely from `MlDsaLevel::Level2`; classification must include key-generation entropy provenance and the approved RBG policy.
 
 This is a wallet key-provenance gate, not a consensus parameter change. It does not alter the chosen ML-DSA parameter set or imply that a 24-word mnemonic alone proves the deployed RBG/entropy-source certification.
