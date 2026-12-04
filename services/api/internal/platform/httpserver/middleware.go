@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"go.uber.org/zap"
 	"github.com/go-chi/chi/v5/middleware"
+	"go.uber.org/zap"
 	"golang.org/x/time/rate"
 )
 
