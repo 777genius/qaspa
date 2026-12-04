@@ -68,8 +68,8 @@ func TestResetStreamAfterFailedCallCancelsPoisonedStream(t *testing.T) {
 	response := make(chan *protowire.KaspadMessage, 1)
 	client := &Client{
 		ctx:          clientCtx,
-		connected:   true,
-		respChan:    response,
+		connected:    true,
+		respChan:     response,
 		streamCancel: streamCancel,
 	}
 
