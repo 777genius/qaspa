@@ -104,7 +104,7 @@ the restored layout and its current qualification limits.
 | Services faucet (manual) | Rust library unit tests | Not automatic; integration and payout readiness unqualified |
 | Services pool (manual) | Local SDK build, pool build, unit tests | Not automatic; known target formula failures are not suppressed; no live mining/payment E2E |
 
-The service workflows have read-only repository permissions and do not deploy.
+Core and automatic service workflows run for pull requests targeting `master` and for pushes to `master`; they no longer duplicate the same expensive jobs on every feature-branch push and its open PR. The service workflows have read-only repository permissions and do not deploy.
 Nested component `.github/workflows/` files are preserved historical source;
 GitHub only executes workflows under the repository-root `.github/workflows/`.
 A dedicated `Services Explorer Full-Stack E2E` workflow now starts the local
