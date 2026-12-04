@@ -213,9 +213,9 @@ up-dag: up
 		if [ "$$attempt" -eq 90 ]; then echo "Controller/nodes did not become ready"; docker compose -f $(COMPOSE_FILE) logs --tail=100 controller seed peer-1 peer-2; exit 1; fi; \
 		sleep 2; \
 	done
-	@SEED_ID=$(jq -er '.[] | select(.name == "seed") | .id' /tmp/qaspa-nodes.json) || exit 1; \
-	PAYOUT_ADDRESS=$(curl -fsS $(API_URL)/cluster | jq -er '.default_address') || { echo "Controller did not provide a valid default payout address"; exit 1; }; \
-	RUN_SUFFIX=$(printenv GITHUB_RUN_ID || date +%s); \
+	@SEED_ID=$$(jq -er '.[] | select(.name == "seed") | .id' /tmp/qaspa-nodes.json) || exit 1; \
+	PAYOUT_ADDRESS=$$(curl -fsS $(API_URL)/cluster | jq -er '.default_address') || { echo "Controller did not provide a valid default payout address"; exit 1; }; \
+	RUN_SUFFIX=$$(printenv GITHUB_RUN_ID || date +%s); \
 	for i in $$(seq 1 3); do \
 		name="e2e-miner-$$i-$$RUN_SUFFIX"; \
 		payload=$(jq -nc --arg name "$name" --arg target_node "$SEED_ID" --arg payout_address "$PAYOUT_ADDRESS" '{name:$name,target_node:$target_node,payout_address:$payout_address,threads:2}'); \
