@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   explorer-e2e:
-    name: Devnet → indexer → PostgreSQL → API → Explorer browser
+    name: Devnet → indexer → PostgreSQL → API → Socket.IO → Explorer browser
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -67,7 +67,7 @@ jobs:
       - name: Start devnet and mining agents
         run: make -C services/e2e-tests/explorer testnet-up
 
-      - name: Start indexer and REST API
+      - name: Start indexer, REST API and Socket.IO
         run: make -C services/e2e-tests/explorer up
 
       - name: Run API and database consistency E2E
@@ -93,7 +93,7 @@ jobs:
         env:
           CI: 'true'
           VITE_API_BASE: http://localhost:8080
-          VITE_SOCKET_URL: http://localhost:8082
+          VITE_SOCKET_URL: http://127.0.0.1:8082
           VITE_NETWORK_ID: devnet
           VITE_ADDRESS_PREFIX: kaspadev
           VITE_ENABLE_STEALTH: 'true'
