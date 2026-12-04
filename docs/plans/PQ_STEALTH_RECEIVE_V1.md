@@ -736,7 +736,7 @@ Benchmarks:
 - Fresh invoice keys never repeat.
 - Invoice persisted before export.
 - Expiry does not destroy private key or invalidate late payment.
-- Duplicate payment to same invoice is detected and both outputs remain spendable.
+- Duplicate payment to the same invoice is detected and surfaced as reuse/linkage; both outputs remain consensus-valid and spendable, because one-time use is a wallet/pool policy rather than a consensus uniqueness rule.
 - Backup/restore on clean profile rediscovers and spends historical outputs.
 - Watch-only can monitor but cannot sign.
 - No private key appears in logs/RPC/crash diagnostics.
