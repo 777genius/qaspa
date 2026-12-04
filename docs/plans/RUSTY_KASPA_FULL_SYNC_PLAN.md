@@ -5563,3 +5563,29 @@ The plan is ready to guide implementation only after the following evidence is a
 - The implementation kickoff should begin with WP-00/WP-01 and the decision briefs, not a blind merge.
 - The owner should only be asked to approve bounded choices after the technical evidence is assembled.
 
+
+
+## 114. Final ten-pass review of decision briefs and implementation readiness
+
+1. **No silent owner decisions:** every protocol choice is presented as a recommendation with alternatives and acceptance evidence; none is silently treated as approved.
+2. **Network identity:** recommended chain identity is independent of Kaspa and includes serialization and all clients, not merely a string/prefix change.
+3. **PQ parameter choice:** ML-DSA-44/65 is not guessed; performance/security tradeoff is tied to measured corpus and protocol freeze.
+4. **Coinbase payout:** no direct oversized script assumption; compact commitment is only a candidate until script semantics and end-to-end spend are proven.
+5. **Toccata:** generic security fixes are separated from the coherent consensus feature bundle; no Toccata activation is copied.
+6. **Stealth:** unsafe Schnorr spend is excluded from PQ-protected MVP without deleting the future implementation.
+7. **Mining:** bridge, ASIC, pool and hashpower risk are separate acceptance decisions; no implied production pool.
+8. **Local repositories:** ignored `repos/` is a recovery target, not assumed absent or recreated over.
+9. **Testing:** strict no-skip coinbase-to-CLI-to-CLI spend and restore is the monetary gate; smoke, ignored/skipped and image-build-only jobs cannot pass it.
+10. **Scope:** the plan remains one migration campaign with no requirement to implement future privacy, Flutter, pool accounting or all covenant product features.
+
+### Result
+
+The document now gives:
+- exact commit inventories for both compared histories;
+- source-backed MVP blockers;
+- explicit consensus/Toccata strategy options;
+- bounded recommended defaults for unresolved protocol decisions;
+- exact artifacts required before each phase;
+- clear conditions under which implementation may safely proceed.
+
+No runtime code or protocol decision has been changed by this documentation PR.
