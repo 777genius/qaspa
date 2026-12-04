@@ -682,3 +682,23 @@ This batch confirms that compute-budget mass is not a local struct-field additio
 
 - 52 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 317 rows remain unreviewed.
+
+
+## 29. Fifth source-level overlap batch: UTXO index, processor cache and RocksDB budgets
+
+Three more overlap paths were inspected at both baseline refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `indexes/processor/src/processor.rs` | Qaspa adds `StealthAnchorHintCache`, an in-memory `DashMap<(txid,index),String>` with insert/get and no eviction/clear; upstream has no equivalent | Audit all call sites and lifecycle. If active, bound it with LRU/TTL or block/reorg cleanup, metrics and memory-cap tests; if unused, remove or keep dormant |
+| `indexes/utxoindex/src/stores/store_manager.rs` | Qaspa exposes script-version UTXO cursor queries; upstream adds covenant-ID store, separate tips, backfill and independent reset | Preserve Qaspa script-version API; add covenant index with crash-safe backfill, independent recovery, tip consistency and reorg tests; preserve cursor length bounds |
+| `database/src/db/conn_builder.rs` | Both carry explicit cache/memory/FD budget builder state; upstream changes RocksDB preset policy | Preserve explicit Qaspa memory/cache/FD budgets; consider LowIo only after target hardware, concurrency, pruning and IBD benchmarks |
+
+### StealthAnchorHintCache resource-risk qualification
+
+The Qaspa source defines a `DashMap` keyed by every `(txid, output_index)` and exposes only `insert` and `get`; the inspected type has no eviction, TTL, clear or capacity bound. This is a source-confirmed unbounded data structure, but not yet a proven remotely triggerable leak because the full call-site lifecycle has not been established. The implementation campaign must trace every registration/read call and determine whether entries are bounded by active chain state or grow with all historical stealth outputs. Do not blindly port or expand this cache. If it is needed, define a bounded retention policy and prove reorg behavior; otherwise remove the unused cache.
+
+### Updated overlap progress
+
+- 25 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 116 overlap paths remain `NOT_REVIEWED`.
