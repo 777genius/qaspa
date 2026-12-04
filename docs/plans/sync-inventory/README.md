@@ -1,0 +1,29 @@
+# Qaspa / Rusty Kaspa tree inventory
+
+This is a machine-generated, source-tree snapshot manifest for migration planning. It inventories tracked Git blobs (files), not directories. It does not classify semantic behavior or prove that a change is safe to port.
+
+- Common base: `3be6630fea6eccc87c906b632f3cd1ec2152907a` (kaspanet/rusty-kaspa and qaspa-org/qaspa)
+- Upstream head: `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`
+- Qaspa head: `d32b0316c63b20b87f9bd3341f498c777317cc72`
+- Common-base tracked blobs: 1212
+- Upstream tracked blobs: 1349
+- Qaspa tracked blobs: 3459
+- Upstream changed paths: 669 (added 168, modified 470, deleted 31)
+- Qaspa changed paths: 2475 (added 2247, modified 228, deleted 0)
+- Paths changed on both sides: 141
+
+Files:
+- `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
+- `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
+- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs. These are the first manual conflict/reconciliation queue, not proof of textual conflicts.
+
+Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
+
+Important limitations:
+- Blob SHA change means file content changed, not necessarily a merge conflict.
+- Same-path overlap is a risk indicator; content may merge cleanly or be semantically incompatible.
+- Different-path changes can still interact through APIs, types, dependencies, serialization and consensus.
+- Generated/vendor/cache files are included if tracked. Classify them before implementation rather than treating every path as hand-written source.
+- Rebuild these manifests if either baseline ref moves.
+
+These manifests correct the earlier capped Compare API view. GitHub Compare returned at most 300 file entries; the tree-based inventory is complete for the three refs above.
