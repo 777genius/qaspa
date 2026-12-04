@@ -70,3 +70,5 @@ The sixth upstream review batch records compute-budget input mass, v1 sighash/PS
 The indexer overlap review also flags Qaspa's `StealthAnchorHintCache` as an unbounded DashMap with no eviction in the inspected type; call-site reachability and retention must be established before expanding or porting it (§29).
 
 The seventh upstream review batch covers WASM mempool request compatibility and `mass`/`storageMass` JSON aliasing, build metadata isolation, toolchain, and optional Risc0/test-only changes; see reconciliation addendum §30.
+
+For the concise operational checklist of P0/P1 implementation gates and the distinction between starting Phase 0/1 and starting a specific implementation package, see reconciliation addendum §31.
