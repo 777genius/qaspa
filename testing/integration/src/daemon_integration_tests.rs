@@ -11,7 +11,7 @@ use kaspa_consensus_core::header::Header;
 use kaspa_consensusmanager::ConsensusManager;
 use kaspa_core::{task::runtime::AsyncRuntime, trace};
 use kaspa_grpc_client::GrpcClient;
-use kaspa_notify::scope::{BlockAddedScope, UtxosChangedScope, VirtualDaaScoreChangedScope};
+use kaspa_notify::{events::EventType, scope::{BlockAddedScope, UtxosChangedScope, VirtualDaaScoreChangedScope}};
 use kaspa_rpc_core::{Notification, RpcTransactionId, api::rpc::RpcApi};
 use kaspa_txscript::pay_to_address_script;
 use kaspad_lib::args::Args;
@@ -188,6 +188,14 @@ async fn daemon_utxos_propagation_test() {
     // Some dummy non-monitored address
     let blank_address = Address::new(kaspad1.network.into(), kaspa_addresses::Version::PubKey, &[0; 32]);
 
+    // Multi-listener subscriptions are propagated asynchronously; start them before the long
+    // initial mining run so the notification streams have time to become active on both nodes.
+    let mut clients = vec![ListeningClient::connect(&kaspad2).await, ListeningClient::connect(&kaspad1).await];
+    for client in clients.iter_mut() {
+        client.start_notify(BlockAddedScope::default().into()).await.unwrap();
+        client.start_notify(VirtualDaaScoreChangedScope {}.into()).await.unwrap();
+    }
+
     // Mine 1000 blocks to daemon #1
     let initial_blocks = coinbase_maturity;
     let mut last_block_hash = None;
@@ -244,14 +252,29 @@ async fn daemon_utxos_propagation_test() {
         assert_eq!(accepted_txs_pair.accepted_transaction_ids.len(), 1);
     }
 
-    // Create a multi-listener RPC client on each node...
-    let mut clients = vec![ListeningClient::connect(&kaspad2).await, ListeningClient::connect(&kaspad1).await];
+    // The initial mining run is a readiness barrier for the multi-listener notification stack.
+    // Consume the final block and DAA notifications from both nodes before waiting on fresh events.
+    let last_block_hash = last_block_hash.unwrap();
+    let timeout_per_notification = Duration::from_secs(10);
+    for client in clients.iter() {
+        client
+            .wait_for_notification(EventType::BlockAdded, timeout_per_notification, |notification| {
+                matches!(notification, Notification::BlockAdded(msg) if msg.block.header.hash == last_block_hash)
+            })
+            .await;
+        client
+            .wait_for_notification(EventType::VirtualDaaScoreChanged, timeout_per_notification, |notification| {
+                matches!(notification, Notification::VirtualDaaScoreChanged(msg) if msg.virtual_daa_score == initial_blocks)
+            })
+            .await;
+        client.block_added_listener().unwrap().drain();
+        client.virtual_daa_score_changed_listener().unwrap().drain();
+    }
 
-    // ...and subscribe each to some notifications
-    for x in clients.iter_mut() {
-        x.start_notify(BlockAddedScope::default().into()).await.unwrap();
-        x.start_notify(UtxosChangedScope::new(vec![miner_address.clone(), user_address.clone()]).into()).await.unwrap();
-        x.start_notify(VirtualDaaScoreChangedScope {}.into()).await.unwrap();
+    // Subscribe to address-filtered UTXO notifications only after the initial maturity mining,
+    // so the listener does not accumulate the initial coinbase notification history.
+    for client in clients.iter_mut() {
+        client.start_notify(UtxosChangedScope::new(vec![miner_address.clone(), user_address.clone()]).into()).await.unwrap();
     }
 
     // Mine some extra blocks so the latest miner reward is added to its balance and some UTXOs reach maturity
