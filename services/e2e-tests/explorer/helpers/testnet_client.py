@@ -67,6 +67,12 @@ class TestnetClient:
         response.raise_for_status()
         return response.json()
 
+    async def get_dag_info(self, node_id: str) -> dict[str, Any]:
+        """GET /api/v1/nodes/{id}/dag - read authoritative node DAG counters."""
+        response = await self.client.get(f"/api/v1/nodes/{node_id}/dag")
+        response.raise_for_status()
+        return response.json()
+
     async def get_block(self, block_hash: str, node: str = "seed") -> dict[str, Any]:
         """Get block from kaspad node via controller."""
         response = await self.client.get(
