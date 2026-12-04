@@ -193,3 +193,20 @@ The reconciliation is not complete unless the following apparent differences rem
 | Consensus vs standardness | Main plan separates consensus rules, transaction mass and mempool policy | PR #19 proposes a 4,000-byte standard scriptSig cap | No limit is approved by this proposal. Validate consensus bounds, standardness, per-element caps, mass and sigop cost independently. |
 
 **Required implementation hygiene:** when the selected parameter set or invoice encoding changes, regenerate canonical byte vectors and test fixtures from the implementation; do not hand-edit numeric estimates in isolation. Record the chosen suite, address version, opcode semantics, chain ID, signing context, witness encoding, mass coefficients and mempool limits together in one versioned protocol decision record.
+
+
+## 9. Follow-up refresh after the first reconciliation commit
+
+A subsequent live refresh found PR #19 advanced from the initially recorded HEAD `016a582221f1162714abb23f4a0efa8365a4bdd1` to `b21e38f551065b198f2150462c7cb8a389ed874c`.
+
+The newly changed paths include `crypto/mldsa/src/lib.rs`; the PR description records clarification of FIPS 204 parameter-set categories and approved-RBG strength qualification. It also records a documentation-link audit and correction of the faucet README's local LICENSE link. These are documentation/source-clarification changes and do not change the qualification boundary of the VM PoC: no standard mempool relay, normal wallet signing, coinbase reward spend, multi-node acceptance or production readiness is established.
+
+At this refresh:
+- PR #19 remained open and Draft;
+- no independent review or review threads were present;
+- workflow run `47407409827` was queued; no PASS/FAIL is claimed;
+- PR #18 HEAD was `a1dd459019697c84ebea476cb26f4e3316557ef2`;
+- PR #18 workflow run `47407300941` had 16 check runs (two workflow attempts/check suites), all queued at the last observed check;
+- PR #18 had no independent review or review threads.
+
+These are point-in-time observations only. Re-fetch both PR heads, reviews and checks before any readiness or merge decision.
