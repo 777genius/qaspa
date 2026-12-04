@@ -101,7 +101,7 @@ the restored layout and its current qualification limits.
 | Core `Tests` | Existing core checks, tests, lints, WASM and release builds | Skips changes confined to `services/**` and this guide; core changes keep all existing jobs |
 | Services explorer | Unit tests, typecheck and application build | Browser smoke is covered by the separate devnet E2E workflow; deeper UI transaction flows remain unqualified |
 | Services API | Short race-enabled unit tests, Testcontainers-backed handler → use case → repository → PostgreSQL E2E, and binary build | Does not start the API process or connect to Kaspad; not node-to-Explorer E2E |
-| Services Python | Indexer parser tests; socket syntax compilation | Socket has no restored automated behavioral test suite |
+| Services Python | Indexer parser tests; Socket.IO room join/leave behavioral tests plus syntax compilation | Does not yet exercise a live Kaspad notification stream or full Socket.IO client/server reconnect behavior |
 | Services faucet (manual) | Rust library unit tests | Not automatic; integration and payout readiness unqualified |
 | Services pool (manual) | Local SDK build, pool build, unit tests | Not automatic; known target formula failures are not suppressed; no live mining/payment E2E |
 
