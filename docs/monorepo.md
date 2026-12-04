@@ -98,7 +98,7 @@ the restored layout and its current qualification limits.
 | Workflow | Coverage | Limits |
 | --- | --- | --- |
 | Core `Tests` | Existing core checks, tests, lints, WASM and release builds | Skips changes confined to `services/**` and this guide; core changes keep all existing jobs |
-| Services explorer | Unit tests, typecheck, application build | No live API or browser E2E qualification |
+| Services explorer | Unit tests, typecheck and application build | Browser smoke is covered by the separate devnet E2E workflow; deeper UI transaction flows remain unqualified |
 | Services API | Short race-enabled unit tests, Testcontainers-backed handler → use case → repository → PostgreSQL E2E, and binary build | Does not start the API process or connect to Kaspad; not node-to-Explorer E2E |
 | Services Python | Indexer parser tests; socket syntax compilation | Socket has no restored automated behavioral test suite |
 | Services faucet (manual) | Rust library unit tests | Not automatic; integration and payout readiness unqualified |
@@ -108,11 +108,12 @@ The service workflows have read-only repository permissions and do not deploy.
 Nested component `.github/workflows/` files are preserved historical source;
 GitHub only executes workflows under the repository-root `.github/workflows/`.
 A dedicated `Services Explorer Full-Stack E2E` workflow now starts the local
-devnet and miners, then runs the pytest harness across indexer → PostgreSQL →
-REST API. This is separate from the API's Testcontainers handler-level tests.
-It does not yet exercise browser UI flows, PQ invoice creation/receipt/spend,
-coinbase maturity, or multi-node reorg recovery. Passing these workflows is not
-mainnet release qualification.
+devnet and miners, runs the pytest harness across indexer → PostgreSQL → REST
+API, then runs Playwright browser smoke tests against the live API. This is
+separate from the API's Testcontainers handler-level tests. It does not yet
+exercise full block/transaction/address workflows in the browser, PQ invoice
+creation/receipt/spend, coinbase maturity, or multi-node reorg recovery. Passing
+these workflows is not mainnet release qualification.
 
 ## Source preservation and provenance
 
