@@ -61,6 +61,9 @@ jobs:
       - name: Install Explorer E2E dependencies
         run: python -m pip install -r services/e2e-tests/explorer/requirements.txt
 
+      - name: Run testnet controller client contract tests
+        run: python -m pytest -v services/e2e-tests/explorer/unit_tests
+
       - name: Verify Docker engine
         run: docker info
 
