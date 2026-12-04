@@ -449,7 +449,7 @@ For ML-DSA-44:
 - output script: 37 bytes;
 - complete scriptSig: approximately 3,739 bytes;
 - existing max script element: 2,500 bytes;
-- existing max script size: 10,000 bytes. This is the txscript VM's `MAX_SCRIPTS_SIZE`, not proof of the consensus transaction validator's separate `max_signature_script_len` parameter. `TransactionValidator` receives that limit independently and checks each input before script execution; verify the exact Mainnet/Testnet/Devnet parameter values and add boundary tests. The VM PoC does not call the full transaction validator.
+- existing max script size: 10,000 bytes. This is the txscript VM's `MAX_SCRIPTS_SIZE`, not the consensus transaction validator's separate `max_signature_script_len` parameter. Source inspection of `consensus/core/src/config/params.rs` confirms the current Mainnet/Testnet/Devnet parameter sets also configure `max_signature_script_len = 10_000`; `TransactionValidator` receives and checks this limit independently before script execution. Thus 3,739 bytes is below both current limits, but add boundary tests so future parameter changes cannot silently invalidate it. The VM PoC itself does not call the full transaction validator.
 
 Benchmark signature verification CPU and mempool memory. Do not assume the current max limits are sufficient merely because the lengths fit.
 
