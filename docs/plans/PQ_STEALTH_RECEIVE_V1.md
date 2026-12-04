@@ -1,573 +1,692 @@
-# Qaspa Genesis v1: PQ one-time receive invoices and privacy architecture
+# Qaspa Genesis v1: PQ one-time receive invoices and receiver unlinkability
 
-**Status:** Proposed protocol design for review; not yet implemented, frozen or independently audited.  
-**Owner-selected privacy target:** receiver unlinkability with transparent amounts.  
+**Status:** Protocol proposal for implementation and independent cryptographic review. Not implemented, frozen or audited.  
+**Owner-selected product target:** receiver unlinkability with transparent amounts.  
 **Canonical repository:** `qaspa-org/qaspa`.  
-**Baseline:** monorepo after `d32b0316c63b20b87f9bd3341f498c777317cc72`.  
-**Scope:** Rust consensus, ML-DSA wallet/CLI, explorer, REST API, indexer, socket, mining pool, faucet and E2E.
+**Reviewed baseline:** `master` at monorepo commit `d32b0316c63b20b87f9bd3341f498c777317cc72`, plus restored ecosystem source.  
+**Scope:** Rust address/script/consensus/wallet/CLI, Explorer, Go API, Python indexer, socket, mining pool, faucet and E2E.
 
 ---
 
-## 0. Executive decision and correction to the earlier draft
+## 0. Executive decision
 
-The earlier draft proposed putting an ML-KEM ciphertext and encrypted discovery note in every one-time invoice payment. After comparing the exact interaction model with the current Qaspa code and restored services, that is unnecessarily complex for **interactive one-time invoices**.
+### Recommended Genesis v1
 
-**Recommended Genesis v1: a one-time ML-DSA key-hash invoice. Do not require ML-KEM for this mode.**
+Use a **one-time ML-DSA key-hash invoice implemented as a compact standard script template**.
 
-The recipient generates a fresh ML-DSA keypair per invoice and shares only a 32-byte, network- and suite-bound hash of the public key with the payer. The chain output pays to that hash. The public key is revealed only when the output is spent; consensus checks the hash and the ML-DSA signature.
+For each invoice:
+1. Recipient generates a fresh ML-DSA keypair.
+2. Wallet computes a 32-byte BLAKE2b-256 hash of the canonical ML-DSA-44 public-key encoding.
+3. Wallet exports a versioned, network-specific invoice/address containing only that 32-byte hash and optional payment metadata.
+4. Payer creates a compact output script that checks the revealed public key hashes to the committed value and then verifies an ML-DSA signature.
+5. The public key is revealed only when the output is spent.
 
-This is the PQ analogue of a pay-to-public-key-hash output, not a classic non-interactive Diffie-Hellman stealth-address scheme. It provides receiver unlinkability against chain-only observers when each invoice is unique and delivered privately. It does **not** provide anonymity against the payer, amount privacy, sender anonymity, network privacy, or unlinkability after graph-clustering information is available.
+**Do not put ML-KEM ciphertext in each interactive invoice.** The payer already receives the exact one-time invoice and no encrypted discovery note needs to be delivered. ML-KEM solves a different problem: non-interactive recipient discovery for a reusable/static payment code. That is explicitly out of Genesis v1.
 
-Why this is the better MVP:
-- No custom ML-DSA key tweaking (ML-DSA has no simple secp256k1-style additive public-key tweak).
-- No ML-KEM keypair/ciphertext, KDF, AEAD or encrypted note in every payment.
-- No long QR containing a 1,184-byte KEM public key plus a 1,312-byte ML-DSA public key.
-- The invoice is compact (32-byte key hash plus version/network/optional amount and expiry).
-- The on-chain output is compact and can be designed to fit the existing 150-byte coinbase script limit.
-- The same output type can be used by solo miners, pool payouts and faucet claims.
-- Wallet detection is deterministic by matching the invoice hash; no ECDH scan key or view-tag API is required.
+### Important source-level finding
 
-**Do not market this as a reusable static stealth address.** It is a single-use PQ receive invoice. A reusable payment code is a later wallet/application feature and needs a separate design.
+The current Qaspa script engine already implements:
+- `OP_DUP`;
+- `OP_BLAKE2B` (BLAKE2b with 32-byte output);
+- `OP_DATA32`;
+- `OP_EQUALVERIFY`;
+- `OP_CHECKSIGMLDSA`.
+
+The current `OP_CHECKSIGMLDSA` path verifies ML-DSA-44 (public key 1,312 bytes; signature 2,420 bytes). `MAX_SCRIPT_ELEMENT_SIZE` is 2,500 bytes, so the ML-DSA-44 signature plus one sighash-type byte (2,421 bytes) fits. The existing ML-DSA-65 and ML-DSA-87 sizes do not fit this limit and are not currently enabled by the consensus opcode path.
+
+This allows a candidate compact output script using the existing script version 0:
+
+```
+OP_DUP
+OP_BLAKE2B
+OP_DATA32 <32-byte key_hash>
+OP_EQUALVERIFY
+OP_CHECKSIGMLDSA
+```
+
+Exact bytes:
+- `OP_DUP`: 1 byte
+- `OP_BLAKE2B`: 1 byte
+- `OP_DATA32`: 1 byte
+- key hash: 32 bytes
+- `OP_EQUALVERIFY`: 1 byte
+- `OP_CHECKSIGMLDSA`: 1 byte
+
+**Total: 37 bytes.** This is below the current 150-byte coinbase miner-script limit. It avoids the 1,316-byte direct ML-DSA public-key output and avoids a new ScriptPublicKey consensus version.
+
+This is a source-grounded design candidate, not yet a passing implementation. It must be proven by executable script tests, coinbase construction and multi-node E2E before the design is considered qualified.
+
+### Proposed address type
+
+Add a distinct address version, tentatively `PubKeyMLDSAHash` (free address version byte `3` in the current enum), with a 32-byte payload. It maps to the standard script version 0 and the 37-byte script above.
+
+Do **not** reuse generic `ScriptHash` (address version 8): its semantics commit to arbitrary redeem scripts and do not enforce PQ-only spending. Do **not** reuse `PubKeyMLDSA` (version 2): that currently embeds the full 1,312-byte public key in a 1,316-byte script.
+
+The new address type is an address/API type, not a new ScriptPublicKey version. Script version remains 0, and the script itself enforces both key-hash matching and ML-DSA authorization.
 
 ---
 
 ## 1. Product guarantee and threat model
 
-### 1.1 Guarantee in v1
+### 1.1 What v1 provides
 
-For each payment, the recipient creates a fresh one-time ML-DSA keypair. Only a domain-separated hash of the public key is placed on-chain. An ordinary chain observer sees independent opaque hashes, not a stable recipient public key.
+For each payment, the recipient uses a fresh one-time ML-DSA keypair. The on-chain output contains only a hash of that one-time public key, not the public key itself or a persistent wallet identifier.
 
-When the recipient spends, the public key is revealed in the spend witness. The chain can then verify:
-1. the public key hashes to the output's committed key hash;
-2. the ML-DSA signature is valid for the transaction sighash.
+A chain-only observer can see:
+- a recognizable Qaspa PQ key-hash output;
+- its amount;
+- transaction inputs and outputs;
+- block/time metadata;
+- the later spend and, at that time, the revealed public key.
 
-A fresh public key per invoice prevents direct reuse of the same receiving key hash across payments. The recipient's persistent wallet identity is not embedded in the output.
+The observer cannot derive the high-entropy ML-DSA public key from its 32-byte hash under the assumed BLAKE2b-256 preimage resistance, and therefore cannot directly map separate fresh invoices to a stable recipient identity.
 
-### 1.2 What v1 does not guarantee
+This is **receiver unlinkability against chain-only observers**, assuming:
+- each invoice uses a fresh independently generated ML-DSA keypair;
+- invoices are delivered privately and are not published with an identifying owner;
+- wallet/pool/service metadata does not reveal the invoice-to-owner mapping;
+- wallet software does not reuse keys.
 
-- The payer knows the invoice it pays and can associate it with the recipient.
-- If an invoice is posted publicly (website, social media, donation page), observers can associate the resulting output with that public posting.
-- Amounts, inputs, transaction timing, block inclusion and transaction graph remain public.
-- Spending and consolidating multiple outputs can create graph correlations.
-- RPC, indexer, pool, faucet or network operators may learn which invoices a wallet queries or uses.
-- This is not protection against a compromised endpoint, malware or leaked wallet backup.
-- It does not hide miner/worker identity or pool payout metadata.
-- It does not provide Monero-like sender anonymity or confidential transactions.
+### 1.2 What v1 does not hide
 
-Correct launch language: **“post-quantum one-time receive invoices with receiver unlinkability and transparent amounts.”** Avoid “fully anonymous”, “untraceable”, “confidential transactions” or “network-private”.
+- The payer knows which invoice it pays.
+- If an invoice is published publicly (website, donation page, social media), the resulting output can be associated with that public identity.
+- Amounts are transparent.
+- Sender inputs, transaction graph, timing and block inclusion are public.
+- When spent, the public key is revealed and the spend is linked to the previous UTXO. This does not by itself reveal a real-world identity, but later transactions can create graph correlations.
+- IP address, peer propagation, wallet fingerprinting and RPC query metadata are not hidden.
+- Pool worker identity and payout metadata are not hidden.
+- A compromised wallet, endpoint, invoice transport or backup can reveal ownership.
+- Reusing the same invoice key links all outputs paid to it.
 
-### 1.3 Threat model
+Correct product wording: **“post-quantum one-time receive invoices with receiver unlinkability and transparent amounts.”** Do not call this full anonymity, untraceability, confidential transactions or network privacy.
 
-Consider:
-- passive chain observer with all blocks and transaction history;
-- future quantum-capable chain analyst;
-- payer who receives an invoice;
-- malicious RPC/indexer/explorer/pool operator;
-- attacker submitting malformed scripts, keys or signatures;
-- compromised scan/query infrastructure;
-- wallet backup theft.
+### 1.3 Adversaries
 
-The payer is not hidden from itself. Receiver unlinkability is against public observers who do not know the private invoice exchange.
+Consider passive chain analysts, future quantum-capable analysts, malicious payers, compromised RPC/indexer/explorer/pool operators, malformed transaction senders, wallet-backup thieves and attackers attempting to exploit invoice reuse or scanning metadata.
+
+The payer is not hidden from itself. The scheme does not provide sender anonymity.
 
 ---
 
-## 2. Exact v1 construction
+## 2. Exact v1 cryptographic construction
 
-### 2.1 Key generation
+### 2.1 ML-DSA suite
 
-For every invoice, wallet:
-1. Generates a fresh ML-DSA keypair using the frozen v1 parameter set and a cryptographically secure RNG.
-2. Computes a 32-byte key hash using a domain-separated, canonical encoding.
-3. Stores the ML-DSA private key encrypted in wallet storage, associated with invoice ID and network.
-4. Exports an invoice containing the public key hash, not the public key or private key.
-5. Marks the invoice as issued and never intentionally reuses it.
+Current consensus code supports ML-DSA-44 / Level 2 in `OP_CHECKSIGMLDSA`:
+- public key: 1,312 bytes;
+- private key: 2,560 bytes;
+- signature: 2,420 bytes.
 
-Candidate key-hash definition:
+The crate has wrappers for ML-DSA-44, -65 and -87, but the current consensus opcode hardcodes Level 2 and exact lengths. Do not mistake library-level support for consensus-level support.
 
-`key_hash = H("QASPA-PQ-RECEIVE-V1" || network_id || suite_id || canonical_encode(pk_mldsa))`
+**Proposed Genesis v1 suite:** ML-DSA-44, NIST security category 2, because it is the only suite currently implemented in the consensus path and fits the existing 2,500-byte script element limit with the sighash byte. This is a recommendation pending the owner decision in Section 15 and independent cryptographic review.
 
-- `H` must be a reviewed 256-bit hash already available in the Qaspa cryptographic stack or explicitly selected before protocol freeze.
-- The exact byte encoding, length prefixes, network ID encoding and suite ID are normative.
-- Do not concatenate ambiguous variable-length values.
-- No additional blinding nonce is required for the basic key-hash construction because the ML-DSA public key is freshly generated and high entropy. If cryptographic review requires a salted commitment, the salt must be part of the invoice and spend witness and its benefit must be demonstrated; do not add it by intuition.
-- The hash is a commitment to the one-time verification key, not a recipient identity.
+NIST FIPS 204 currently lists an errata/potential-updates spreadsheet (planning note 2026-07-31). Review the current errata and the exact RustCrypto `ml-dsa` crate version before freezing the mainnet suite. Do not implement custom lattice arithmetic.
 
-### 2.2 Address and invoice
+### 2.2 Key generation and key lifecycle
 
-The invoice encodes:
-- protocol magic;
-- invoice format version;
-- Qaspa network ID;
-- output type / address version;
-- cryptographic suite ID (including ML-DSA parameter set and hash profile);
+For each invoice:
+1. Generate a fresh ML-DSA-44 keypair using the system CSPRNG.
+2. Validate the generated public/private key pair through the pinned ML-DSA implementation.
+3. Compute the public-key hash using the exact formula below.
+4. Persist the private key encrypted in the wallet before displaying/exporting the invoice.
+5. Store invoice ID, address version, network, suite ID, key hash and lifecycle state.
+6. Never reuse the keypair for another invoice, recipient or mining payout.
+
+The current ML-DSA key generation API obtains a 32-byte seed using `getrandom` and derives a keypair. Wallet backup must preserve sufficient seed/private-key material to restore all outstanding and historical unspent invoice keys. Do not assume the existing ML-DSA master account automatically backs up every independently generated invoice key; implement and test that relationship explicitly.
+
+### 2.3 Key-hash formula
+
+Candidate v1 formula:
+
+```
+key_hash = BLAKE2b-256(canonical_ML_DSA_44_public_key_bytes)
+```
+
+Requirements:
+- exactly 32 bytes;
+- canonical FIPS 204 encoded public key;
+- no hex/string serialization before hashing;
+- no variable-length ambiguous concatenation;
+- suite and output type are fixed by the address version and the script template;
+- the invoice network is bound by the Qaspa network prefix/NetworkId and the unique network genesis configuration;
+- the spend signature commits to the previous output script through the existing transaction sighash construction.
+
+The script's `OP_BLAKE2B` performs BLAKE2b with 32-byte output on the public key, then compares it to the 32-byte constant. Do not silently replace this with SHA-256, a truncated digest, or a different BLAKE2b parameterization.
+
+A separate domain prefix inside the key hash is not included in v1 because the existing opcode hashes only the public-key stack element. The address version, fixed script template and sighash commitment provide protocol context. If a cryptographic reviewer requires an explicit hash-domain prefix, that requires either a reviewed new opcode/script construction or a different script sequence; do not pretend it can be inserted without changing the executable template.
+
+### 2.4 Output script
+
+ScriptPublicKey version: **0**.
+
+Script bytes:
+
+```
+OP_DUP OP_BLAKE2B OP_DATA32 <key_hash[32]> OP_EQUALVERIFY OP_CHECKSIGMLDSA
+```
+
+Semantics:
+1. The signature script pushes the ML-DSA signature element first and the ML-DSA public key second.
+2. `OP_DUP` duplicates the public key.
+3. `OP_BLAKE2B` hashes the duplicate to 32 bytes.
+4. `OP_DATA32 <key_hash>` pushes the committed hash.
+5. `OP_EQUALVERIFY` requires equality and removes the compared values.
+6. `OP_CHECKSIGMLDSA` verifies the signature using the remaining public key.
+
+The exact stack order must be locked by a unit test and a transaction-level integration test. The current opcode implementation pops the signature and public key in the order used by the existing `OP_CHECKSIGMLDSA` path; verify this explicitly rather than relying on comments.
+
+Output script size: **37 bytes**. Transaction output value remains transparent.
+
+### 2.5 Spend witness / signature script
+
+The input signature script is push-only and contains:
+1. ML-DSA-44 signature plus one sighash-type byte: 2,421 bytes;
+2. ML-DSA-44 public key: 1,312 bytes.
+
+Use canonical minimal push encodings. Approximate signature-script serialized size is 3,739 bytes including push prefixes. Each individual pushed element fits the current `MAX_SCRIPT_ELEMENT_SIZE = 2,500`; the complete script fits the current `MAX_SCRIPTS_SIZE = 10,000`.
+
+The exact scriptSig encoding must be tested against:
+- minimal push rules;
+- max element size;
+- max script size;
+- stack size;
+- sigop count;
+- mempool standardness;
+- transaction mass.
+
+### 2.6 Sighash
+
+The current `OP_CHECKSIGMLDSA` path calls `calc_schnorr_signature_hash` (the function name is inherited/generalized poorly) and includes the previous UTXO ScriptPublicKey version and script in the sighash. Therefore the signature commits to the 37-byte PQ key-hash output script.
+
+Before Genesis freeze:
+- verify the exact sighash fields and all supported sighash modes;
+- verify the previous output script/version is always committed for this spend;
+- verify no `SIGHASH_ANYONECANPAY` or other mode permits changing the committed output context unexpectedly;
+- add cross-output-type tests;
+- consider a dedicated ML-DSA sighash domain if independent cryptographic review requires it. If changed, update wallet signer, consensus verifier, vectors and any offline-signing/PSKT formats together.
+
+Do not silently change sighash semantics after mainnet Genesis.
+
+---
+
+## 3. Address and invoice format
+
+### 3.1 New address version
+
+Add `Version::PubKeyMLDSAHash` (proposed address version byte `3`, currently unused in the inspected enum) with a 32-byte payload containing `key_hash`.
+
+It must:
+- use the regular Qaspa network prefix selected by the network identity decision;
+- be distinct from `PubKeyMLDSA` (version 2, 1,312-byte public key);
+- be distinct from generic `ScriptHash` (version 8);
+- be distinct from legacy `Stealth` (version 16);
+- round-trip through Rust, WASM, CLI, JSON/RPC and TypeScript encoders;
+- reject wrong network, unknown version, wrong payload length and malformed checksum.
+
+The current address library accepts `qaspa*` aliases but canonical Display currently uses Kaspa prefixes. The Qaspa mainnet HRP/network identity must be finalized together; do not assume an alias is equivalent to a fully independent network identity.
+
+### 3.2 Invoice fields
+
+The minimal invoice contains:
+- protocol/invoice format version;
+- Qaspa network prefix/NetworkId;
+- address version `PubKeyMLDSAHash`;
 - 32-byte key hash;
 - optional requested amount;
-- optional expiry time (wallet/pool policy, not consensus);
-- optional invoice ID / label metadata;
+- optional expiry;
+- optional invoice ID/label;
 - checksum.
 
-Use a compact Qaspa-specific Bech32m or equivalent versioned URI. Exact HRP and binary encoding must be frozen with the Qaspa network identity. Reject wrong network, unknown suite, malformed lengths and unsupported versions. No silent fallback to legacy Schnorr or a normal BIP32 address.
+Amount and expiry are wallet/payer policy, not consensus fields. A late payment to an expired invoice remains valid and spendable.
 
-The invoice should be small enough for ordinary QR scanning. A 32-byte hash plus metadata is far smaller than an invoice carrying both ML-KEM-768 and ML-DSA public keys. Test actual URI/QR sizes on supported scanners before finalizing the encoding.
+The invoice should be compact enough for ordinary QR scanners. Generate QR test vectors for desktop and mobile scanners before freezing the URI format.
 
-The payer receives only the invoice. It does not need the ML-DSA public key and must not be given any private key material.
+### 3.3 No reusable static address in v1
 
-### 2.3 On-chain output
+A single-use invoice is not a static stealth address. It requires the recipient to create and privately deliver a fresh invoice for each payment.
 
-Introduce a dedicated consensus output/script type, tentatively named `PQ_KEY_HASH_V1`, containing:
-- output type/version;
-- suite ID;
-- 32-byte key hash.
+Wallet UX may make this convenient by:
+- generating invoices with one click;
+- copying a QR/link;
+- maintaining a batch of unused invoices;
+- displaying paid/expired/observed/confirmed status.
 
-The exact `ScriptPublicKey` version/opcode encoding is an implementation decision to be fixed in the consensus spec. Do not overload the generic `ScriptHash` type unless consensus enforces the exact Qaspa PQ spend template. A generic script hash may commit to arbitrary legacy scripts and is not by itself a PQ guarantee.
-
-The output's public script is intentionally compact. It should fit the current coinbase script limit of 150 bytes, but this must be verified against the actual serializer and miner template code with an executable test. Do not claim the coinbase issue is fixed until that test passes.
-
-### 2.4 Spend witness
-
-When spending, the wallet supplies:
-- canonical ML-DSA public key;
-- ML-DSA signature over the Qaspa transaction sighash;
-- any narrowly required version/suite data if not already unambiguously committed in the output.
-
-Consensus:
-1. Parses the dedicated PQ key-hash output type.
-2. Rejects unsupported suite/version and malformed key/signature lengths.
-3. Recomputes `key_hash` from the revealed public key, network ID and suite ID.
-4. Requires exact equality with the UTXO's committed hash.
-5. Verifies ML-DSA signature using the selected suite.
-6. Charges correct mass for the serialized witness and signature verification.
-7. Rejects Schnorr/ECDSA fallback for this output type.
-
-The sighash must commit to all relevant transaction fields, input index, previous UTXO context, script version and suite ID using canonical domain separation. Confirm the current Qaspa sighash implementation already commits to the previous script and cannot be confused across networks or signature suites; add an explicit domain separation if needed.
-
-### 2.5 Why no ML-KEM in this v1 invoice
-
-In the interactive invoice model, the recipient already gives the payer a unique invoice. The wallet already knows the corresponding private key and key hash. It can recognize the payment by matching that hash. There is no unknown static recipient key to discover and no secret metadata that must be delivered to the recipient.
-
-Adding ML-KEM here would:
-- increase invoice size by a 1,184-byte public key;
-- add a 1,088-byte ciphertext to each output;
-- add KEM key lifecycle, decapsulation, KDF, AEAD, nonce and error-handling code;
-- create more wallet backup state;
-- add consensus payload/mass and indexer complexity;
-- not improve receiver unlinkability for an invoice already delivered privately.
-
-ML-KEM is relevant to a future non-interactive reusable payment-code/stealth protocol, where a sender must create a recipient-discoverable payment without obtaining a fresh invoice. That is a different problem and needs a separate proof and threat model.
+A public static payment code that lets any sender derive fresh outputs without a new invoice is a separate protocol and is not solved by v1.
 
 ---
 
-## 3. Invoice lifecycle and reuse safety
+## 4. Why the compact script is preferable to P2SH or ML-KEM-per-invoice
 
-### 3.1 State machine
+### 4.1 Compared with the first ML-KEM draft
 
-Wallet invoice states:
-- `created`: keypair generated and persisted;
-- `issued`: invoice exported/shared;
-- `observed`: matching output detected;
-- `confirmed`: output is in accepted chain state;
-- `spent`: output is spent;
-- `expired`: invoice no longer offered for new payments;
-- `reorged`: previously observed/confirmed output was removed by a reorg and must be rescanned.
+The earlier proposal placed an ML-KEM-768 ciphertext and encrypted note in every interactive payment. That is unnecessary when the recipient already gives the payer a fresh invoice. It adds key lifecycle, KDF, AEAD, ciphertext, wallet scanning and payload-size complexity without improving the selected invoice threat model.
 
-Expiry is a wallet/pool policy, not a consensus validity rule. A late payment to an expired invoice remains valid on-chain and must remain recoverable. Do not delete the private key merely because the invoice expired or was marked paid.
+ML-KEM remains relevant to a future non-interactive reusable payment code where the sender must encrypt discovery data to a recipient key that it knows in advance.
 
-### 3.2 Duplicate invoice use
+### 4.2 Compared with generic P2SH
 
-Consensus should not require a global uniqueness database for key hashes. A repeated output to the same key hash is still spendable, but it links payments and defeats the one-time privacy intent.
+A generic ScriptHash output commits to an arbitrary redeem script. A sender can commit to a Schnorr/ECDSA redeem script just as easily as an ML-DSA redeem script. The generic ScriptHash address therefore does not, by itself, establish a PQ-only spend invariant. It is also harder for wallet/API/explorer code to distinguish a PQ invoice from an arbitrary script hash before spend.
 
-Wallet and pool MUST:
-- generate a new keypair/hash for each invoice;
-- warn on duplicate/reused invoice import;
-- track all UTXOs associated with a key hash;
-- retain the private key until every associated UTXO is spent and reorg safety windows are satisfied;
-- never lose funds if a payer accidentally pays the same invoice twice;
-- make pool invoice consumption idempotent and transactional.
+The direct 37-byte script explicitly checks the public-key hash and executes ML-DSA verification. It uses existing script version 0 and existing opcodes, and the script itself enforces the intended spend path.
 
-Do not reject duplicate key hashes at consensus unless a separate protocol-level uniqueness rule is justified; it would add state and complexity without being necessary for basic spend safety.
+### 4.3 Coinbase size
 
-### 3.3 Backup and recovery
+Current direct ML-DSA P2PK script is 1,316 bytes, while the inspected coinbase miner ScriptPublicKey limit is 150 bytes. The proposed output script is 37 bytes, so it fits without increasing the coinbase limit.
 
-Wallet backup must preserve:
-- all one-time ML-DSA private keys or sufficient secure seed material to reproduce them;
-- invoice key hashes and invoice IDs;
-- suite/network/version metadata;
-- invoice lifecycle and associated outpoints;
-- wallet encryption and KDF metadata.
-
-A restore on a clean machine must rediscover all historical unspent invoice outputs and spend them. Test restoration after a chain reorg and after an invoice has expired.
-
-A watch-only wallet can monitor a list of public invoice hashes without spend keys. It must be clear that the watch-only party learns incoming amounts/timing but cannot spend.
+This must be confirmed with a real coinbase template test using the exact Qaspa mainnet params, pool/solo miner address, serialized coinbase payload and a matured reward spend. Do not call the issue solved until that test passes.
 
 ---
 
-## 4. Privacy and scanning architecture
+## 5. Consensus, script and transaction requirements
 
-### 4.1 Local matching
+### 5.1 Address/script integration
 
-For v1, the wallet scans outputs against its known invoice key hashes. It does not need a view tag, scan secret or KEM decapsulation.
+- Add `Version::PubKeyMLDSAHash` with exact 32-byte payload validation.
+- Map it to ScriptPublicKey version 0 and the exact 37-byte script.
+- Add a dedicated `ScriptClass::PubKeyMLDSAHash` recognition predicate.
+- Keep `PubKeyMLDSA` and `PubKeyMLDSAHash` distinct.
+- Keep legacy script version 16 / secp256k1 stealth separate.
+- Do not change the meaning of existing ScriptPublicKey versions.
+- Generate cross-language vectors from the Rust reference implementation.
+
+### 5.2 Consensus enforcement
+
+The 37-byte script must enforce both:
+1. BLAKE2b-256(public key) equals the committed key hash;
+2. valid ML-DSA-44 signature over the transaction sighash.
+
+There must be no alternate spend path for this output. Tests must show:
+- valid ML-DSA key + signature succeeds;
+- wrong public key fails at `OP_EQUALVERIFY`;
+- correct key + invalid signature fails;
+- Schnorr/ECDSA signature cannot spend it;
+- generic ScriptHash redeem scripts are not misclassified as this output;
+- malformed key/signature encodings fail closed.
+
+The existing `OP_CHECKSIGMLDSA` hardcodes Level 2. That is acceptable only if the Genesis suite is explicitly frozen to ML-DSA-44. Do not imply the current consensus opcode supports Level 3/5 merely because the crypto crate does.
+
+### 5.3 Resource limits
+
+For ML-DSA-44:
+- signature element: 2,421 bytes including sighash byte;
+- public key element: 1,312 bytes;
+- output script: 37 bytes;
+- complete scriptSig: approximately 3,739 bytes;
+- existing max script element: 2,500 bytes;
+- existing max script size: 10,000 bytes.
+
+Benchmark signature verification CPU and mempool memory. Do not assume the current max limits are sufficient merely because the lengths fit.
+
+### 5.4 Sigops and mass
+
+- The standard script parser must count `OP_CHECKSIGMLDSA` as one sigop (the current upper-bound counter already recognizes it).
+- Runtime sigop accounting must also consume one sigop.
+- Transaction mass must account for actual signature and public-key witness bytes.
+- Dust calculation must use a PQ spend-size estimate, not the current generic 148-byte Schnorr/P2PK input assumption.
+- Wallet fee estimator must match consensus mass exactly.
+- Pool payout batching must account for multiple 3.7 KB inputs and 37-byte outputs.
+- Add tests for worst-case input counts and standard transaction mass.
+
+### 5.5 Coinbase and miner rewards
+
+- Use the same 37-byte PQ key-hash script for solo-miner and pool reward addresses.
+- Miner wallet creates a one-time invoice/keypair and retains the private key.
+- Coinbase output uses the key hash; public key is revealed only when reward is spent.
+- Verify coinbase script limit, serialized coinbase payload, reward maturity and actual spend.
+- No classical Schnorr fallback for the PQ reward.
+- If the current coinbase code accepts any script <=150 bytes, ensure the new script is parsed and spent under the same ML-DSA rules as normal transactions.
+
+---
+
+## 6. Wallet and CLI requirements
+
+### 6.1 Receive invoice
+
+- Generate a fresh ML-DSA-44 keypair for each invoice.
+- Derive the 32-byte key hash and new address version.
+- Persist private key and invoice metadata before exporting.
+- Display a single-use warning and optional amount/expiry.
+- Never expose the private key in logs, RPC, clipboard diagnostics or crash reports.
+- Do not offer current secp256k1 stealth as “PQ receive”.
+
+### 6.2 Scan and receive detection
+
+The wallet stores its own issued invoice key hashes. It can identify matching outputs by exact script/address payload without ECDH or KEM.
 
 Preferred privacy:
-- self-hosted Qaspa node and local RPC;
-- wallet matches relevant output types locally;
-- public explorer never receives wallet private keys.
+- local full node/RPC and local matching;
+- avoid sending private keys to services;
+- a public key-hash lookup can reveal which invoice the caller is interested in to the API operator.
 
-If the wallet asks a remote node or API for UTXOs by invoice hash, that service learns which invoice the wallet is interested in. The invoice hash is public data, not a secret, but the query creates a wallet-to-payment association at the service layer.
+A watch-only wallet may store public invoice hashes and monitor payments, but cannot spend. It must clearly disclose incoming-payment metadata leakage.
 
-Therefore:
-- do not send private keys or scan secrets to RPC/API;
-- document the metadata leakage of remote address/hash queries;
-- prefer local full-node scanning for high privacy;
-- if remote scanning is supported, consider batched requests or downloading public block/output data and matching locally;
-- do not claim network-layer privacy.
+### 6.3 Spend
 
-### 4.2 No public view-tag scan API for v1
+- Build signature script with ML-DSA signature and public key in the exact required order.
+- Append the consensus sighash-type byte exactly as `OP_CHECKSIGMLDSA` expects.
+- Verify fee/mass before broadcast.
+- Do not use the generic Schnorr signer for this address version.
+- Do not mix PQ and legacy inputs unless the wallet and consensus behavior are explicitly tested; do not silently downgrade a PQ input.
+- Retain private keys until all associated outputs are spent and reorg recovery windows are satisfied.
 
-The restored API currently has `GET /stealth/scan?view_tag=...`, and indexer stores view tags, ephemeral keys and destination public keys for the old secp256k1 stealth format. This query can expose a stable wallet scanning hint to the API operator and is not needed for one-time key-hash invoices.
+### 6.4 Backup and restore
 
-For the new PQ invoice output:
-- no view tag is required;
-- no private scan key exists;
-- no API endpoint should accept a secret or infer wallet ownership;
-- public endpoints may expose opaque output type, key hash, amount, outpoint and block status;
-- any lookup by key hash must be documented as observable by the API operator.
+Backup must preserve:
+- all one-time ML-DSA private keys or secure seed material;
+- invoice IDs and key hashes;
+- address version, suite and network;
+- associated outpoints and invoice lifecycle;
+- wallet encryption/KDF metadata.
 
-Keep legacy ECDH view-tag routes separate and disabled for PQ mainnet unless explicitly retained as a testnet/legacy feature.
+A clean restore must rediscover all historical unspent invoice outputs and spend them. Test restore after reorg and after invoice expiry. Expiry never deletes the key or invalidates a late payment.
 
----
+### 6.5 Invoice state
 
-## 5. Reusable payment codes: what can be added later?
+States:
+- `created`;
+- `issued`;
+- `observed`;
+- `confirmed`;
+- `spent`;
+- `expired`;
+- `reorged`.
 
-### 5.1 What can be added without a consensus change
-
-A later wallet/application release can offer reusable payment convenience while continuing to use the exact same `PQ_KEY_HASH_V1` output:
-- recipient pre-generates a batch of one-time ML-DSA invoices;
-- a private authenticated channel or payment-code service distributes one unused invoice to each payer;
-- each payment still uses a fresh key hash and the same on-chain output type;
-- no new consensus output or spend rule is needed.
-
-For mining pools, the wallet can export a batch of one-time invoice hashes/public descriptors. The pool consumes one per payout and the wallet retains the corresponding private keys. This is the recommended pool integration path for the first privacy-capable pool release.
-
-However, a public static payment code that lets any sender independently derive a fresh ML-DSA one-time public key without recipient interaction is **not solved** by this v1. Do not claim otherwise.
-
-### 5.2 What likely requires a consensus upgrade / hard fork
-
-A fully non-interactive KEM-based stealth output may require a new on-chain ciphertext/payload or new output derivation semantics. Old nodes must understand and validate the new output and spend. Assume a hard fork unless compatibility with the exact old Qaspa consensus rules is formally demonstrated.
-
-Confidential amounts require new amount commitments, range/balance proofs, supply-conservation validation, fee and UTXO semantics. Assume a hard fork.
-
-### 5.3 Upgrade policy
-
-Before Genesis:
-- reserve explicit output/script versioning;
-- define unknown-version behavior (fail closed);
-- define network-specific activation and version negotiation;
-- freeze v1 hash/suite IDs and serialization;
-- document how future output types are activated;
-- define old-node behavior and wallet migration policy;
-- do not promise that confidential amounts or KEM-stealth can be added without a hard fork.
+Do not enforce global invoice uniqueness in consensus. Wallets/pools must warn on reuse. If an invoice is paid twice, both outputs remain valid and spendable by the same key; wallet must not lose either output.
 
 ---
 
-## 6. Existing Qaspa code: what must be retired or adapted
+## 7. Ecosystem integration — mandatory
 
-### 6.1 Existing Rust stealth
+The canonical monorepo restores multiple services under `services/`. All components must share the exact address version, script bytes, BLAKE2b key-hash semantics, ML-DSA suite, amount and reorg behavior.
 
-Current `crypto/stealth` uses secp256k1 ECDH, view tags and a secp256k1 public-key tweak. `wallet/core/src/account/variants/stealth.rs` derives an ECC one-time spend key; `stealth_signer.rs` signs with Schnorr.
+### 7.1 Rust core and CLI
 
-This is not PQ-safe. It must not be enabled on Qaspa mainnet or marketed as post-quantum. Preserve the code for historical/testnet compatibility if useful, but introduce a distinct output/script version for PQ key-hash invoices. Never reinterpret old script version 16 as the new PQ format.
-
-### 6.2 Existing ML-DSA master/delegation strategy
-
-The current `docs/PRIVACY_AND_QUANTUM_STRATEGY.md` and `docs/plans/PRIVACY_STRATEGY.md` contain a “Master & Commander” approach that delegates daily spending to Schnorr/ECC keys. That is not a full post-quantum spend guarantee: a quantum attacker can break the delegated ECC spend path. One-time ECC keys and hiding a master public key do not make the funds quantum-resistant.
-
-For the Qaspa PQ mainnet promise:
-- ML-DSA must authorize every spend of PQ-protected outputs;
-- master/delegation may manage wallet policy or authorize only other PQ-safe capabilities;
-- no Schnorr/Ed25519 delegation can be used to spend funds advertised as PQ-safe;
-- any legacy ECC path must be explicitly segregated and not receive PQ protection claims.
-
-The older strategy documents must be marked as historical/non-normative where they conflict with this decision.
-
----
-
-## 7. Ecosystem integration — mandatory plan, not optional follow-up
-
-The new monorepo restores services under `services/`. All of them must use the same output type, network ID, suite ID and address/invoice contract. Do not treat the Rust wallet as the whole product.
-
-### 7.1 Rust consensus, crypto and wallet
-
-- Add dedicated PQ key-hash output type and canonical serialization.
-- Verify key-hash + ML-DSA signature in consensus.
-- Ensure no arbitrary ScriptHash redeem path can bypass PQ enforcement.
-- Use the compact output for coinbase; verify actual serialized size against the 150-byte coinbase limit.
-- Add PQ account/invoice creation to native CLI; do not make Flutter a Genesis dependency.
-- Implement UTXO discovery, send/change, fee/mass estimation, backup/restore and reorg handling.
-- Keep current secp256k1 stealth script version separate and disabled for PQ mainnet.
-- Add consensus vectors, fuzzing and cross-node E2E.
+- Address library: add `PubKeyMLDSAHash` version and 32-byte payload validation.
+- txscript: build and classify the 37-byte template; ensure `OP_CHECKSIGMLDSA` stack order.
+- Consensus: verify script, sigop, mass, coinbase and reorg paths.
+- Wallet: invoice creation, key persistence, output discovery, PQ signing, fees and restore.
+- WASM/Node SDK: expose address/invoice generation and typed outputs.
+- Keep Flutter UI out of the Genesis gate; CLI is sufficient, but WASM bindings still need contract compatibility for services.
 
 ### 7.2 Explorer — `services/explorer`
 
-Existing explorer has `stealth-scanner.ts`, stealth routes and UI for the old ECDH/view-tag format.
+- Add typed rendering for `PubKeyMLDSAHash`.
+- Show amount and public transaction metadata.
+- Do not show an owner, invoice label or reusable address history.
+- Do not use the old ECDH scanner for this output.
+- Keep script version 16 legacy display segregated and mark it classical/not PQ-safe.
+- Never request private keys or wallet backups.
+- Explain that amount and transaction graph remain public.
 
-Required:
-- add a typed renderer for `PQ_KEY_HASH_V1`;
-- display it as an opaque one-time PQ output, with amount and transaction metadata transparent;
-- do not display a claimed recipient identity or a reusable address history;
-- do not reuse the old ECDH scanner for the new output;
-- keep legacy/testnet display separate by output version;
-- never ask users for ML-DSA private keys or invoice backup;
-- explain that amounts and transaction graph are public.
+### 7.3 Go REST API — `services/api`
 
-### 7.3 REST API — `services/api`
+- Add the new address version and output classification.
+- Expose output type, key hash, amount, outpoint, block and spent/reorg state.
+- Do not accept private keys or claim to determine ownership.
+- A lookup by key hash leaks the caller's interest to the API operator.
+- Rate-limit and bound queries.
+- Existing `/stealth/scan?view_tag=...` belongs to legacy ECDH stealth only; it is not needed for v1 PQ invoices.
 
-Existing API has stealth routes:
-- `/blocks/{hash}/view-tags`;
-- `/stealth/outputs`;
-- `/stealth/scan?view_tag=...`;
-- `/stealth/stats`.
+### 7.4 Python indexer — `services/indexer`
 
-For PQ invoice outputs:
-- add versioned output DTO fields: output type, suite ID, key hash, amount, outpoint, block status;
-- do not accept scan private keys;
-- do not provide an endpoint that claims ownership;
-- any key-hash lookup must document query metadata leakage;
-- rate-limit and bound all queries;
-- keep old ECDH routes segregated and do not expose them as PQ stealth.
+- Recognize the exact 37-byte script template and new address version.
+- Store output type, suite, key hash, amount, txid, output index, block/DAA, accepted and spent/reorg state.
+- Do not store private keys, invoice labels or wallet ownership.
+- Handle DAG reorg rollback deterministically and idempotently.
+- Do not parse script version 16 as PQ.
+- Generate fixtures from Rust reference vectors.
 
-### 7.4 Indexer — `services/indexer`
+### 7.5 Socket — `services/socket`
 
-Existing `stealth_enricher.py` parses script version 16 into view tag, ephemeral public key and destination public key.
-
-Required:
-- add a separate parser for the new PQ key-hash script version;
-- index key hash, suite, output type, amount, txid, output index, block/DAA and spent/reorg state;
-- do not attempt ECDH or KEM decryption;
-- do not store wallet ownership or private scan data;
-- make reorg rollback deterministic and idempotent;
-- add migration and fixtures for both legacy and PQ output types;
-- preserve unknown versions as opaque records or reject indexing according to a documented forward-compatibility rule; never misparse them as version 16.
-
-### 7.5 Socket service — `services/socket`
-
-- Broadcast only public block/transaction/output events.
-- Do not support private wallet subscriptions that reveal invoice hashes by default.
-- If a future wallet subscription exists, document that the socket operator can correlate the subscriber with the invoice.
-- Keep event schemas versioned and avoid leaking local invoice labels.
+- Broadcast public block/transaction/output events only.
+- Do not create private wallet subscriptions that reveal invoice hashes by default.
+- Version event schemas and avoid invoice labels.
 
 ### 7.6 Mining pool — `services/pool`
 
-The restored pool is important to the ecosystem but is not currently production-qualified. Its README advertises `qs1`/ `qstest1` stealth payouts and `STEALTH_PAYOUTS_ENABLED=true`; source uses secp256k1 ECDH and Schnorr-compatible output derivation. Do not reuse this path for PQ mainnet.
+The restored pool currently has a secp256k1 ECDH stealth payout implementation and a `STEALTH_PAYOUTS_ENABLED` setting. That is legacy/classical, not PQ-safe.
 
-Recommended PQ pool payout design:
-- miner wallet generates a batch of one-time PQ invoices;
-- miner uploads only public invoice descriptors/hashes to the pool;
-- pool stores no spend private keys;
-- each payout consumes one unused invoice;
-- pool atomically reserves/consumes invoices and uses idempotency keys to prevent duplicate payouts;
-- wallet retains private keys and matches received UTXOs locally;
-- pool supports refill before the invoice queue is exhausted;
-- invoice expiry is advisory; late payouts remain spendable;
-- no invoice is reused intentionally;
-- pool payout E2E verifies actual accepted Qaspa transaction and miner wallet receipt.
+Genesis v1 pool payout direction:
+- miner wallet generates a batch of fresh one-time ML-DSA-hash invoices;
+- miner retains all private keys;
+- pool stores only public invoice descriptors/addresses;
+- each payout atomically reserves and consumes one unique unused invoice;
+- retries/restarts are idempotent;
+- pool never stores miner spend private keys;
+- expiry is advisory; late payouts remain spendable;
+- refill is supported before invoice batch exhaustion;
+- payout E2E verifies actual accepted Qaspa transaction and miner wallet receipt.
 
-The existing pool package has unit and E2E commands, but its workflow is manual; monorepo docs report known target-formula failures and no live mining/payment qualification. The restored pool's existence does not prove production readiness. Keep the old secp stealth payout mode disabled for PQ mainnet.
+Do not reinterpret `qs1` / `qstest1` legacy addresses as the new address type. Keep legacy payout disabled for PQ mainnet. The pool remains unqualified until target formula, share accounting, stale/duplicate shares, block submission, DB recovery, fee handling, metrics and live ASIC/payout E2E pass.
 
 ### 7.7 Faucet — `services/faucet`
 
-- Keep faucet development/testnet-only until its placeholder key derivation is replaced and reviewed.
-- Add support for one-time PQ invoice outputs only after the node/wallet spend path is complete.
-- Faucet must never accept or store user private keys.
-- Rate limits, CAPTCHA and idempotency remain application concerns, not consensus privacy.
-- Add a faucet-to-PQ-wallet E2E; no mainnet funding before independent review.
+- Keep testnet/devnet-only until placeholder key derivation is replaced and reviewed.
+- Add new invoice address support after node and CLI paths work.
+- Never accept/store user private keys.
+- Add faucet-to-PQ-wallet E2E.
+- No mainnet faucet funding before independent review.
 
-### 7.8 E2E and CI — `services/e2e-tests` and root workflows
+### 7.8 Explorer E2E and CI
 
-- Add cross-service fixtures for PQ invoice serialization and script parsing.
-- Add full E2E: create invoice → pay → mine/accept → index → API/explorer display → wallet match → spend → restore → spend again.
-- Add pool batch invoice payout E2E and faucet testnet claim E2E.
-- Verify no service treats script version 16 as PQ.
-- Run root Rust CI and each service workflow; note the monorepo guide says pool/faucet workflows are manual and explorer/API CI is not full live-node E2E.
-- Do not treat component unit tests or the migration PR's 4 workflows/12 jobs as mainnet qualification.
-
-### 7.9 Ecosystem consistency
-
-One canonical contract must be shared across Rust, CLI, WASM, Go API, Python indexer/socket, React explorer, TypeScript pool and faucet:
-- network ID and address prefix;
-- output type/version;
-- ML-DSA suite ID;
-- key-hash domain and canonical serialization;
-- coinbase maturity and accepted/reorg semantics;
-- transaction mass/fee rules;
-- invoice lifecycle and duplicate handling.
-
-Generate cross-language test vectors from the Rust reference implementation. TypeScript/Go/Python must not independently invent cryptographic serialization.
+- Add full flow: generate invoice → pay → mine/accept → index → API/explorer display → wallet detects → spend → restore → spend again.
+- Add pool batch payout and faucet testnet claim E2E.
+- Test no service confuses address version 2 (direct ML-DSA) with version 3 (ML-DSA key hash).
+- Root Rust CI and service workflows must pass. Existing monorepo guide states pool/faucet workflows are manual and API/explorer CI is not full live-node E2E.
+- Migration PR #17's 4 workflows / 12 jobs only qualified the restoration snapshot, not mainnet.
 
 ---
 
-## 8. Performance and size implications
+## 8. Privacy properties and metadata
 
-- Invoice: roughly 32-byte key hash plus compact metadata; practical QR is feasible.
-- On-chain output: roughly 32-byte hash plus script framing; much smaller than direct ML-DSA public-key output.
-- Spend witness: reveals the ML-DSA public key and signature. For ML-DSA-44, public key is 1,312 bytes and signature is 2,420 bytes, plus encoding and sighash bytes.
-- Confirmation speed is not automatically reduced by the signature-size ratio; bandwidth, storage, mempool and signature verification cost do increase.
-- Wallet matching is a hash comparison over known invoices, not a KEM decapsulation or ECDH operation.
-- Pool batch payouts can combine multiple distinct invoice outputs in one transaction, subject to normal transaction mass/fee limits.
+- Every invoice keypair is fresh.
+- No stable public scan key is placed on-chain.
+- No view tag or ECDH operation is required.
+- The invoice is not safe to publish publicly if the owner wants the payment to remain unlinkable to their real identity.
+- The payer necessarily knows the invoice.
+- When the output is spent, the public key is revealed and the spend links to that exact UTXO.
+- Consolidating multiple invoice outputs in one transaction can link them to the same spender.
+- Remote RPC/indexer lookup by invoice hash can link the caller to that payment.
+- Pool payout records link miner identity to payout addresses inside pool infrastructure; public observers may infer through timing/amounts.
+- Network privacy requires separate work (Tor/I2P, relay policy, Dandelion-like design); not in v1.
 
-Required benchmarks:
-- one and multiple PQ inputs per transaction;
-- ML-DSA-44 vs ML-DSA-65 if parameter set is still open;
-- exact signed transaction mass vs wallet estimate;
+---
+
+## 9. Future upgrades
+
+| Future feature | Can it reuse v1 output/script? | Expected upgrade |
+|---|---|---|
+| Better invoice UX | Yes | Wallet/application update |
+| Batch pre-generated invoices | Yes | Wallet/pool update |
+| Reusable convenience through pre-generated invoice distribution | Yes | Wallet/pool update; still interactive/batch based |
+| Non-interactive static PQ payment code with KEM payload | Not necessarily | New output/script semantics; assume hard fork unless compatibility proven |
+| Confidential amounts | No | Assume consensus hard fork |
+| Sender anonymity / global UTXO membership proofs | No | Major consensus upgrade; likely hard fork |
+| Network-layer privacy | Mostly separate | Node/network coordination; does not hide chain graph |
+
+Before Genesis, reserve address versioning and document upgrade activation. Do not promise that confidential amounts or a future static KEM stealth mode can be added as a wallet-only update.
+
+---
+
+## 10. Performance and fee implications
+
+- Invoice payload: 32-byte hash plus small metadata.
+- Output script: 37 bytes.
+- Spend witness: 2,421-byte signature item plus 1,312-byte public-key item and push framing (approximately 3.7 KB).
+- Output is small; spend transaction is larger than Schnorr because the ML-DSA signature is larger.
+- Confirmation latency is not inherently proportional to signature size, but bandwidth, storage, mempool footprint and signature verification CPU increase.
+- Wallet must use exact mass and fee accounting for PQ inputs, not the current Schnorr-sized `SIGNATURE_SIZE = 66`.
+- Dust calculation must account for the PQ witness size.
+
+Benchmarks:
+- one and multiple PQ inputs;
+- ML-DSA verification throughput;
+- transaction mass vs wallet estimate;
 - block propagation with 1/10/100 PQ spends;
-- mempool memory and validation CPU;
-- coinbase payout template size and maturity;
-- local wallet scan vs remote RPC query behavior.
+- mempool memory under PQ-heavy workload;
+- pool payout batches;
+- coinbase template size and matured spend;
+- local wallet matching vs remote API query.
 
 ---
 
-## 9. Security and acceptance criteria
+## 11. Security and acceptance tests
 
-### Cryptographic
-- Pinned FIPS 204 ML-DSA implementation and known-answer tests.
-- Public-key canonical encoding and exact suite binding.
-- Domain-separated key hash with network ID and output type.
-- Hash collision/preimage assumptions reviewed.
-- Fresh keypair per invoice, secure RNG, encrypted key storage and zeroization review.
-- No custom ML-DSA arithmetic or ad hoc public-key tweak.
-- No Schnorr/ECDSA fallback for PQ output.
-- Side-channel and malformed key/signature tests.
-
-### Consensus
-- Valid key-hash output accepted.
-- Wrong network/suite/version rejected.
-- Revealed key whose hash mismatches UTXO rejected.
-- Invalid ML-DSA signature rejected.
-- Schnorr/ECDSA witness rejected.
-- Generic ScriptHash cannot bypass the PQ-only template.
-- Oversized public key/signature/witness rejected before unbounded work.
-- Exact transaction mass and fee accounting.
-- Compact coinbase output accepted by miner template and all nodes.
-- Double-spend, reorg, mempool replacement and multi-node agreement tested.
+### Script/consensus
+- Exact 37-byte output script vector.
+- Valid invoice keypair creates correct key hash.
+- Script stack order is verified by a real transaction.
+- Wrong key fails at `OP_EQUALVERIFY`.
+- Correct key and invalid signature fail.
+- Schnorr/ECDSA witness fails.
+- Malformed key/signature lengths fail.
+- Non-canonical key encoding fails.
+- ScriptSig push-only and minimal-push checks pass.
+- Signature element 2,421 and public key 1,312 fit limits.
+- One sigop is charged.
+- Exact mass and fee match consensus.
+- Coinbase accepts 37-byte output and mature reward can be spent.
+- DAG reorg restores wallet state and UTXO state.
 
 ### Wallet
-- Generate invoice and persist private key before export.
-- Duplicate invoice use warns but does not lose funds.
-- Expiry does not delete key or invalidate a late on-chain payment.
-- Backup/restore rediscovers historical UTXOs and spends them.
-- Watch-only invoice-hash monitoring cannot spend.
-- Remote RPC metadata leakage documented.
-- Reorg returns invoice/output to recoverable state.
+- Fresh invoice keys never repeat.
+- Invoice persisted before export.
+- Expiry does not destroy private key or invalidate late payment.
+- Duplicate payment to same invoice is detected and both outputs remain spendable.
+- Backup/restore on clean profile rediscovers and spends historical outputs.
+- Watch-only can monitor but cannot sign.
+- No private key appears in logs/RPC/crash diagnostics.
 
-### Ecosystem E2E
-1. Recipient CLI generates invoice.
-2. Payer imports invoice and creates PQ key-hash output.
-3. Node accepts and propagates the transaction.
-4. Indexer records the output without attempting to identify the owner.
-5. Explorer displays an opaque PQ output and transparent amount.
-6. Wallet detects it locally.
-7. Recipient spends with ML-DSA.
-8. Other nodes accept the spend; no classical fallback.
-9. Restore wallet on a clean profile and spend another invoice output.
-10. Pool pays a miner using a batch invoice and the miner receives it.
-11. Faucet pays a testnet invoice.
-12. Reorg and duplicate invoice scenarios preserve funds and state.
+### Multi-node E2E
+1. Start multiple independent Qaspa nodes with identical Genesis/network parameters.
+2. Recipient CLI generates one-time ML-DSA-hash invoice.
+3. Payer creates a 37-byte PQ key-hash output.
+4. Nodes accept and propagate the transaction.
+5. Indexer records it and handles reorg.
+6. Explorer shows an opaque output and transparent amount.
+7. Recipient detects it locally.
+8. Recipient spends with ML-DSA.
+9. All nodes accept the same spend; Schnorr/ECDSA attempts fail.
+10. Restore wallet on a clean profile and spend another invoice output.
+11. Solo miner receives a compact PQ coinbase reward, waits maturity and spends it.
+12. Pool pays a miner using a batch invoice and miner wallet receives it.
+13. Faucet pays a testnet invoice.
+14. Reorg/restart and duplicate invoice scenarios preserve funds.
 
-No missing binary, skipped test, mock-only path or warning-only propagation result counts as PASS.
-
----
-
-## 10. What can be upgraded later?
-
-| Later feature | Can it reuse v1 output? | Expected upgrade |
-|---|---|---|
-| Reusable payment convenience using pre-generated one-time invoices | Yes | Wallet/application update; no consensus change |
-| Batch invoice distribution to pool | Yes | Pool/wallet service update |
-| Better local scanning and watch-only UX | Yes | Wallet/API update |
-| Static non-interactive PQ payment code using a new KEM payload on-chain | Not necessarily | New output version; likely consensus hard fork |
-| Confidential amounts / range proofs | No | Assume hard fork |
-| Sender anonymity / global UTXO membership proofs | No | Major consensus upgrade; likely hard fork |
-| Network-layer privacy | Mostly separate | Node/network policy and coordination; does not hide chain graph |
-
-This is why v1 uses a dedicated versioned output type and strict suite binding. The output type should not be overloaded later. New consensus semantics get a new version and explicit activation.
+No skipped test, mock-only path, unavailable binary or warning-only propagation result counts as PASS.
 
 ---
 
-## 11. Comparison with external designs
+## 12. Source-level findings that drive this design
 
-- **ERC-8441** uses ML-KEM-768 to protect the stealth announcement/receiver-discovery layer, but spending remains secp256k1 ECDSA. It is a useful reference for PQ announcement privacy, not a drop-in design for Qaspa's mandatory PQ spending.
-- **BIP-352 Silent Payments** provides reusable static payment codes without on-chain notifications, but relies on secp256k1 ECDH and additive public-key tweaks. It is not post-quantum and cannot be copied directly for ML-DSA.
-- **BIP-47 payment codes** demonstrate reusable payment-code UX and the notification trade-offs, but are not a PQ stealth construction.
-- **NIST FIPS 203** standardizes ML-KEM; **FIPS 204** standardizes ML-DSA. KEM security does not automatically provide authentication, replay protection, recipient-key anonymity or protocol context binding.
-- **RFC 9936** warns not to use ML-KEM intermediate values directly and recommends scheme-specific key use and side-channel protections.
-- **RFC 9958** emphasizes that KEM output alone does not authenticate parties or prevent replay; protocol context binding and a KDF are needed when a KEM is used.
+Inspected current source in the canonical monorepo:
+- `crypto/txscript/src/opcodes/mod.rs`: `OP_DUP`, `OP_BLAKE2B`, `OP_EQUALVERIFY`, `OP_CHECKSIGMLDSA` are implemented.
+- `crypto/txscript/src/lib.rs`: `MAX_SCRIPT_ELEMENT_SIZE=2500`, `MAX_SCRIPTS_SIZE=10000`; `OP_CHECKSIGMLDSA` currently accepts exactly ML-DSA-44 key/signature lengths and calls the existing transaction sighash.
+- `crypto/txscript/src/standard.rs`: direct ML-DSA P2PK script is 1,316 bytes; ScriptHash is generic; stealth is script version 16.
+- `crypto/txscript/src/script_class.rs`: address/script classification currently recognizes PubKey, ECDSA, ML-DSA, ScriptHash and legacy Stealth.
+- `crypto/addresses/src/lib.rs`: address versions 0, 1, 2, 8 and 16 exist; version 3 is currently unused; payload vector already supports 1,312 bytes.
+- `wallet/core/src/tx/mass.rs`: fee/dust estimator uses a generic 66-byte signature estimate and 148-byte typical input assumption; it needs PQ-specific accounting.
+- `consensus/src/processes/coinbase.rs`: coinbase validates miner ScriptPublicKey length against a configurable maximum; current Qaspa audit identifies 150 bytes.
+- `wallet/core/src/tx/generator/stealth_signer.rs` and `crypto/stealth`: legacy stealth uses secp256k1 and Schnorr; not PQ-safe.
+- `services/indexer/stealth_enricher.py`, Go API, Explorer and Pool: current stealth integration parses the legacy 66-byte ECDH output and must be kept separate.
 
-The simple one-time invoice deliberately avoids KEM because the payer already receives a fresh invoice. A future static code needs a separate design and proof.
+These findings are from source inspection, not from a compiled implementation of the proposed 37-byte script.
 
 ---
 
-## 12. Decisions and open questions
+## 13. Research references
 
-### Proposed v1 decisions
-- Privacy mode: receiver unlinkability against chain-only observers.
-- Amounts: transparent.
-- Receive mechanism: one-time ML-DSA key-hash invoice.
-- On-chain output: dedicated PQ key-hash script.
-- Spend: ML-DSA only.
-- KEM: not used in v1 invoice flow.
-- Current secp256k1 stealth v16: legacy/test-only, not PQ mainnet.
-- Mining rewards: compact transparent PQ key-hash output.
-- Pool payouts: batch one-time invoices.
-- Static non-interactive payment codes: later, separate protocol.
-- Confidential amounts: future consensus upgrade; assume hard fork.
-
-### Freeze before Genesis
-- ML-DSA parameter set and suite ID.
-- Key-hash algorithm and canonical serialization.
-- Network ID and address HRP.
-- Script version/opcode and witness format.
-- Transaction sighash domain separation.
-- Coinbase script size and maturity behavior.
-- Fee/mass and P2P limits.
-- Invoice URI and lifecycle semantics.
-- Pool batch invoice API.
-- Explorer/indexer/API output contracts.
-- Old-node and future activation behavior.
-
-### Explicit no-go items
-- Do not call current secp256k1 stealth PQ-safe.
-- Do not use ML-DSA master delegation to Schnorr keys for PQ-protected funds.
-- Do not add ML-KEM to every one-time invoice without a demonstrated need.
-- Do not reuse invoice keys for multiple recipients/payments.
-- Do not expose scan keys or wallet private keys to services.
-- Do not claim a reusable static PQ stealth address is solved.
-- Do not claim confidential amounts or sender anonymity.
-- Do not enable pool/faucet mainnet payouts before their own live E2E and security review.
-
-**Final recommendation:** Freeze the compact one-time ML-DSA key-hash invoice as the Genesis v1 receiver-unlinkability primitive, subject to independent cryptographic review. It is simpler than the earlier ML-KEM-per-invoice draft, fits the existing coinbase size constraint in principle, integrates naturally with solo mining and pool batch payouts, and leaves room for future wallet-level payment codes. A future fully non-interactive KEM stealth protocol or confidential amounts may still require a new consensus output version and hard fork; do not promise otherwise.
-
-
-
-## 13. Research references and interpretation
-
-- **NIST FIPS 204 — ML-DSA:** https://csrc.nist.gov/pubs/fips/204/final  
-  Defines the standardized signature primitive used for spend authorization. NIST posted an errata note on 2026-07-31; the implementation must review the current errata before freezing the v1 suite.
-- **NIST FIPS 203 — ML-KEM:** https://csrc.nist.gov/pubs/fips/203/final  
-  Defines ML-KEM as a KEM for establishing a shared secret over a public channel. It is not needed in an interactive one-time invoice where the payer already receives the exact one-time key-hash payment instruction and there is no encrypted discovery note to deliver.
-- **NIST SP 800-227 — Recommendations for Key-Encapsulation Mechanisms:** https://csrc.nist.gov/pubs/sp/800/227/final  
-  Relevant if a future static/non-interactive payment code adopts ML-KEM. Review its recommendations rather than composing KEM + KDF + AEAD ad hoc.
-- **RFC 9936 — Use of ML-KEM in CMS:** https://www.rfc-editor.org/rfc/rfc9936.html  
-  Emphasizes RNG quality, protection of private/ephemeral keys, side-channel considerations, and not using ML-KEM intermediate values directly. It also recommends using a given ML-KEM key pair in only one scheme.
-- **RFC 9958 — Post-Quantum Cryptography for Engineers:** https://www.rfc-editor.org/rfc/rfc9958.html  
-  Explains that KEMs do not inherently authenticate parties, provide freshness or prevent replay; protocol context binding and a KDF are needed when KEM is used.
-- **ERC-8441 — Hybrid post-quantum stealth address scheme:** https://ercs.ethereum.org/ERCS/erc-8441  
-  A useful comparison for PQ announcement/receiver-discovery privacy. Its scheme uses ML-KEM-768 combined with secp256k1 ECDH, but spending remains ECDSA on secp256k1. It is therefore not a drop-in Qaspa construction and does not satisfy Qaspa's PQ-spend requirement.
-- **BIP-352 — Silent Payments:** https://bips.dev/352/  
-  Demonstrates reusable static payment codes and no-notification scanning, but relies on secp256k1 ECDH and additive elliptic-curve key tweaks. ML-DSA does not provide the same simple public-key tweak operation.
-- **BIP-47 — Reusable Payment Codes:** https://bips.dev/47/  
+- NIST FIPS 204 — ML-DSA: https://csrc.nist.gov/pubs/fips/204/final  
+  Standard signature algorithm. NIST's 2026-07-31 planning note points to current errata/potential updates; review before suite freeze.
+- NIST FIPS 203 — ML-KEM: https://csrc.nist.gov/pubs/fips/203/final  
+  Standard KEM; not needed for an interactive one-time invoice.
+- NIST SP 800-227 — Recommendations for Key-Encapsulation Mechanisms: https://csrc.nist.gov/pubs/sp/800/227/final  
+  Relevant to a future KEM-based reusable/non-interactive payment code.
+- RFC 9964 — ML-DSA for JOSE/COSE: https://www.rfc-editor.org/rfc/rfc9964.html  
+  Lists ML-DSA key/signature sizes and highlights bandwidth implications.
+- RFC 9936 — ML-KEM in CMS: https://www.rfc-editor.org/rfc/rfc9936.html  
+  Notes RNG, side-channel and key-separation requirements; do not use KEM intermediate values directly.
+- RFC 9958 — Post-Quantum Cryptography for Engineers: https://www.rfc-editor.org/rfc/rfc9958.html  
+  Explains KEM binding, authentication and replay considerations.
+- ERC-8441 — Hybrid post-quantum stealth address: https://ercs.ethereum.org/ERCS/erc-8441  
+  Useful comparison for PQ discovery; spend remains secp256k1 ECDSA, so not a drop-in for Qaspa.
+- BIP-352 — Silent Payments: https://bips.dev/352/  
+  Reusable static payment codes without interaction, but relies on secp256k1 ECDH and additive public-key tweaks.
+- BIP-47 — Reusable Payment Codes: https://bips.dev/47/  
   Useful UX/notification trade-off reference, not a PQ stealth protocol.
 
 ### Research conclusion
 
-The v1 key-hash invoice is intentionally less ambitious than BIP-352/ERC-8441: it requires the payer to receive a fresh invoice. In exchange it avoids inventing a post-quantum key-tweak construction and avoids adding a KEM ciphertext to every transaction. This is a design trade-off, not a claim that one-time invoices provide the same UX as a reusable static payment code.
+The one-time key-hash invoice is a smaller and simpler protocol for the selected interactive receive UX. It avoids a custom ML-DSA key-tweak construction, KEM ciphertext in every payment and new consensus script-version semantics. It does not offer the no-interaction UX of BIP-352. A future reusable static PQ payment code remains a separate research task.
 
-The key-hash output itself is a proposed Qaspa consensus construction and has not been standardized or independently cryptographically reviewed. Its hiding/binding assumptions, domain separation, suite binding, transaction sighash interaction and script execution must be reviewed before implementation is enabled on mainnet.
+---
+
+## 14. Scope and LOC estimate
+
+This is a planning range, not a line-count target. It must be revised after a compiling proof-of-concept.
+
+| Workstream | Production implementation | Tests / integration |
+|---|---:|---:|
+| Address version + script template/classification | 150–350 | 200–400 |
+| CLI invoice/key lifecycle and secure storage | 250–600 | 250–500 |
+| PQ signer, witness serialization and fee/mass | 250–650 | 300–600 |
+| Coinbase/miner reward path | 100–250 | 150–300 |
+| Explorer/API/indexer/socket | 300–700 | 350–700 |
+| Pool invoice batch payout | 250–600 | 300–650 |
+| Faucet + cross-service E2E | 100–250 | 250–500 |
+| **Total** | **1,400–3,400** | **1,800–3,650** |
+
+This excludes independent cryptographic audit, upstream merge conflicts, deployment work and any redesign demanded by review. Existing services are restored snapshots, not production-qualified.
+
+---
+
+## 15. Decisions to freeze before Genesis
+
+### Proposed defaults
+
+| Decision | Proposed v1 |
+|---|---|
+| Privacy target | Receiver unlinkability against chain-only observers |
+| Amounts | Transparent |
+| Receive UX | One-time invoice |
+| Spend algorithm | ML-DSA-44 only |
+| Key hash | BLAKE2b-256 of canonical ML-DSA-44 public key |
+| Address version | New `PubKeyMLDSAHash`, proposed byte 3 |
+| Script version | Existing version 0 |
+| Output script | 37-byte DUP/BLAKE2B/hash/EQUALVERIFY/CHECKSIGMLDSA |
+| Coinbase | Same compact 37-byte script |
+| ML-KEM | Not used in interactive v1 invoices |
+| Legacy ECDH/Schnorr stealth v16 | Not PQ-safe; disabled for PQ mainnet claims |
+| Pool payout | Batch one-time invoices |
+| Confidential amounts | Future consensus upgrade; assume hard fork |
+| Static non-interactive payment code | Separate future research |
+
+### Owner decisions / unresolved points
+
+1. **ML-DSA-44 vs ML-DSA-65**
+   - Recommended: ML-DSA-44 for Genesis v1 because current consensus already verifies only Level 2 and the signature fits the current 2,500-byte script-element limit.
+   - Alternative: ML-DSA-65 for a higher NIST security category, but consensus verification, script-element limits, wallet, fees, benchmarks and tests must all be upgraded before Genesis. Current consensus does not support it.
+
+2. **Qaspa address prefix / HRP**
+   - Recommended: finalize a canonical Qaspa mainnet prefix alongside the independent NetworkId/genesis work.
+   - Alternative: keep current Kaspa canonical HRP and accept Qaspa as an alias. This is less clear for an independent chain and should be a deliberate brand/network decision.
+
+3. **Invoice expiry**
+   - Recommended: wallet/pool advisory expiry only; never a consensus invalidation. Late on-chain payment remains spendable.
+   - Alternative: no expiry field at all; simpler but less useful for pool batches.
+
+4. **Pool payout batching**
+   - Recommended: miners pre-generate batches of one-time invoices; pool stores public descriptors only and atomically consumes each once.
+   - Alternative: pool asks the miner for a fresh invoice for every payout; simpler initial code but requires online miner wallet interaction and hurts offline miners.
+
+5. **Legacy classical outputs**
+   - Recommended: clearly segregate legacy PubKey/Schnorr/ECDSA and script-v16 stealth from PQ-protected outputs; do not advertise those outputs as quantum-resistant. Decide whether mainnet permits legacy spends at all.
+   - Alternative: enforce PQ-only spends for every ordinary output type from Genesis, which is a larger compatibility break and needs a clear policy for multisig, script hash and existing test assets.
+
+6. **Sighash domain separation**
+   - Recommended: keep the current transaction sighash fields only if independent review confirms the previous ScriptPublicKey/version and all relevant transaction context are committed; add a dedicated ML-DSA domain if review requires it.
+   - Alternative: define a dedicated `calc_mldsa_signature_hash` with explicit Qaspa/ML-DSA domain tag before Genesis, requiring coordinated signer/verifier/vector changes.
+
+**Final rule:** do not call the v1 design implemented or audited until the 37-byte script, real ML-DSA spend, exact fee/mass, coinbase payout, wallet restore, pool payout and multi-node E2E all pass and an independent cryptographic reviewer approves the construction.
