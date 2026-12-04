@@ -183,6 +183,7 @@ impl<'de> Deserialize<'de> for MlDsaKeypair {
 }
 
 
+
 impl fmt::Debug for MlDsaKeypair {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Don't expose secret key material in debug output
@@ -214,10 +215,12 @@ impl MlDsaKeypair {
 /// assert_eq!(keypair.secret_key.len(), 2560);
 /// ```
 pub fn try_generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
-    // Zeroizing guard wipes the seed on success and on every early-return path.
+    // Keep the seed in a zeroizing guard so partial RNG output is wiped on error
+    // and the seed is wiped on every return path.
     let mut seed = Zeroizing::new([0u8; 32]);
-    getrandom::getrandom(&mut *seed).map_err(|e| MlDsaError::KeyGenerationFailed(format!("getrandom failed: {e}")))?;
-    Ok(keypair_from_seed_bytes(&seed, level))
+    getrandom::getrandom(&mut *seed)
+        .map_err(|e| MlDsaError::KeyGenerationFailed(format!("getrandom failed: {e}")))?;
+    Ok(keypair_from_seed_bytes(&*seed, level))
 }
 
 pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
@@ -225,8 +228,6 @@ pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
 }
 
 pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlDsaKeypair {
-    use ml_dsa::KeyGen;
-
     let seed_bytes = Zeroizing::new(*seed);
 
     let (pk, sk) = match level {
@@ -234,22 +235,28 @@ pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlD
             let keypair = ml_dsa::MlDsa44::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
-            let sk_encoded = keypair.signing_key().to_expanded();
-            (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
+            let mut sk_encoded = keypair.signing_key().to_expanded();
+            let secret_key = sk_encoded[..].to_vec();
+            sk_encoded.zeroize();
+            (pk_encoded[..].to_vec(), secret_key)
         }
         MlDsaLevel::Level3 => {
             let keypair = ml_dsa::MlDsa65::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
-            let sk_encoded = keypair.signing_key().to_expanded();
-            (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
+            let mut sk_encoded = keypair.signing_key().to_expanded();
+            let secret_key = sk_encoded[..].to_vec();
+            sk_encoded.zeroize();
+            (pk_encoded[..].to_vec(), secret_key)
         }
         MlDsaLevel::Level5 => {
             let keypair = ml_dsa::MlDsa87::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
-            let sk_encoded = keypair.signing_key().to_expanded();
-            (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
+            let mut sk_encoded = keypair.signing_key().to_expanded();
+            let secret_key = sk_encoded[..].to_vec();
+            sk_encoded.zeroize();
+            (pk_encoded[..].to_vec(), secret_key)
         }
     };
 
@@ -259,6 +266,19 @@ pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlD
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upstream_mldsa_zeroize_feature_is_enabled() {
+        fn assert_zeroize<T: zeroize::Zeroize>() {}
+        fn assert_zeroize_on_drop<T: zeroize::ZeroizeOnDrop>() {}
+
+        assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa44>>();
+        assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa65>>();
+        assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa87>>();
+        assert_zeroize_on_drop::<ml_dsa::SigningKey<ml_dsa::MlDsa44>>();
+        assert_zeroize_on_drop::<ml_dsa::SigningKey<ml_dsa::MlDsa65>>();
+        assert_zeroize_on_drop::<ml_dsa::SigningKey<ml_dsa::MlDsa87>>();
+    }
 
     #[test]
     fn test_generate_keypair_level2() {
