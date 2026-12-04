@@ -903,6 +903,11 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
    - Add replay tests proving that an otherwise byte-identical transaction signed for Qaspa is rejected on Kaspa and on a second Qaspa network with a different chain ID; also test that changing the suite/domain/version invalidates the signature.
    - Do not reuse the legacy generic sighash unchanged for Genesis merely because the previous script and amount are committed. This is a consensus-format change and must be frozen before genesis parameters are generated.
 
+7. **Canonical invoice/payment URI**
+   - Recommended: after selecting the independent Qaspa HRP/network identity, define a `qaspa:` URI wrapping the canonical one-time address with strictly parsed optional amount, label/message, expiry and invoice ID. Use RFC 3986 percent-encoding, explicit denomination/precision, duplicate-field rejection, and required/optional extension semantics. Require explicit payer confirmation and never fetch remote payment instructions in v1.
+   - Alternative: ship the Bech32 address only in Genesis v1 and defer amount/label/expiry URI metadata to a wallet UX update. This is simpler and avoids freezing an application protocol before the chain identity is chosen.
+   - The existing upstream `kaspa:` URI proposal is still an open provisional issue, not an implemented or finalized Qaspa standard. Do not silently inherit the `kaspa:` scheme for an independent Qaspa chain.
+
 
 ### Standard PQ transaction input count — policy/performance decision
 
