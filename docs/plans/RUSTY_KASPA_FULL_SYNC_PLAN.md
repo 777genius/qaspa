@@ -6191,3 +6191,27 @@ Overlap status pair validation:
 - `DELETED/MODIFIED`: 2.
 
 These checks validate artifact structure and row counts. They do not prove the source code itself compiles or that any migration patch is correct.
+
+
+## 125. Clarification of upstream mempool outpoint-index cleanup
+
+A direct Qaspa source inspection confirms the exact scope of upstream commit `bb738ee0d789344234666e4497864a2086f0f4a2`.
+
+### Qaspa source evidence
+
+- `mining/src/mempool/model/transactions_pool.rs`, blob `9677295389995e774914031babf62b703321920b`, stores `MempoolUtxoSet`.
+- `mining/src/mempool/model/utxo_set.rs`, blob `3a82487fbd0cd9e650cfa1c8fe77df261176a513`, defines `pool_unspent_outputs: UtxoCollection`.
+- `pool_unspent_outputs` is populated/removed during add/remove but is not read by the inspected implementation; double-spend and owner lookup use `outpoint_owner_id`.
+
+The upstream commit's final patch removes the unused `pool_unspent_outputs` field entirely and renames the remaining index to `MempoolOutpointSpenders`. Its commit message explicitly notes that the stale outpoint removal was currently write-only and had no observable runtime effect.
+
+### Correct disposition
+
+- Do not describe this as a demonstrated live double-spend vulnerability.
+- Do not spend effort porting a correction to a write-only structure as if it fixes consensus admission.
+- Adapt the cleanup if the current Qaspa tree still has no readers of `pool_unspent_outputs`.
+- Preserve `outpoint_owner_id` behavior and all double-spend/reorg semantics.
+- If Qaspa has an untracked/local consumer or planned feature that reads this collection, recover and inspect that code before deleting the field.
+- Add a focused test for parent-child mempool transactions and removal/revalidation to ensure the active spender index remains symmetric.
+
+**Disposition: REVIEW/ADAPT, low immediate runtime urgency, useful maintenance cleanup.** This is an example of why commit titles and patch summaries must be checked against actual consumers before assigning security priority.
