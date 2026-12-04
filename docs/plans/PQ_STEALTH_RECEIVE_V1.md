@@ -263,7 +263,17 @@ It must:
 - round-trip through Rust, WASM, CLI, JSON/RPC and TypeScript encoders;
 - reject wrong network, unknown version, wrong payload length and malformed checksum.
 
-The current address library accepts `qaspa*` aliases but canonical Display currently uses Kaspa prefixes. The Qaspa mainnet HRP/network identity must be finalized together; do not assume an alias is equivalent to a fully independent network identity.
+The current address library accepts `qaspa*` aliases but maps them to the same `Prefix::Mainnet` enum as `kaspa`; canonical Display still uses Kaspa prefixes. More importantly, the inspected `MAINNET_PARAMS` uses `NetworkId::new(NetworkType::Mainnet)`, Kaspa DNS seeders and the existing Kaspa `GENESIS` constant. Therefore the current Qaspa alias is **not an independent chain identity**. A new HRP alone does not isolate the network or prevent cross-chain transaction replay.
+
+Before mainnet Genesis, define and test a unique Qaspa chain identity across:
+- genesis block/hash and network parameters;
+- P2P network identity/handshake and DNS seeders;
+- RPC `NetworkId` and network selection;
+- address prefix/HRP and parser/encoder;
+- transaction signature-hash domain separation / replay protection;
+- CLI, wallet, WASM, explorer, API, indexer, pool and faucet network validation.
+
+Do not silently use a testnet suffix as a substitute for a real mainnet identity. `NetworkId` currently has Mainnet/Testnet/Devnet/Simnet types and `Prefix::Mainnet` maps both Kaspa and Qaspa HRPs to the same enum. This needs a deliberate chain-ID design, not just string alias changes.
 
 ### 3.2 Invoice fields
 
@@ -768,6 +778,31 @@ The new witness is approximately 3,739 bytes per input, plus 52 bytes of transac
 - **B. Raise standard transaction mass (e.g. 200,000) after benchmarks:** allows more PQ inputs per transaction but increases per-transaction transient memory and validation work; requires load tests, fee review and explicit anti-DoS analysis.
 
 Do not raise the consensus block mass or standard transaction cap simply to hide the 3.7 KB witness cost. Measure first.
+
+### Independent Qaspa chain identity — critical Genesis blocker
+
+The inspected canonical source currently configures:
+- `MAINNET_PARAMS.net = NetworkId::new(NetworkType::Mainnet)`;
+- the original Kaspa mainnet `GENESIS` constant;
+- Kaspa-operated DNS seeders;
+- `qaspa` HRP parsing as an alias to the same `Prefix::Mainnet` enum used by `kaspa`;
+- no dedicated Qaspa variant in `NetworkType` or `NetworkId`.
+
+Consequently, a Qaspa HRP alias is not proof of a separate network. Before any independent public Qaspa mainnet launch, choose an explicit identity/replay-protection design:
+
+**A. Dedicated Qaspa network type and address prefix (recommended)**
+- Add a first-class Qaspa mainnet identity to network configuration and address prefixes.
+- Define a Qaspa genesis block and unique network parameters.
+- Configure Qaspa P2P ports/handshake and DNS seeders.
+- Bind transaction signatures to the Qaspa chain ID in the signing hash before Genesis, with cross-chain replay tests.
+- Update RPC, wallet, CLI, WASM, Explorer, API, indexer, pool and faucet.
+
+**B. Network-ID suffix / custom chain-id extension**
+- Keep shared network-type enums but introduce a unique, consensus-authenticated chain identifier and a distinct HRP.
+- Ensure P2P handshake, RPC and transaction signing all use that same identifier.
+- This may reduce enum/API changes but still requires protocol changes; merely using `mainnet-N` in UI/config is insufficient unless every boundary validates it.
+
+**Do not launch with only the current `qaspa` string alias.** This decision is independent of the PQ invoice script and is a prerequisite for an independently operated Qaspa mainnet.
 
 ### Mainnet-wide PQ policy — critical owner decision
 
