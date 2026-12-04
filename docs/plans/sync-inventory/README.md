@@ -23,8 +23,8 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
-- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Twenty-six high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage paths have source-level dispositions; the remaining 115 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
-- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 16 high-impact upstream commits and 5 Qaspa PQ/privacy/E2E history commits now have explicit review status/disposition/evidence notes; 310 of 369 rows remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
+- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Twenty-five high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage paths have source-level dispositions; the remaining 116 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
+- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 46 high-impact upstream commits and 13 Qaspa PQ/privacy/E2E/FFI/service-restoration history commits now have explicit review status/disposition/evidence notes; 59 of 369 rows are reviewed and 310 remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
 
@@ -74,3 +74,5 @@ The seventh upstream review batch covers WASM mempool request compatibility and 
 For the concise operational checklist of P0/P1 implementation gates and the distinction between starting Phase 0/1 and starting a specific implementation package, see reconciliation addendum §31.
 
 The ScriptClass overlap review explicitly protects serialized enum discriminants: append PQ key-hash and covenant classes without reordering existing variants; add old-index and Borsh round-trip compatibility vectors (§32).
+
+The ScriptClass review in reconciliation addendum §32 concerns a Qaspa-only divergence from the common base; it is deliberately not counted as one of the 141 same-path overlap entries.
