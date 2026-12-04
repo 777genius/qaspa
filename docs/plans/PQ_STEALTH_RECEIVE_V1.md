@@ -124,6 +124,18 @@ The crate has wrappers for ML-DSA-44, -65 and -87, but the current consensus opc
 
 NIST FIPS 204 currently lists an errata/potential-updates spreadsheet (planning note 2026-07-31). Review the current errata and the exact RustCrypto `ml-dsa` crate version before freezing the mainnet suite. Do not implement custom lattice arithmetic.
 
+The repository's own [`crypto/mldsa/src/params.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/mldsa/src/params.rs) records the exact parameter sizes:
+
+| Suite | NIST category | Public key | Signature | Key-hash witness scriptSig (incl. sighash + push prefixes) | Current 2,500-byte element cap |
+|---|---:|---:|---:|---:|---|
+| ML-DSA-44 | 2 | 1,312 B | 2,420 B | 3,739 B | Fits both elements |
+| ML-DSA-65 | 3 | 1,952 B | 3,309 B | 5,268 B | Signature element does not fit |
+| ML-DSA-87 | 5 | 2,592 B | 4,627 B | 7,226 B | Both elements exceed cap |
+
+For Level 3, the per-element limit must be raised to at least 3,310 bytes and the standard scriptSig cap to at least 5,268 bytes. For Level 5, those minimums become 4,628 bytes and 7,226 bytes. Both still fit the 10,000-byte script limits, but require broader consensus/mempool policy changes and increase per-input transient mass.
+
+**Hash/suite consistency also needs review:** the proposed invoice commitment currently uses BLAKE2b-256 (32-byte digest), whose generic quantum preimage search has roughly 128-bit work factor. That is a sensible match to a conservative Level 2 target, but a Level 3/5 signature does not automatically make the complete address-commitment construction achieve the same security category. A higher-security suite may require a longer key-hash digest (e.g. BLAKE2b-512) and a new opcode/output template, even though the resulting 69-byte script would still fit the 150-byte coinbase limit. This needs cryptographic review; do not claim Level 3/5 end-to-end security with a 32-byte commitment without an explicit security analysis.
+
 ### 2.2 Key generation and key lifecycle
 
 For each invoice:
