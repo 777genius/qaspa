@@ -2046,3 +2046,276 @@ Unresolved limitations:
 12. Оставшиеся ограничения явно известны и приняты, а не скрыты за зелёным CI.
 
 **Итоговое правило миграции:** ни upstream, ни Qaspa не получают безусловного приоритета. Сохраняется правильное поведение и доказанные свойства обеих сторон; любое изменение сетевой семантики требует явного решения и тестового доказательства.
+
+
+## 41. Детальная матрица compatibility и migration safety
+
+### 41.1. Network identity propagation matrix
+
+Отдельно проследить каждый слой, который может принимать или формировать network identity:
+
+| Layer | Проверить | Неприемлемый результат |
+|---|---|---|
+| `NetworkType` / `NetworkId` | parsing, equality, suffix, display | Qaspa silently aliases Kaspa mainnet |
+| Borsh/Serde | enum/tag representation, persisted values | existing IDs reinterpret |
+| Address `Prefix` | encode/decode, stealth prefix | Qaspa address accepted as Kaspa or vice versa |
+| Consensus params | network -> Params mapping | Qaspa gets upstream mainnet defaults |
+| CLI/config | names, defaults, validation | command defaults to Kaspa network |
+| RPC | network field and default ports | clients connect to wrong chain |
+| WASM SDK | exported enum/string mappings | browser wallet derives wrong prefix |
+| Wallet database | stored network/account metadata | wallet opens on wrong network |
+| Bridge/miner | payout validation and node selection | reward submitted to wrong network |
+| Services/explorer | index namespace and address parsing | data from different chains mixed |
+
+Добавление нового enum variant — потенциально breaking change для Borsh, WASM, generated TypeScript and consumers. До реализации проверить конкретную serialization behavior. Если добавление variant влияет на persisted values, выбрать append-only/explicit encoding strategy и добавить compatibility tests. Не менять discriminant order случайно.
+
+### 41.2. Upgrade matrix
+
+Для каждой release candidate версии подготовить матрицу:
+
+| Old node | New node | Expected behavior |
+|---|---|---|
+| old Qaspa | old Qaspa | baseline |
+| new Qaspa | new Qaspa | supported |
+| old Qaspa | new Qaspa | explicit protocol compatibility or clean reject |
+| new Qaspa | old Qaspa | explicit compatibility or clean reject |
+| wrong-network Kaspa | Qaspa | reject / never share chain identity |
+| mismatched consensus activation | Qaspa | refuse unsafe mixed consensus |
+
+Нельзя допускать, чтобы старый узел принимал блоки, которые новый узел считает invalid, или наоборот, без заранее объявленного activation protocol. Если совместимость не поддерживается, узлы должны корректно отклонять соединение/режим, а не молча синхронизировать разные правила.
+
+### 41.3. Persisted data compatibility
+
+Каждую persisted structure разделить на:
+- consensus data;
+- derived indexes;
+- cache;
+- wallet secrets/metadata;
+- service/indexer data.
+
+Для каждой определить:
+- source of truth;
+- rebuildability;
+- version marker;
+- migration required?;
+- rollback allowed?;
+- corruption handling.
+
+Derived indexes обычно можно rebuild, если это предусмотрено и документировано. Consensus state и wallet secrets требуют отдельного безопасного пути. Не считать, что все RocksDB data одинаково disposable.
+
+### 41.4. Arithmetic and monetary invariants
+
+Для всех amount/mass/difficulty calculations проверить:
+- единицы измерения и conversions;
+- checked arithmetic vs saturating/wrapping;
+- integer width;
+- rounding direction;
+- division by zero;
+- maximum supply;
+- subsidy boundaries;
+- fee accumulation;
+- sum of outputs vs inputs;
+- storage mass calculations;
+- compact target parsing;
+- DAA window math.
+
+Особое внимание — разнице между «overflow prevented» и «overflow handled with correct consensus result». Saturating arithmetic не автоматически корректна для денежного правила. Любое изменение арифметики должно иметь boundary vectors и ожидаемый результат.
+
+## 42. Подробный порядок выполнения одного upstream changeset
+
+Каждый логический upstream changeset проходит одинаковый короткий workflow:
+
+1. **Discover:** получить commit metadata, parent, changed files и patch.
+2. **Context:** прочитать предшествующие commits, related PR discussion и issue, если они нужны для понимания intent.
+3. **Map:** связать changed files с Qaspa files/callers/tests.
+4. **Classify:** определить PORT/ADAPT/KEEP-QASPA/REPLACE/SKIP/REVIEW.
+5. **Risk:** определить consensus, security, PQ, privacy, data/API и performance impact.
+6. **Plan:** перечислить минимальные необходимые изменения и targeted tests.
+7. **Apply:** перенести changeset или адаптировать его в интеграционной ветке.
+8. **Review diff:** проверить, что патч не захватил несвязанные изменения.
+9. **Test:** запустить targeted suite и соответствующие differential vectors.
+10. **Record:** записать commit mapping, decision, evidence и unresolved limitations.
+
+Если один upstream commit затрагивает несколько независимых подсистем, его можно разделить на logical patches, но mapping к исходному SHA должен сохраниться. Если несколько commits образуют атомарный fix, переносить их вместе и документировать зависимость.
+
+## 43. Migration freeze points
+
+Некоторые решения после определённого этапа становятся дорогими для изменения. Их нужно явно freeze-ить.
+
+| Freeze point | Что фиксируется | Когда |
+|---|---|---|
+| F0: source baseline | исходные refs and recovery | до любых изменений |
+| F1: chain identity | NetworkId, prefix, genesis design, seeds | до public network test |
+| F2: PQ spend format | parameter set, script/output format, signature rules | до final monetary E2E |
+| F3: economics | emission, reward, maturity, DAA/blockrate | до genesis freeze |
+| F4: serialization | consensus-critical encoding and IDs | до release candidate |
+| F5: protocol compatibility | supported protocol versions | до multi-node qualification |
+| F6: release | binary SHA, params, genesis hash, checksums | до mainnet launch |
+
+Freeze не означает, что решение никогда нельзя менять. Он означает, что изменение после freeze требует explicit migration analysis, обновлённого test corpus и owner approval. Не использовать freeze как повод преждевременно принимать решение без evidence.
+
+## 44. Migration test corpus: конкретная структура
+
+Сохранить fixtures в существующей тестовой структуре, не создавать отдельный framework без необходимости. Логически corpus должен включать:
+
+### 44.1. Network fixtures
+- Qaspa genesis;
+- expected network ID and prefix;
+- Kaspa mainnet identity negative fixture;
+- Qaspa test/dev network identity;
+- wrong-network address examples.
+
+### 44.2. Consensus fixtures
+- valid header/block;
+- invalid PoW;
+- timestamp boundaries;
+- DAA windows;
+- parent-count boundaries;
+- merge-set examples;
+- reorg/fork sequences;
+- pruning proof valid/invalid;
+- activation boundary blocks.
+
+### 44.3. Transaction fixtures
+- standard Schnorr (legacy behavior only where permitted);
+- ML-DSA valid;
+- ML-DSA invalid;
+- wrong level;
+- wrong script version;
+- truncated/oversized key and signature;
+- multi-input;
+- multi-output;
+- maximum permitted payload;
+- coinbase;
+- coinbase submitted to mempool;
+- double-spend;
+- fee/mass boundaries.
+
+### 44.4. Wallet fixtures
+- create/restore;
+- seed/key derivation;
+- PQ master metadata;
+- address derivation;
+- unsigned transaction;
+- signed transaction;
+- invalid signer selection;
+- spent/unspent state;
+- backup compatibility.
+
+### 44.5. Storage fixtures
+- empty DB;
+- baseline DB;
+- upgraded DB;
+- interrupted IBD;
+- corrupted derived index;
+- recovery/reindex;
+- version mismatch.
+
+Для каждого fixture фиксировать source commit, encoding, expected result и owner. Не хранить real user private keys или mainnet secrets в tests.
+
+## 45. Quality gates: что означает PASS
+
+Чтобы избежать ложноположительного результата, каждый gate должен иметь доказательство нужного уровня.
+
+| Evidence | Что доказывает | Чего не доказывает |
+|---|---|---|
+| cargo check | компиляция выбранного target | runtime correctness |
+| unit test | локальное поведение | multi-node consensus |
+| integration test | взаимодействие ограниченного набора компонентов | production safety |
+| fuzz campaign | устойчивость исследованных input paths | отсутствие всех bugs |
+| benchmark | измеренное performance на заданной машине/workload | universal TPS |
+| multi-node E2E | конкретный сценарий между узлами | все protocol cases |
+| differential vectors | совпадение заданных результатов | полная эквивалентность сети |
+| independent code review | найденные/не найденные замечания reviewer | formal proof |
+| external crypto audit | review scope конкретной реализации | безопасность всего продукта |
+| reproducible build | воспроизводимость артефакта | correctness of consensus |
+
+Итоговый отчёт должен ссылаться на конкретный evidence type. Не писать просто «E2E passed», если реально прошёл только RPC smoke test.
+
+## 46. Реальные риски и stop conditions по этапам
+
+Stop condition применяется только к затронутой подсистеме. Независимые части продолжаются.
+
+| Finding | Остановить | Продолжать |
+|---|---|---|
+| Qaspa genesis/network identity unresolved | public network/release qualification | upstream audit, P2P hardening, tests |
+| PQ spend bypass found | PQ wallet/monetary release gate | unrelated upstream sync, build, docs |
+| Consensus divergence | affected consensus merge and testnet rollout | dependency audit, bridge review, service inventory |
+| DB migration corruption | storage cutover | stateless code work, test preparation |
+| P2P DoS regression | P2P gate and network rollout | wallet review, mass analysis |
+| ASIC mismatch | mining qualification | consensus, wallet, RPC |
+| CI queued | no work is stopped | all independent tasks |
+| Noncritical docs/test issue | affected doc/test gate | other independent phases |
+
+Не использовать глобальный статус blocked, если есть независимая полезная работа. Для каждого stop condition записывать конкретный reproduction, affected component, owner/action и recovery plan.
+
+## 47. PR review protocol для плана и реализации
+
+### 47.1. Review этого documentation PR
+
+Ревьюер должен проверить:
+- полноту phases;
+- отсутствие противоречий;
+- корректность подтверждённых baseline facts;
+- достаточность migration ordering;
+- отсутствие ненужной архитектуры;
+- ясность owner decisions;
+- наличие тестовых gates;
+- что документ не утверждает production readiness.
+
+### 47.2. Review implementation PR
+
+Review разделить на:
+- history/completeness;
+- security fixes;
+- consensus semantics;
+- PQ and privacy;
+- state/data migration;
+- API and services;
+- mining/reward;
+- test evidence.
+
+Критические consensus/PQ changes должны иметь reviewer, не являвшийся автором соответствующего переноса. Не назначать reviewers автоматически; запросить независимое ревью по правилам владельца.
+
+### 47.3. Review findings
+
+Каждый finding:
+- severity;
+- exact file/line;
+- affected behavior;
+- reproduction/evidence;
+- recommended fix;
+- regression test;
+- resolution commit;
+- verification result.
+
+Не закрывать finding словами «исправлено» без ссылки на diff/test. Не оставлять критический finding как TODO в момент merge.
+
+## 48. Десять дополнительных ревизий расширенной миграционной спецификации
+
+Эти проходы применяются к добавленным разделам 19–47. Они дополняют первоначальные десять проходов плана; это не замена десяти ревизий реальной реализации.
+
+1. **Source-grounding pass:** проверить конкретные исходные файлы/параметры, не перепутать документированные планы с реализованным кодом.
+2. **Dependency-order pass:** проверить, что каждая migration phase выполняется после своих prerequisites.
+3. **Network identity pass:** проверить NetworkType/NetworkId, prefix, Borsh/WASM/CLI/wallet/services consumers.
+4. **Consensus safety pass:** проверить genesis, activation, DAA, coinbase, UTXO и pruning freeze points.
+5. **PQ spend pass:** проверить end-to-end call graph, signer, script, signature, mass, coinbase payout и downgrade tests.
+6. **Privacy pass:** проверить stealth semantics, Schnorr limitation, view tags, scanning and metadata claims.
+7. **Data migration pass:** проверить serialization, IDs, DB schema, recovery, rollback and upgrade matrix.
+8. **Mining pass:** проверить раздельно node, bridge, ASIC, pool, payout и reward-to-spend flow.
+9. **Evidence pass:** проверить, что каждое PASS claim имеет правильный evidence type и не завышает результат.
+10. **Scope/simplicity pass:** убрать ненужные frameworks, extra PRs, refactors и speculative features; оставить только шаги, необходимые для безопасной полной синхронизации.
+
+### Результаты ревизии расширенной части
+
+- Добавлены реальные baseline observations по `NetworkType`, `MAINNET_PARAMS`, `GENESIS`, coinbase script limit, ML-DSA script/mass tests и generic Schnorr signer helpers.
+- Уточнено, что добавление Qaspa network enum может затронуть Borsh/WASM/API consumers и не должно делаться только в одном файле.
+- Разделены protocol compatibility и consensus compatibility.
+- Добавлены freeze points для genesis, PQ format, economics, serialization и release.
+- Добавлены rollback rules с явным предупреждением, что rollback consensus после activation не эквивалентен rollback бинарника.
+- Добавлен конкретный migration test corpus.
+- Добавлено различие evidence levels, чтобы не выдавать compile/smoke/benchmark за E2E/security proof.
+- Добавлены scoped stop conditions: блокируется затронутый этап, но не независимая работа.
+- Добавлен PR review protocol для документа и будущей реализации.
+- Проверено, что дополнительные шаги не требуют отдельного migration framework или множества PR.
+
