@@ -631,3 +631,24 @@ Those assumptions are not yet proven. The current mainnet task breakdown is:
 6. Real no-skip multi-node coinbase-to-CLI-spend E2E, fuzzing and benchmarks.
 
 Do **not** set a hard LOC target or tell contributors the MVP is definitely 4–9k LOC. Confidence in that range falls to **2/10 for full mainnet scope**. Re-estimate after (a) recovering `repos/`, (b) deciding the compact coinbase script design, and (c) scoping the exact NetworkId/prefix change. Counting lines is secondary to proving the P0 money path.
+
+
+
+## 22. Wallet fee/mass estimator is still hard-coded for Schnorr
+
+A further critical CLI-wallet integration issue is in `wallet/core/src/tx/mass.rs`:
+- `SIGNATURE_SIZE = 1 + 64 + 1` is hard-coded to the legacy 64-byte signature plus hash-type encoding.
+- `calc_compute_mass_for_signature` and `calc_signature_compute_mass_for_inputs` use this constant for unsigned transaction estimates.
+- `is_transaction_output_dust` and `STANDARD_OUTPUT_SIZE_PLUS_INPUT_SIZE` assume a typical 148-byte Schnorr/P2PK input.
+- An ML-DSA-44 signature is 2,420 bytes before the hash-type byte and script push encoding, and the ML-DSA public key/script is much larger than the P2PK case.
+
+This means a future ML-DSA signer alone is insufficient: the CLI may under-estimate unsigned transaction mass and fees, calculate incorrect dust thresholds, or construct a transaction that is rejected by mempool policy after signing. Consensus computes actual serialized transaction mass, so wallet pre-estimation must match the final script size and signature class.
+
+Required MVP change:
+1. Make signature/script size estimation depend on the actual input script type and parameter set, not a single global constant.
+2. Use the real encoded ML-DSA signature-script size, including pushdata and sighash bytes.
+3. Rework dust calculation for PQ spends; do not blindly retain the 148-byte input assumption.
+4. Add tests comparing estimated mass against the actual signed transaction mass for one/multiple PQ inputs, change, and near-dust outputs.
+5. Verify fee selection is sufficient under the exact Qaspa mainnet parameters and relay policy.
+
+This is a P0 wallet usability/transaction-acceptance blocker and is now included in the critical work breakdown.
