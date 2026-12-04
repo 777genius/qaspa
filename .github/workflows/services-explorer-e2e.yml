@@ -13,6 +13,9 @@ on:
       - 'consensus/**'
       - 'mining/**'
       - 'crypto/txscript/**'
+      - 'crypto/addresses/**'
+      - 'rpc/**'
+      - 'app/**'
       - '.github/workflows/services-explorer-e2e.yml'
   workflow_dispatch:
 
