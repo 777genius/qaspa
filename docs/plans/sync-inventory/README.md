@@ -25,6 +25,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
 - `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Twenty-five high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage paths have source-level dispositions; the remaining 116 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
 - `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 46 high-impact upstream commits and 13 Qaspa PQ/privacy/E2E/FFI/service-restoration history commits now have explicit review status/disposition/evidence notes; 59 of 369 rows are reviewed and 310 remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
+- `non-overlap-source-review.tsv`: a separate source-review sidecar for high-risk paths that changed on only one side and therefore do not appear in the 141-path overlap ledger. Three wallet paths are reviewed (wallet mass estimator, PSKT conversion and Qaspa's generic signer); these do not inflate overlap or commit review counts.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
 
@@ -76,3 +77,5 @@ For the concise operational checklist of P0/P1 implementation gates and the dist
 The ScriptClass overlap review explicitly protects serialized enum discriminants: append PQ key-hash and covenant classes without reordering existing variants; add old-index and Borsh round-trip compatibility vectors (§32).
 
 The ScriptClass review in reconciliation addendum §32 concerns a Qaspa-only divergence from the common base; it is deliberately not counted as one of the 141 same-path overlap entries.
+
+The wallet review in reconciliation addendum §33 confirms that Qaspa's 66-byte signature and 148-byte P2PK dust assumptions are not ML-DSA-44 estimates, and that PSKT compute-budget support and a typed ML-DSA transaction signer remain unqualified. See `non-overlap-source-review.tsv` for exact blob refs.
