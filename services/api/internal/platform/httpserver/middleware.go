@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sort"
 	"sync"
 	"time"
 
@@ -125,15 +126,10 @@ func (rl *RateLimiter) evictOldest(n int) {
 	for ip, vis := range rl.visitors {
 		candidates = append(candidates, ipTime{ip, vis.lastSeen})
 	}
-	// Simple selection: find n oldest
+	sort.Slice(candidates, func(i, j int) bool {
+		return candidates[i].time.Before(candidates[j].time)
+	})
 	for i := 0; i < n && i < len(candidates); i++ {
-		minIdx := i
-		for j := i + 1; j < len(candidates); j++ {
-			if candidates[j].time.Before(candidates[minIdx].time) {
-				minIdx = j
-			}
-		}
-		candidates[i], candidates[minIdx] = candidates[minIdx], candidates[i]
 		delete(rl.visitors, candidates[i].ip)
 	}
 }
