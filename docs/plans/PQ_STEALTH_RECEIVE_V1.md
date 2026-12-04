@@ -426,7 +426,7 @@ Required implementation:
 1. Introduce a named standard signature-script cap of at least 3,739 bytes; proposed 4,000 bytes, with a regression test for exact boundary behavior. Do not raise the per-element cap.
 2. Add `ScriptClass::PubKeyMLDSAHash` and use it in the mempool output classifier.
 3. Calculate the dust spend-size estimate from the exact canonical 3,739-byte PQ scriptSig and the transaction serialization rules. Avoid reusing the direct-MLDSA 2,466-byte estimate or the legacy 148-byte fallback.
-4. Update wallet unsigned-signature mass estimation: `wallet/core/src/tx/mass.rs` currently uses `SIGNATURE_SIZE = 66` in its estimated-signature helpers and a 148-byte dust assumption. The new input requires signature, sighash byte, public key and two push prefixes.
+4. Update wallet unsigned-signature mass estimation: `wallet/core/src/tx/mass.rs` currently uses `SIGNATURE_SIZE = 66` in its estimated-signature helpers and a 148-byte dust assumption. This also underestimates existing direct `PubKeyMLDSA` spends (2,420-byte signature plus sighash/push framing). The new key-hash input additionally requires the public key and its push prefix. Make estimates script-class-aware and use the exact canonical witness lengths.
 5. Verify standard compute mass, transient mass, sigop count, relay fee and block inclusion with the consensus mass calculator for one and multiple PQ inputs.
 6. Keep consensus `max_signature_script_len=10,000`, `MAX_SCRIPTS_SIZE=10,000`, and `MAX_SCRIPT_ELEMENT_SIZE=2,500` unless measurements reveal another justified change. The two pushed elements are 2,421 and 1,312 bytes respectively.
 
