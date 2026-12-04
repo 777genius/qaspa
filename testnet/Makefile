@@ -201,9 +201,33 @@ add-miners:
 	@echo "Done! Added $(MINER_COUNT) miners"
 
 up-dag: up
-	@echo "Waiting for cluster to be ready..."
-	@sleep 10
-	@$(MAKE) add-miners
+	@echo "Waiting for controller API and all three nodes to become ready..."
+	@for attempt in $(seq 1 90); do \
+		if curl -fsS $(API_URL)/nodes >/tmp/qaspa-nodes.json 2>/dev/null \
+			&& jq -e 'any(.[]; .name == "seed") and any(.[]; .name == "peer-1") and any(.[]; .name == "peer-2")' /tmp/qaspa-nodes.json >/dev/null; then \
+			break; \
+		fi; \
+		if [ "$attempt" -eq 90 ]; then echo "Controller/nodes did not become ready"; docker compose -f $(COMPOSE_FILE) logs --tail=100 controller seed peer-1 peer-2; exit 1; fi; \
+		sleep 2; \
+	done
+	@SEED_ID=$(jq -r '.[] | select(.name == "seed") | .id' /tmp/qaspa-nodes.json); \
+	RUN_SUFFIX=$(printenv GITHUB_RUN_ID || date +%s); \
+	for i in 1 2 3; do \
+		name="e2e-miner-$i-$RUN_SUFFIX"; \
+		payload=$(jq -nc --arg name "$name" --arg target_node "$SEED_ID" '{name:$name,target_node:$target_node,payout_address:"kaspadev:qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq6cqmuuq4",threads:2}'); \
+		response=$(curl -fsS -X POST $(API_URL)/miners -H "Content-Type: application/json" -d "$payload") \
+			|| { echo "Failed to create $name"; exit 1; }; \
+		miner_id=$(printf '%s' "$response" | jq -er '.id') \
+			|| { echo "Invalid miner creation response: $response"; exit 1; }; \
+		ready=false; \
+		for attempt in $(seq 1 30); do \
+			if [ "$(docker inspect -f '{{.State.Running}}' "$miner_id" 2>/dev/null)" = "true" ]; then ready=true; break; fi; \
+			sleep 2; \
+		done; \
+		if [ "$ready" != "true" ]; then echo "Miner $name did not enter running state"; docker logs "$miner_id" --tail=100 || true; exit 1; fi; \
+		echo "$name running ($miner_id)"; \
+	done
+	@echo "Miners are running; pytest must verify fresh block production."
 
 # ============== Pool ==============
 
