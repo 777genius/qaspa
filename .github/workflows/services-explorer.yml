@@ -2,7 +2,7 @@ name: Services explorer
 on:
   push:
     branches: [master]
-    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml']
+    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml', 'docs/monorepo.md']
   pull_request:
     branches: [master]
     paths: ['services/explorer/**', '.github/workflows/services-explorer.yml']
