@@ -24,9 +24,8 @@ up:
 	docker compose -f $(COMPOSE_FILE) up -d --build
 	@echo "Waiting for services to be ready (30s)..."
 	sleep 30
-	@echo "Applying seed data..."
-	$(MAKE) seed || echo "Warning: seed data could not be applied"
-	@echo "E2E environment ready!"
+	@echo "No fixture seeding is performed; tests consume live indexed devnet data."
+	@echo "E2E services started. Run make health and verify indexed blocks before tests."
 	@echo "REST API: http://localhost:8080"
 	@echo "Testnet Controller: http://localhost:8081"
 
@@ -87,6 +86,3 @@ health:
 	@echo "Checking Testnet Controller..."
 	@curl -s http://localhost:8081/health || echo "Controller not responding"
 
-# Seed all test data
-seed:
-	@echo "All seed data applied!"
