@@ -3,6 +3,8 @@
 Qaspa develops privacy and quantum-resistant extensions to the Rust Kaspa node.
 The canonical repository is [qaspa-org/qaspa](https://github.com/qaspa-org/qaspa).
 
+> **Current security qualification (2026-12-04):** This repository contains ML-DSA-44 consensus script verification and a direct ML-DSA P2PK script, but the normal wallet transaction signer does not yet sign ML-DSA UTXO inputs. The existing stealth-address path uses secp256k1 ECDH and Schnorr and is **not post-quantum safe**. The proposed one-time PQ invoice design is documented in [Genesis v1 PQ receive protocol](docs/plans/PQ_STEALTH_RECEIVE_V1.md); it is not yet implemented, independently audited, or mainnet-qualified. Do not interpret the project heading below as a claim that every current Qaspa spend is quantum-resistant or that privacy is complete.
+
 The Rust core stays at the repository root. Restored applications live under
 [`services/`](services/README.md): explorer, REST API, indexer, socket server,
 pool, faucet, and shared E2E tooling. These are development snapshots, **not
@@ -34,12 +36,12 @@ npm run dev
 ## Qaspa fork: Privacy + Quantum Resistant
 
 New features:
-- Privacy: Stealth Address
+- Privacy: legacy secp256k1 ECDH/Schnorr stealth address (not PQ-safe)
 - MLDSA (Quantum Resistant)
 - Privacy: random fees
 - Airgap делегации мастера → стелс (офлайн поток; см. `docs/guides/master_cold_storage.md`)
 
-MLDSA: поддержан Level2 в транзакциях; как улучшение планируем Level3/Level5 включить позже
+ML-DSA-44: consensus opcode and direct P2PK script exist; ordinary wallet transaction signing is not integrated. Level 3/5 are not supported by the current consensus opcode.
 
 Welcome to the Rust-based implementation of the Kaspa full-node and its ancillary libraries. The contained node release serves as a drop-in replacement to the established <a href="https://github.com/kaspanet/kaspad">Golang node</a> and to date is the recommended node software for the Kaspa network, introducing developers to the possibilities of Rust in the Kaspa network's context.
 
