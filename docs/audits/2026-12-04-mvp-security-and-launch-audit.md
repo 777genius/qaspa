@@ -796,6 +796,8 @@ Whichever option is selected, the chain ID must be in the actual signed preimage
 - **A — ML-DSA-44 (recommended for Genesis v1):** matches the current Level-2 verification work and smaller signature/public-key sizes. Freeze the suite explicitly; do not imply that the current consensus supports Level 3/5.
 - **B — ML-DSA-65:** higher NIST security category, but requires consensus verifier, script limits, wallet, fees, mass, benchmarks and vectors to be upgraded before Genesis. It is not a drop-in configuration change.
 
+For a Category 2 claim with ML-DSA-44, the approved RBG must provide at least 192-bit security strength. FIPS 204 permits a minimum of 128 bits for ML-DSA-44 but recommends 192; NIST IR 8547 (October 2026) explicitly reduces the claimed category to 1 when the approved RBG provides less than 192 bits. Do not infer RBG strength from a 32-byte seed buffer or from the fact that the OS exposes a cryptographic RNG; document the approved RBG construction/entropy source and platform assurance. References: [NIST FIPS 204 §3.6.1](https://doi.org/10.6028/NIST.FIPS.204), [NIST IR 8547 Table 3 note 2](https://doi.org/10.6028/NIST.IR.8547).
+
 ### 25.4 Invoice-key recovery
 
 - **A — Random keypair per invoice, encrypted and journaled before export (recommended for v1):** simplest and avoids inventing an HD derivation/counter protocol. Every outstanding and historical unspent invoice key must be in encrypted backups.
