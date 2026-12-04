@@ -44,3 +44,10 @@ func TestRequestLoggerPreservesHijackerAndFlusher(t *testing.T) {
 		t.Fatal("RequestLogger removed http.Flusher from the response writer")
 	}
 }
+
+
+func TestRateLimiterStopIsIdempotent(t *testing.T) {
+	limiter := NewRateLimiter(1, 1)
+	limiter.Stop()
+	limiter.Stop()
+}
