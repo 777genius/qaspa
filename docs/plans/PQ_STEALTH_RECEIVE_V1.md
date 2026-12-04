@@ -716,3 +716,28 @@ Two viable approaches:
 Option B improves recovery and pool batch generation but adds derivation protocol and counter rollback complexity. It must not be implemented by reusing the current fixed `derive_keypair_from_master_seed` unchanged, because that returns the same keypair each time. The KDF info, index encoding and network/account binding must be normative and tested with cross-language vectors.
 
 **Owner decision:** choose A for the smallest implementation, or B for stronger deterministic recovery/batch generation. Recommendation: B only if the wallet can persist a rollback-safe monotonic counter and recovery scan; otherwise A with automatic encrypted backup after every invoice is safer than an incomplete HD scheme.
+
+
+## 15.1 Mainnet-wide PQ policy — critical owner decision
+
+The invoice output itself is PQ-only, but the current Qaspa script engine still supports classical Schnorr/ECDSA outputs and generic ScriptHash scripts. If mainnet continues to accept and spend those paths, Qaspa cannot honestly claim that **all spendable funds on the network** are post-quantum protected. It can only claim that the new `PubKeyMLDSAHash` outputs are PQ-protected.
+
+Two policy choices:
+
+**A. Strict PQ-only mainnet (recommended if “quantum resistance is mandatory” means every coin)**
+- Mainnet consensus permits only approved ML-DSA spend templates.
+- Direct `PubKeyMLDSA` and `PubKeyMLDSAHash` are allowed.
+- Schnorr/ECDSA spend paths and legacy script-version-16 stealth are disabled on mainnet.
+- Generic ScriptHash/P2SH is disabled unless a PQ-only redeem-script policy is formally specified and validated.
+- PQ multisig is deferred until a reviewed PQ multisig design exists.
+- Testnet/devnet may retain legacy paths for migration and compatibility testing.
+- This is a stronger mainnet consensus restriction and must be implemented/tested before Genesis; it may reduce compatibility with existing Kaspa tooling.
+
+**B. Mixed-cryptography mainnet**
+- Existing Schnorr/ECDSA and generic ScriptHash paths remain available.
+- The new invoice output is individually PQ-protected.
+- Wallets default to PQ outputs, but users can still create/receive classical outputs.
+- Product claims must say “Qaspa supports post-quantum protected outputs”, not “all Qaspa funds are quantum-resistant”.
+- The Explorer and wallet must clearly label legacy/classical outputs.
+
+**Recommendation:** A, given the project's stated mandatory PQ objective. But it affects multisig, generic script, address compatibility and possibly upstream transaction tooling, so it must be explicitly approved before the consensus policy is frozen.
