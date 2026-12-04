@@ -232,28 +232,37 @@ pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlD
 
     let (pk, sk) = match level {
         MlDsaLevel::Level2 => {
-            let keypair = ml_dsa::MlDsa44::from_seed((&*seed_bytes).into());
-            let pk_encoded = keypair.verifying_key().encode();
+            // Avoid ml_dsa::KeyPair::from_seed: rc.7's KeyPair retains a raw
+            // 32-byte seed field without Drop/ZeroizeOnDrop. Construct the
+            // SigningKey directly; its zeroize feature wipes internal secrets.
+            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed((&*seed_bytes).into());
+            let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
-            let mut sk_encoded = keypair.signing_key().to_expanded();
+            let mut sk_encoded = signing_key.to_expanded();
             let secret_key = sk_encoded[..].to_vec();
             sk_encoded.zeroize();
             (pk_encoded[..].to_vec(), secret_key)
         }
         MlDsaLevel::Level3 => {
-            let keypair = ml_dsa::MlDsa65::from_seed((&*seed_bytes).into());
-            let pk_encoded = keypair.verifying_key().encode();
+            // Avoid ml_dsa::KeyPair::from_seed: rc.7's KeyPair retains a raw
+            // 32-byte seed field without Drop/ZeroizeOnDrop. Construct the
+            // SigningKey directly; its zeroize feature wipes internal secrets.
+            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed((&*seed_bytes).into());
+            let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
-            let mut sk_encoded = keypair.signing_key().to_expanded();
+            let mut sk_encoded = signing_key.to_expanded();
             let secret_key = sk_encoded[..].to_vec();
             sk_encoded.zeroize();
             (pk_encoded[..].to_vec(), secret_key)
         }
         MlDsaLevel::Level5 => {
-            let keypair = ml_dsa::MlDsa87::from_seed((&*seed_bytes).into());
-            let pk_encoded = keypair.verifying_key().encode();
+            // Avoid ml_dsa::KeyPair::from_seed: rc.7's KeyPair retains a raw
+            // 32-byte seed field without Drop/ZeroizeOnDrop. Construct the
+            // SigningKey directly; its zeroize feature wipes internal secrets.
+            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed((&*seed_bytes).into());
+            let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
-            let mut sk_encoded = keypair.signing_key().to_expanded();
+            let mut sk_encoded = signing_key.to_expanded();
             let secret_key = sk_encoded[..].to_vec();
             sk_encoded.zeroize();
             (pk_encoded[..].to_vec(), secret_key)
