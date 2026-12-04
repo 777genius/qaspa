@@ -137,7 +137,9 @@ container contexts include the repository root so local core crates remain visib
 Genesis v1's proposed receiver-unlinkability design is documented in
 [PQ one-time receive invoice specification](plans/PQ_STEALTH_RECEIVE_V1.md).
 The proposed compact output uses address version `PubKeyMLDSAHash` and the
-37-byte script template based on existing version-0 opcodes. Rust consensus,
+37-byte ScriptPublicKey version-0 template: existing stack/hash opcodes plus a
+new context-aware, chain-bound ML-DSA opcode (candidate name
+`OP_CHECKSIGMLDSA_QASPA_V1`). Rust consensus,
 CLI, Explorer, REST API, indexer, socket, pool and faucet must share the exact
 address version, script bytes, key-hash semantics, suite ID, invoice lifecycle
 and reorg behavior. Existing secp256k1 ECDH/Schnorr stealth is legacy/classical
