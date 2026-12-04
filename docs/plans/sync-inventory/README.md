@@ -23,7 +23,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
-- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Twenty-two high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD paths have source-level dispositions; the remaining 119 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
+- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Twenty-five high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage paths have source-level dispositions; the remaining 116 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
 - `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 16 high-impact upstream commits and 5 Qaspa PQ/privacy/E2E history commits now have explicit review status/disposition/evidence notes; 317 of 369 rows remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
@@ -66,3 +66,5 @@ The restored pool adapter is also explicitly qualified as development-only until
 The dependency review found a separate Qaspa BIP32 bug: `XPrv::ct_eq` compares `self`'s key bytes to itself rather than `other`. Upstream commit `c7d73f25` fixes it; port as a small independent correctness change with regression tests (§27).
 
 The sixth upstream review batch records compute-budget input mass, v1 sighash/PSKT serialization, coinbase version and runtime resource-meter changes as one deferred Toccata protocol package (§28); no individual field/limit cherry-pick is considered safe.
+
+The indexer overlap review also flags Qaspa's `StealthAnchorHintCache` as an unbounded DashMap with no eviction in the inspected type; call-site reachability and retention must be established before expanding or porting it (§29).
