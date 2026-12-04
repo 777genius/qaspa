@@ -193,7 +193,8 @@ Genesis v1 must therefore include a mempool policy change before this output is 
 - raise the standard signature-script cap from 2,500 to at least 3,739 bytes; proposed cap: **4,000 bytes** (still below the 10,000-byte consensus/script limit);
 - keep the per-element cap at 2,500 bytes; this is not a reason to raise `MAX_SCRIPT_ELEMENT_SIZE`, because neither pushed element exceeds it;
 - add a regression test that the exact 3,739-byte scriptSig is accepted and a 4,001-byte scriptSig is rejected as non-standard;
-- verify compute/transient mass and per-input sigop limits still bound resource use. With current mainnet mass parameters, a single input contributes approximately 3,739 bytes of serialized input plus one 800-mass sigop before other transaction/output costs; verify exact mass using the consensus calculator rather than relying on this estimate.
+- verify compute/transient mass and per-input sigop limits still bound resource use. With current mainnet mass parameters, a single input contributes 3,739 bytes of signature script plus 52 bytes of input framing, and one 800-mass sigop before other transaction/output costs; verify exact mass using the consensus calculator rather than relying on this estimate.
+- the current transient-mass factor is 4 and standard transaction mass cap is 100,000; a PQ input is approximately 3,791 serialized bytes, so seven such inputs exceed the transient cap before other transaction overhead. Six inputs are the rough maximum at current settings; add exact 1–7 input boundary tests. Decide whether to keep this limit or raise standard mass after benchmarks.
 
 The mempool dust estimator also needs a new `ScriptClass::PubKeyMLDSAHash` case. It currently estimates 2,466 bytes for direct `PubKeyMLDSA` inputs and 148 bytes for all other classes. The new key-hash output needs an estimate derived from the full signature+public-key scriptSig, not the legacy 148-byte default. Wallet dust/unsigned-fee estimation must use the same PQ spend-size contract.
 
@@ -758,6 +759,15 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
    - Recommended: keep the current transaction sighash fields only if independent review confirms the previous ScriptPublicKey/version and all relevant transaction context are committed; add a dedicated ML-DSA domain if review requires it.
    - Alternative: define a dedicated `calc_mldsa_signature_hash` with explicit Qaspa/ML-DSA domain tag before Genesis, requiring coordinated signer/verifier/vector changes.
 
+
+### Standard PQ transaction input count — policy/performance decision
+
+The new witness is approximately 3,739 bytes per input, plus 52 bytes of transaction input framing. The current transient-mass factor is 4 and the standard transaction mass cap is 100,000. This puts the practical maximum at roughly six PQ inputs per standard transaction; seven exceed the cap before other transaction overhead.
+
+- **A. Keep current 100,000 cap (recommended initially):** smaller mempool/DoS surface, but wallets must consolidate no more than six PQ inputs per transaction and batch operations need chunking.
+- **B. Raise standard transaction mass (e.g. 200,000) after benchmarks:** allows more PQ inputs per transaction but increases per-transaction transient memory and validation work; requires load tests, fee review and explicit anti-DoS analysis.
+
+Do not raise the consensus block mass or standard transaction cap simply to hide the 3.7 KB witness cost. Measure first.
 
 ### Mainnet-wide PQ policy — critical owner decision
 
