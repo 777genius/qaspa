@@ -6496,7 +6496,7 @@ PR #20 is an open, non-Draft PR based on Qaspa master `d32b0316`. It carries the
 - default behavior uses the TCP peer; XFF is accepted only with configured trusted proxy CIDRs;
 - regression tests cover direct spoofed headers, valid trusted proxy chains and an untrusted direct peer attempting to spoof a trusted hop.
 
-At the latest refresh the PR head is `5de24323690fe70e314a4bdc2932f55cbdd062f3`; its twelve changed files include API code, dependency lock, direct-peer spoof tests, refreshed audit and CI workflow coverage. CI runs `47411372546` and `47411372560` are queued; no PASS is claimed yet, and no independent review has been submitted. This is a bounded services-security work package, not proof of production API readiness.
+At the latest refresh (2026-12-04), PR #20 HEAD is `8c301bfeba5462bffde90e22c621cd6f843d88b3`; it has 33 changed files covering the API fix, service readiness, API Testcontainers E2E, devnet/indexer/API/Explorer E2E, test harness hardening, and refreshed audit/docs. Current runs are all queued: root `Tests` `47420355253`, `Services API` `47420355074`, `Services Python` `47420355286`, `Services explorer` `47420355207`, and `Services Explorer Full-Stack E2E` `47420355090`. No PASS is claimed and no independent review has been submitted. The full-stack harness now requires healthy seed/peer nodes and controller, three running miner containers, connected DB/Kaspad readiness, and strict fresh block/DAA progress; browser coverage remains homepage smoke only. This is a bounded services-security/E2E work package, not proof of production API or mainnet readiness.
 
 
 
