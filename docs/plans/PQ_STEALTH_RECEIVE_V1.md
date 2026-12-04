@@ -962,7 +962,8 @@ Two policy choices:
 **Consensus enforcement finding:** the inspected [`tx_validation_in_isolation.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/consensus/src/processes/transaction_validator/tx_validation_in_isolation.rs) currently checks output count and maximum ScriptPublicKey length, but does not reject classical/non-standard output classes. The mempool's standardness check is not a consensus rule and can be bypassed by block producers. Therefore strict PQ-only must add an activation-gated **consensus output policy** (including the miner ScriptPublicKey parsed from coinbase payload in [`coinbase.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/consensus/src/processes/coinbase.rs)), not merely change wallet defaults or mempool policy. It must reject classical Schnorr/ECDSA, generic ScriptHash, legacy stealth and arbitrary spend scripts at consensus validation. Test block acceptance/rejection across the activation boundary and ensure no miner can create an output that wallets cannot spend with ML-DSA.
 
 **A. Strict PQ-only mainnet (recommended if “quantum resistance is mandatory” means every coin)**
-- Mainnet consensus permits only approved ML-DSA spend templates.
+- Mainnet consensus permits only approved ML-DSA spend templates for every spendable output; reject all other spendable output classes and legacy spend paths at consensus, not merely in mempool policy.
+- Explicitly approved unspendable data outputs (e.g. OP_RETURN-style outputs) may remain allowed where required, provided they cannot create a spendable UTXO or bypass value/consensus validation.
 - Direct `PubKeyMLDSA` and `PubKeyMLDSAHash` are allowed.
 - Schnorr/ECDSA spend paths and legacy script-version-16 stealth are disabled on mainnet.
 - Generic ScriptHash/P2SH is disabled unless a PQ-only redeem-script policy is formally specified and validated.
