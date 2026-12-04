@@ -12,30 +12,56 @@ from helpers.api_client import QaspaAPIClient
 from helpers.testnet_client import TestnetClient
 
 
-async def _wait_for_new_block(api: QaspaAPIClient, initial_count: int, timeout: int = 90) -> tuple[int, int]:
-    """Wait for a genuinely new DAG block and return its block count and DAA score."""
+async def _seed_node_id(testnet: TestnetClient) -> str:
+    """Resolve the seed node from the controller instead of assuming a container ID."""
+    nodes = await testnet.get_nodes()
+    seed = next((node for node in nodes if node.get("name") == "seed"), None)
+    if seed is None:
+        pytest.fail(f"Testnet controller did not report a seed node: {nodes}")
+    return str(seed["id"])
+
+
+async def _wait_for_new_block(
+    api: QaspaAPIClient,
+    testnet: TestnetClient,
+    node_id: str,
+    initial_node_count: int,
+    initial_indexed_count: int,
+    timeout: int = 90,
+) -> tuple[int, int, int]:
+    """Wait for a new node block and for the indexer/API to persist it."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
-    last_count = initial_count
+    last_node_count = initial_node_count
+    last_indexed_count = initial_indexed_count
     last_daa = 0
 
     while loop.time() < deadline:
-        info = await api.get_blockdag_info()
-        last_count = int(info["blockCount"])
-        last_daa = int(info["virtualDaaScore"])
-        if last_count > initial_count:
-            return last_count, last_daa
+        node_dag = await testnet.get_dag_info(node_id)
+        api_info = await api.get_blockdag_info()
+        last_node_count = int(node_dag["block_count"])
+        last_daa = int(node_dag["virtual_daa_score"])
+        last_indexed_count = int(api_info["blockCount"])
+        if (
+            last_node_count > initial_node_count
+            and last_indexed_count > initial_indexed_count
+            and last_indexed_count <= last_node_count
+            and last_node_count - last_indexed_count <= 10
+        ):
+            return last_node_count, last_indexed_count, last_daa
         await asyncio.sleep(2)
 
     pytest.fail(
-        f"No new block was produced within {timeout}s: "
-        f"initial block count={initial_count}, latest={last_count}, DAA={last_daa}"
+        f"No fresh node block was indexed within {timeout}s: "
+        f"node={last_node_count} (initial {initial_node_count}), "
+        f"indexed={last_indexed_count} (initial {initial_indexed_count}), DAA={last_daa}"
     )
 
 
 @pytest.mark.e2e
 async def test_blocks_are_mined_and_indexed(
     api: QaspaAPIClient,
+    testnet: TestnetClient,
     wait_for_blocks: int,
 ):
     """
@@ -47,15 +73,18 @@ async def test_blocks_are_mined_and_indexed(
 
     Note: Miners are managed via Makefile (make up-dag), not via API.
     """
-    initial_info = await api.get_blockdag_info()
-    initial_count = int(initial_info["blockCount"])
+    node_id = await _seed_node_id(testnet)
+    initial_node = await testnet.get_dag_info(node_id)
+    initial_indexed = int((await api.get_blockdag_info())["blockCount"])
+    initial_node_count = int(initial_node["block_count"])
 
-    current_count, current_daa = await _wait_for_new_block(api, initial_count)
-
-    assert current_count > initial_count, (
-        f"No new block was indexed: was {initial_count}, now {current_count}"
+    node_count, indexed_count, current_daa = await _wait_for_new_block(
+        api, testnet, node_id, initial_node_count, initial_indexed
     )
-    assert current_daa > 0, f"Expected a positive virtual DAA score, got {current_daa}"
+
+    assert node_count > initial_node_count
+    assert indexed_count > initial_indexed, "New node blocks were not persisted by the indexer"
+    assert current_daa > int(initial_node["virtual_daa_score"])
 
     blocks = await api.get_blocks(limit=10)
     assert len(blocks) > 0, "API returned no blocks"
@@ -64,17 +93,21 @@ async def test_blocks_are_mined_and_indexed(
 @pytest.mark.e2e
 async def test_block_daa_score_increases(
     api: QaspaAPIClient,
+    testnet: TestnetClient,
     wait_for_blocks: int,
 ):
     """DAA score should increase with new blocks."""
-    info1 = await api.get_blockdag_info()
-    daa1 = info1.get("virtualDaaScore", 0)
+    node_id = await _seed_node_id(testnet)
+    info1 = await testnet.get_dag_info(node_id)
+    indexed1 = int((await api.get_blockdag_info())["blockCount"])
 
-    block_count1 = int(info1["blockCount"])
-    block_count2, daa2 = await _wait_for_new_block(api, block_count1)
+    node_count2, indexed_count2, daa2 = await _wait_for_new_block(
+        api, testnet, node_id, int(info1["block_count"]), indexed1
+    )
 
-    assert block_count2 > block_count1, "Expected at least one newly produced block"
-    assert daa2 > int(daa1), f"DAA score did not increase with a new block: {daa1} -> {daa2}"
+    assert node_count2 > int(info1["block_count"])
+    assert indexed_count2 > indexed1, "Indexer did not persist the newly produced block"
+    assert daa2 > int(info1["virtual_daa_score"]), "Node DAA score did not increase with a new block"
 
 
 @pytest.mark.e2e
@@ -139,7 +172,7 @@ async def test_blocks_order_by_daa_score(
 @pytest.mark.e2e
 @pytest.mark.slow
 async def test_continuous_block_production(
-    api: QaspaAPIClient,
+    testnet: TestnetClient,
     wait_for_blocks: int,
 ):
     """
@@ -148,10 +181,11 @@ async def test_continuous_block_production(
     This is a longer test that verifies block production over 60 seconds.
     Note: Miners are managed via Makefile (make up-dag), not via API.
     """
+    node_id = await _seed_node_id(testnet)
     samples = []
     for _ in range(6):
-        info = await api.get_blockdag_info()
-        samples.append(int(info["blockCount"]))
+        info = await testnet.get_dag_info(node_id)
+        samples.append(int(info["block_count"]))
         await asyncio.sleep(10)
 
     assert samples[-1] > samples[0], (
@@ -167,20 +201,21 @@ async def test_continuous_block_production(
 @pytest.mark.e2e
 async def test_daa_score_strictly_increases(
     api: QaspaAPIClient,
+    testnet: TestnetClient,
     wait_for_blocks: int,
 ):
     """DAA score must strictly increase when miners are active."""
-    info1 = await api.get_blockdag_info()
-    daa1 = int(info1["virtualDaaScore"])
-    block_count1 = int(info1["blockCount"])
+    node_id = await _seed_node_id(testnet)
+    info1 = await testnet.get_dag_info(node_id)
+    indexed1 = int((await api.get_blockdag_info())["blockCount"])
 
-    block_count2, daa2 = await _wait_for_new_block(api, block_count1)
-
-    assert block_count2 > block_count1, "Expected at least one newly produced block"
-    assert daa2 > daa1, (
-        f"DAA score should strictly increase with a new block: {daa1} -> {daa2} "
-        f"(blocks: {block_count1} -> {block_count2})"
+    node_count2, indexed_count2, daa2 = await _wait_for_new_block(
+        api, testnet, node_id, int(info1["block_count"]), indexed1
     )
+
+    assert node_count2 > int(info1["block_count"])
+    assert indexed_count2 > indexed1, "Indexer did not persist the newly produced block"
+    assert daa2 > int(info1["virtual_daa_score"]), "Node DAA score did not strictly increase"
 
 
 @pytest.mark.e2e
