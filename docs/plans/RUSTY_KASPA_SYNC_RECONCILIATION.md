@@ -663,3 +663,22 @@ Required tests:
 
 - 48 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 321 rows remain unreviewed.
+
+
+## 28. Sixth bounded upstream review batch: compute budget, coinbase version and runtime metering
+
+Four additional upstream commits were inspected and assigned explicit dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `2aec19db` — EngineContext SeqCommit accessor | Fixes `with_reused` dropping the SeqCommit accessor when upgrading reused sighash values | Qaspa baseline does not yet have this Toccata EngineContext; preserve this invariant when porting the coherent covenant/SeqCommit engine, not as a standalone cherry-pick |
+| `a97d238f` — compute budget input mass | Adds `compute_budget` to transaction inputs, version-dependent mass, script-unit pricing and v1 sighash/PSKT/client serialization | Defer as a protocol-wide mass/txid/PSKT/RPC bundle; add Qaspa ML-DSA CPU and transaction-size vectors |
+| `42282a2f` — coinbase transaction v1 | Switches coinbase transaction version after upstream covenant activation | Do not copy upstream activation or coinbase version; define Qaspa behavior from its own approved activation and replay vectors |
+| `2eca0d00` — runtime resource meter | Replaces the sigop counter with a versioned script-unit resource meter and changes engine API/error semantics | Preserve Qaspa's current ML-DSA sigop enforcement; adapt only with a versioned Toccata resource policy and DoS benchmarks |
+
+This batch confirms that compute-budget mass is not a local struct-field addition: it changes transaction input encoding, signature hash commitments, PSKT, wallet/client serialization, runtime execution metering and coinbase version selection. It must remain one coherent protocol package.
+
+### Updated ledger progress
+
+- 52 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 317 rows remain unreviewed.
