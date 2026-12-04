@@ -1,85 +1,162 @@
 # Этап 0: Scope и Non-Goals
 
-> **Genesis v1 privacy contract:** follow [PQ one-time receive invoice specification](../plans/PQ_STEALTH_RECEIVE_V1.md). This document's original view-tag / ephemeral-secp256k1 stealth sections describe the legacy script version 16 only. They are not the PQ mainnet design.
-
 ## Цель документа
 
 Зафиксировать границы проекта Qaspa Explorer, чтобы команда понимала что делаем, а что — нет.
 
-## Scope
+---
+
+## Scope (что делаем)
 
 ### Обязательно (MVP)
 
 1. **Block Explorer**
-   - Просмотр блока по hash.
-   - Список последних блоков.
-   - DAG-визуализация, если доступна в upstream.
-   - DAA score, blue score, timestamp, miner, transaction count.
+   - Просмотр блока по hash
+   - Список последних блоков
+   - DAG-визуализация (если есть в upstream)
+   - Информация: daa_score, blue_score, timestamp, miner, transactions count
 
 2. **Transaction Explorer**
-   - Просмотр транзакции по txid.
-   - Inputs/outputs с разрешением previous outpoints.
-   - Статус accepted/pending/rejected.
-   - Явное отображение output type/version и cryptographic suite.
-   - Для PQ one-time outputs показывать публичный 32-byte key hash как opaque commitment; суммы и транзакционные метаданные остаются публичными.
+   - Просмотр транзакции по txid
+   - Inputs/Outputs с resolve previous outpoints
+   - Статус: accepted/pending/rejected
+   - Поддержка stealth outputs (view_tag, ephemeral_pubkey, destination_pubkey)
 
-3. **Address / invoice outputs**
-   - Баланс и UTXO для поддерживаемых обычных адресов.
-   - История транзакций для обычных публичных адресов.
-   - Отдельная поддержка dedicated PQ key-hash output.
-   - Не показывать владельца, имя, invoice label или историю пользователя по PQ key hash.
-   - Не представлять одноразовый invoice как reusable static address.
+3. **Address Explorer (для non-stealth)**
+   - Баланс адреса
+   - UTXO списком
+   - История транзакций (пагинация)
+   - Поддержка всех типов адресов: `PubKey`, `PubKeyECDSA`, `PubKeyMLDSA`, `ScriptHash`
 
-4. **Legacy stealth (script version 16)**
-   - Сохранять отображение legacy view_tag, ephemeral_pubkey и destination_pubkey только для совместимости/тестнета, если legacy output type вообще включён.
-   - Явно помечать как legacy secp256k1 ECDH/Schnorr, не post-quantum.
-   - Не смешивать с PQ one-time output и не переиспользовать старый parser.
+4. **Stealth Support**
+   - Отображение stealth outputs в блоке/транзакции
+   - View tags listing по блоку
+   - Scan endpoint для кошельков (по view_tag + from_daa)
+   - Корректная обработка `null` address для stealth outputs
 
-5. **Network info**
-   - BlockDAG info, tip hashes, virtual info.
-   - Coin supply, network stats, hashrate/difficulty, health.
+5. **Network Info**
+   - BlockDAG info (tip hashes, virtual info)
+   - Coin supply
+   - Network stats (hashrate estimate, difficulty)
+   - Health/ping endpoint
 
 6. **Realtime**
-   - Публичные события new blocks / transactions / virtual chain changes.
-   - Не создавать приватные wallet subscriptions по умолчанию.
+   - WebSocket/Socket.io для new blocks
+   - Virtual chain changed events
 
-### Post-MVP
+### Желательно (Post-MVP)
 
-- ML-DSA anchors/delegations, если они остаются частью протокола.
-- Mempool и rich analytics.
-- Reusable payment-code UX только после отдельного дизайна; не предполагать, что это тот же invoice.
+1. **MLDSA Anchors/Delegations**
+   - Страница со списком зарегистрированных anchors
+   - Delegations по anchor
+   - Требует: либо индексации, либо proxy к RPC
 
-## Non-Goals
+2. **Mempool**
+   - Текущие pending транзакции
+   - Статистика mempool
 
-1. Wallet functionality: no private keys, signing or connect-wallet.
-2. Public stealth ownership tracking: explorer cannot infer an owner or expose a wallet's invoice list.
-3. Token/NFT explorer.
-4. Mining pool dashboard.
-5. Mobile app.
+3. **Rich Analytics**
+   - Графики TPS
+   - Distribution of transaction sizes
+   - Stealth vs non-stealth ratio
 
-## Privacy and API rules
+4. **Search**
+   - Поиск по txid, block hash, address
+   - Fuzzy search (если txid неполный)
 
-- Explorer never requests ML-DSA private keys, KEM decapsulation keys or wallet backups.
-- Public API may display a key hash and public output data, but must not claim that it identifies a person.
-- A lookup by invoice hash can reveal to the API operator which invoice the caller is interested in. Wallets seeking stronger privacy should query their own node or download/scan public data locally.
-- The old `/stealth/scan?view_tag=...` route belongs only to legacy ECDH stealth. It is not required for PQ one-time invoices and must not accept private scan material.
-- Indexer stores public output type/version, suite, key hash, amount, outpoint, block and spent/reorg state only. Never store wallet ownership or decrypted invoice data.
+---
 
-## Performance
+## Non-Goals (что НЕ делаем)
 
-Existing targets (<100ms transaction, <50ms block, <50ms address balance, <200ms address history, 1000 RPS) remain provisional service targets, not measured production guarantees. Add benchmarks for PQ key-hash lookup and reorg indexing.
+1. **Wallet функционал**
+   - Никаких приватных ключей
+   - Никакого signing
+   - Никакого "connect wallet"
 
-## Data and compatibility
+2. **Stealth address tracking**
+   - Публичный explorer НЕ может показать "историю stealth адреса"
+   - Это приватная информация, требующая scan key
+   - UI должен явно объяснять это пользователю
 
-- Index only accepted transactions in the canonical accepted state and handle DAG reorgs deterministically.
-- Store script version/output type as first-class fields.
-- Unknown output versions must be handled as opaque/unsupported according to a documented rule; never parse them as legacy stealth.
-- REST response changes must be versioned/additive and contract-tested.
+3. **Token/NFT explorer (Kasplex и т.п.)**
+   - Пока не в scope
+   - Можно добавить позже как отдельный модуль
 
-## Checklist
+4. **Mining pool dashboard**
+   - Не наша задача
 
-- [ ] PQ output type and suite contract matches Rust consensus.
-- [ ] Legacy v16 is explicitly segregated from PQ outputs.
-- [ ] Public API does not expose private wallet state.
-- [ ] Explorer copy correctly states transparent amounts and public graph.
-- [ ] Reorg and indexer E2E pass on a Qaspa network.
+5. **Mobile app**
+   - Только web (responsive)
+
+---
+
+## Технические ограничения
+
+### Производительность
+
+| Метрика | Цель |
+|---------|------|
+| GET /transactions/:id | < 100ms p95 |
+| GET /blocks/:hash | < 50ms p95 |
+| GET /addresses/:addr/balance | < 50ms p95 |
+| GET /addresses/:addr/full-transactions | < 200ms p95 |
+| Concurrent requests | 1000 RPS sustained |
+
+### Данные
+
+- Храним **всю историю** (не pruned)
+- Индексируем только **accepted** транзакции (не orphaned)
+- Stealth outputs индексируем отдельно для быстрого scan
+
+### Совместимость
+
+- REST API **mostly compatible** с `api.kaspa.org`
+- Фронтенд работает с минимальными правками
+- Допускаем расширение полей (добавление nullable полей не ломает клиентов)
+
+---
+
+## Принятые решения
+
+| Вопрос | Решение | Обоснование |
+|--------|---------|-------------|
+| REST vs GraphQL | REST | Совместимость с существующим фронтом |
+| БД | PostgreSQL | Проверено на kaspa-explorer, хорошо масштабируется |
+| Язык API | Go | Производительность, простота деплоя |
+| Схема БД | Новая | Нужна поддержка stealth/mldsa, старая схема не подходит |
+| Индексатор | Fork kaspa-db-filler | Не переписывать с нуля, адаптировать |
+
+---
+
+## Stakeholders
+
+- **Backend**: Go REST API, индексатор
+- **Frontend**: React (kaspa-explorer-ng fork)
+- **DevOps**: Docker Compose, возможно K8s позже
+- **QA**: Integration tests, contract tests
+
+---
+
+## Checklist готовности этапа
+
+- [ ] Документ согласован командой
+- [ ] Non-goals явно озвучены стейкхолдерам
+- [ ] Метрики производительности зафиксированы
+- [ ] Технические решения задокументированы
+
+
+
+---
+
+## Genesis v1 PQ one-time invoice contract
+
+The original view-tag / ephemeral-secp256k1 stealth scope below describes legacy script version 16 only. It is not the PQ mainnet design. Follow [PQ one-time receive invoice specification](../plans/PQ_STEALTH_RECEIVE_V1.md).
+
+For Genesis v1:
+- Add a dedicated PQ key-hash output type/version and suite ID.
+- Display its 32-byte key hash as an opaque one-time output; amount and transaction metadata remain public.
+- Do not show a recipient identity, invoice label or reusable address history.
+- Do not reuse the legacy ECDH scanner or view-tag endpoint for this output.
+- Do not ask for private keys or scan secrets.
+- A lookup by invoice hash can reveal wallet interest to the API operator; document this metadata leakage.
+- Keep legacy v16 parsing explicitly segregated and mark it classical/not PQ-safe.
