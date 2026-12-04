@@ -1,7 +1,7 @@
 # Qaspa Genesis v1: PQ one-time receive invoices and receiver unlinkability
 
 **Status:** Protocol proposal for implementation and independent cryptographic review. Not implemented, frozen or audited.  
-**Owner-selected product target:** receiver unlinkability with transparent amounts.  
+**Working product proposal for owner review:** receiver unlinkability with transparent amounts.  
 **Canonical repository:** `qaspa-org/qaspa`.  
 **Reviewed baseline:** `master` at monorepo commit `d32b0316c63b20b87f9bd3341f498c777317cc72`, plus restored ecosystem source.  
 **Scope:** Rust address/script/consensus/wallet/CLI, Explorer, Go API, Python indexer, socket, mining pool, faucet and E2E.
