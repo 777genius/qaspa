@@ -18,6 +18,7 @@ on:
       - 'app/**'
       - '.github/workflows/services-explorer-e2e.yml'
   pull_request:
+    branches: [master]
     paths:
       - 'services/e2e-tests/explorer/**'
       - 'services/explorer/**'
