@@ -801,3 +801,26 @@ Required behavior: return or publish a typed startup/serve result, propagate bin
 
 - 31 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 110 overlap paths remain `NOT_REVIEWED`.
+
+
+## 35. ML-DSA secret-lifetime hardening in PR #20: useful, but storage boundary remains open
+
+The latest PR #20 source adds a bounded hardening pass to the existing ML-DSA key lifecycle:
+
+- removes the manual `Clone` implementation from crypto-level `MlDsaKeypair`;
+- removes `Clone` from wallet-level `MlDsaKeypair` and `MasterSeed`;
+- wraps the random 32-byte key-generation seed and the copy used by `keypair_from_seed_bytes` in `Zeroizing`;
+- enables the upstream `ml-dsa` crate's `zeroize` feature, adding zeroization support for its internal expanded signing-key dependencies;
+- retains `SecretKey::Drop` zeroization and `MasterSeed::Drop` zeroization.
+
+This is a meaningful reduction in accidental secret copies and early-return residue. It is not a complete wallet-storage qualification:
+
+- `SecretKey` still derives `Serialize` and has a custom `Deserialize`;
+- `MlDsaKeypair` still derives `Serialize` and has a custom `Deserialize`;
+- `MasterSeed` still derives Serde serialization/deserialization and optional Borsh serialization;
+- `MasterSeed::into_bytes` deliberately returns a plain `[u8; 48]` copy to the caller, whose lifetime/wipe responsibility must be explicit;
+- `derive_keypair_from_seed` explicitly zeroizes its intermediate `derived` array after key generation; consider a `Zeroizing` guard if the call can ever unwind/panic.
+
+**Disposition:** keep the Clone removal and zeroize feature. Do not claim private-key storage is safe until every serialization call site is traced and the stored representation is shown to be an authenticated encrypted envelope with key separation, tamper rejection, backup/restore coverage and no plaintext logging/export path. Add tests that verify encrypted-store round-trip and reject tampering; test that no generic API serializes raw `SecretKey`/`MasterSeed` outside that boundary.
+
+This hardening is separate from the missing typed ML-DSA transaction signer and PQ mass/fee estimator in §33; zeroizing a key does not prove that the wallet can spend a PQ UTXO.
