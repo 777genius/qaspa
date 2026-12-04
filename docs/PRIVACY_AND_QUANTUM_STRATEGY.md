@@ -14,7 +14,7 @@ The preferred compact implementation uses:
 - a 32-byte BLAKE2b-256 hash of the canonical ML-DSA public key;
 - a new address type, tentatively `PubKeyMLDSAHash` (proposed address version byte 3);
 - existing ScriptPublicKey version 0 and a 37-byte script:
-  `OP_DUP OP_BLAKE2B OP_DATA32 <key_hash> OP_EQUALVERIFY OP_CHECKSIGMLDSA`;
+  `OP_DUP OP_BLAKE2B OP_DATA32 <key_hash> OP_EQUALVERIFY OP_CHECKSIGMLDSA_QASPA_V1` (candidate context-bound opcode);
 - ML-DSA-only spending, with no Schnorr/ECDSA fallback for these outputs;
 - transparent amounts.
 
