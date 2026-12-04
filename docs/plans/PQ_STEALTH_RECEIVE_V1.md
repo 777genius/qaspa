@@ -283,6 +283,7 @@ It must:
 - be distinct from `PubKeyMLDSA` (version 2, 1,312-byte public key);
 - be distinct from generic `ScriptHash` (version 8);
 - be distinct from legacy `Stealth` (version 16);
+- add a checked/fallible address constructor for the new version: current `Address::new` only enforces payload lengths with `debug_assert`, so malformed values can be constructed in release builds even though text decoding performs a length check;
 - round-trip through Rust, WASM, CLI, JSON/RPC and TypeScript encoders;
 - reject wrong network, unknown version, wrong payload length and malformed checksum.
 
