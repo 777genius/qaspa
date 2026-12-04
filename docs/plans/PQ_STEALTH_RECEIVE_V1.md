@@ -572,7 +572,7 @@ Before implementation, choose and pin a supported RNG integration compatible wit
 
 ### 6.4 Backup and restore
 
-The current `crypto/mldsa/src/keypair.rs` wrapper implements `Drop::zeroize` for its `SecretKey` byte vector, but `SecretKey` and `MlDsaKeypair` also implement `Serialize`, and `MlDsaKeypair::clone` copies the secret bytes. These APIs are not automatically unsafe, but they make accidental plaintext serialization and extra in-memory copies possible. The separate `MasterSeed` type also derives `Clone` and `Serialize`; it does implement `Drop`/`Zeroize`, so each copy is wiped on drop, but cloning still creates additional live copies of the root secret. Treat `MasterSeed::into_bytes()` output as raw secret material that the caller must wipe.
+The current implementation now removes `Clone` from `MlDsaKeypair`, `MasterSeed` and the wallet-level ML-DSA keypair wrapper, so ordinary `.clone()` cannot silently duplicate those secrets. `SecretKey`, `MlDsaKeypair` and `MasterSeed` still expose generic Serde serialization, however; callers could still serialize secret bytes directly. These APIs are not automatically unsafe, but wallet persistence must only serialize secret material inside an authenticated encrypted envelope. Treat `MasterSeed::into_bytes()` output as raw secret material that the caller must immediately wrap in a zeroizing owner or wipe.
 
 Requirements:
 - serialize invoice key material only inside the wallet's authenticated encrypted storage envelope; never write raw serde JSON/Borsh snapshots to logs, debug files, RPC or backups without encryption;
