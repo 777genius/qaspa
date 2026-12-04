@@ -402,6 +402,8 @@ Benchmark signature verification CPU and mempool memory. Do not assume the curre
 
 ### 5.4 Sigops and mass
 
+The current UTXO plurality function uses a 63-byte fixed UTXO overhead and 100-byte storage units. A 37-byte PQ key-hash script makes the UTXO exactly 100 bytes and therefore keeps **plurality = 1**, the same as ordinary standard outputs. This avoids the large persistent storage-mass penalty of the 1,316-byte direct ML-DSA P2PK script (which occupies roughly 14 units). Confirm this with a regression test using `utxo_plurality` before finalizing the output format.
+
 - The standard script parser must count `OP_CHECKSIGMLDSA` as one sigop (the current upper-bound counter already recognizes it).
 - Runtime sigop accounting must also consume one sigop.
 - Transaction mass must account for actual signature-script bytes.
