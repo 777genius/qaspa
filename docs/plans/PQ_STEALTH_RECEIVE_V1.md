@@ -420,6 +420,7 @@ Benchmark signature verification CPU and mempool memory. Do not assume the curre
 ### 5.6 Mempool standardness and dust — required consensus-adjacent change
 
 Source review of `mining/src/mempool/check_transaction_standard.rs` found:
+- `check_transaction_standard_in_isolation` rejects every output whose `ScriptClass::from_script` returns `NonStandard`; the proposed 37-byte script currently has no recognized class and is rejected before dust checking.
 - `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` is currently set to `kaspa_txscript::MAX_SCRIPT_ELEMENT_SIZE` (2,500 bytes);
 - the new key-hash invoice's exact canonical scriptSig is 3,739 bytes, so it is rejected by the mempool even though the consensus signature-script cap is 10,000 bytes and each pushed element is within the 2,500-byte element limit;
 - the dust estimator has a special 2,466-byte input estimate for direct `PubKeyMLDSA`, but every other ScriptClass falls back to 148 bytes.
