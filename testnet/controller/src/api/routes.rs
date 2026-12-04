@@ -16,6 +16,10 @@ use super::AppState;
 use super::handlers::{cluster, dag, metrics_history, miners, nodes, txgen};
 use super::ws;
 
+async fn health() -> Json<HashMap<&'static str, &'static str>> {
+    Json(HashMap::from([("status", "ok")]))
+}
+
 /// Create the main API router
 pub fn create_router(state: AppState, static_dir: PathBuf) -> Router {
     // CORS configuration - allow all origins for development
@@ -67,9 +71,7 @@ pub fn create_router(state: AppState, static_dir: PathBuf) -> Router {
     let static_service = ServeDir::new(static_dir);
 
     Router::new()
-        .route("/health", get(|| async {
-            Json(HashMap::from([("status", "ok")]))
-        }))
+        .route("/health", get(health))
         .nest("/api/v1", api)
         .nest("/ws", ws_routes)
         .fallback_service(static_service)
@@ -77,4 +79,16 @@ pub fn create_router(state: AppState, static_dir: PathBuf) -> Router {
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::health;
+
+    #[tokio::test]
+    async fn health_reports_ok() {
+        let response = health().await;
+        assert_eq!(response.0.get("status"), Some(&"ok"));
+    }
 }
