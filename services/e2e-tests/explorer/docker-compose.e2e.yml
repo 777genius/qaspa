@@ -30,6 +30,7 @@ services:
       DATABASE_URL: "postgresql://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
       KASPAD_RPC_ADDRESS: "172.28.0.10:16210"
       KASPAD_ENABLED: "true"
+      NETWORK_NAME: "qaspa-devnet"
       ENABLE_STEALTH: "true"
       LOG_LEVEL: "debug"
       RATE_LIMIT_RPS: "1000"
