@@ -6164,3 +6164,30 @@ Upstream adds:
 7. Review the worker activity HashMap lifecycle and other label sources for independent cardinality growth; the block-gauge cap does not automatically bound every metric.
 
 **Disposition: P0/P1 PORT/ADAPT.** This is a concrete availability/observability hardening fix for a public mining bridge and belongs in the first generic bridge security batch.
+
+
+## 124. Inventory artifact integrity checks
+
+The five machine-readable inventory artifacts were fetched back from the PR branch and structurally checked after creation.
+
+| Artifact | Data rows | Total lines including header | Validation |
+|---|---:|---:|---|
+| `upstream-changed-paths.tsv` | 669 | 670 | all rows have the same four columns |
+| `qaspa-changed-paths.tsv` | 2,475 | 2,476 | all rows have the same four columns |
+| `overlap-paths.tsv` | 141 | 142 | all rows have the same six columns |
+| `commit-review-ledger.tsv` | 369 | 370 | all rows have the same twelve columns |
+| `README.md` | — | 29 | describes refs, methodology and limits |
+
+Commit ledger breakdown:
+- upstream: 172 rows;
+- Qaspa: 197 rows;
+- merge commits: 56;
+- every row starts `review_status=NOT_REVIEWED`, `disposition=UNDECIDED`, `tests_evidence=NOT_LINKED`, `reviewer=UNASSIGNED`.
+
+The explicit NOT_REVIEWED state is intentional: it prevents the existence of an inventory from being mistaken for a completed patch review. No commit has been marked semantically reviewed by generating the TSV.
+
+Overlap status pair validation:
+- `MODIFIED/MODIFIED`: 139;
+- `DELETED/MODIFIED`: 2.
+
+These checks validate artifact structure and row counts. They do not prove the source code itself compiles or that any migration patch is correct.
