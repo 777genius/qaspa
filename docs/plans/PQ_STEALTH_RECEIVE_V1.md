@@ -439,7 +439,7 @@ There must be no alternate spend path for this output. Tests must show:
 - generic ScriptHash redeem scripts are not misclassified as this output;
 - malformed key/signature encodings fail closed.
 
-The existing `OP_CHECKSIGMLDSA` hardcodes Level 2. That is acceptable only if the Genesis suite is explicitly frozen to ML-DSA-44. Do not imply the current consensus opcode supports Level 3/5 merely because the crypto crate does.
+The existing `OP_CHECKSIGMLDSA` hardcodes Level 2. The new `OP_CHECKSIGMLDSA_QASPA_V1` must either explicitly freeze the suite to ML-DSA-44 for Genesis v1 or define a separate versioned suite-selection rule; do not imply the current consensus opcode supports Level 3/5 merely because the crypto crate does.
 
 ### 5.3 Resource limits
 
