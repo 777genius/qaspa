@@ -815,25 +815,18 @@ Required behavior: return or publish a typed startup/serve result, propagate bin
 
 ## 35. ML-DSA secret-lifetime hardening in PR #20: useful, but storage boundary remains open
 
-The latest PR #20 source adds a bounded hardening pass to the existing ML-DSA key lifecycle:
+Source review of `crypto/mldsa/src/keypair.rs`, `crypto/mldsa/src/master.rs`, `wallet/keys/src/keypair_mldsa.rs`, `wallet/core/src/storage/keydata/data.rs` and `wallet/core/src/wallet/mod.rs` confirms:
 
-- removes the manual `Clone` implementation from crypto-level `MlDsaKeypair`;
-- removes `Clone` from wallet-level `MlDsaKeypair` and `MasterSeed`;
-- wraps the random 32-byte key-generation seed and the copy used by `keypair_from_seed_bytes` in `Zeroizing`;
-- enables the upstream `ml-dsa` crate's `zeroize` feature, adding zeroization support for its internal expanded signing-key dependencies;
-- retains `SecretKey::Drop` zeroization and `MasterSeed::Drop` zeroization.
+- `SecretKey` deliberately does not implement `Clone` or `Debug` and zeroizes its owned byte vector on drop. PR #20 removes the manual `Clone` implementation from the crypto `MlDsaKeypair` and the `Clone` derive from the wallet-level wrapper.
+- PR #20 removes `Clone` from `MasterSeed`; the crypto seed has an explicit `Zeroize`/`Drop` implementation.
+- `try_generate_keypair` wraps the random 32-byte entropy seed in `Zeroizing`, including the RNG-error path.
+- `keypair_from_seed_bytes` wraps both its copied 32-byte seed and converted `ml_dsa::Seed` in `Zeroizing`; it constructs `SigningKey` directly instead of the pinned RustCrypto `KeyPair` wrapper that retains a raw seed without `ZeroizeOnDrop`.
+- The `ml-dsa` dependency enables its `zeroize` feature; compile-time assertions cover `Seed`, `SigningKey` and `ExpandedSigningKey` for all three parameter sets. The expanded secret-key encoding is explicitly zeroized after copying into the owned `SecretKey`, which zeroizes on drop.
+- `derive_keypair_from_seed` now holds the HKDF-derived 32-byte signing seed in `Zeroizing`. `MlDsaKeypair::derive_master_seed_from_bip39` holds the 48-byte HKDF output in `Zeroizing`, including error returns. The wallet's BIP39 root seed is also guarded with `Zeroizing`.
+- `MlDsaMasterPayload::decrypt_seed` returns `Zeroizing<Vec<u8>>`; `MasterSeed::from_slice` copies into a `MasterSeed` whose drop zeroizes. The wallet's only in-repo `MasterSeed::into_bytes` call wraps the returned array in a mutable local and explicitly zeroizes it after encrypting the seed with the wallet secret.
+- The crypto `SecretKey`/`MlDsaKeypair` and `MasterSeed` still expose generic Serde serialization of plaintext secret bytes; `MasterSeed` also supports optional Borsh serialization. This is not encryption. A repository search found no in-repo `serde_json`/`to_value` callsite serializing these key types, but the public trait implementations remain an accidental-exposure surface for downstream callers.
 
-This is a meaningful reduction in accidental secret copies and early-return residue. The latest PR #20 follow-up also wraps both the 32-byte HKDF-derived signing seed and the 48-byte BIP39→MasterSeed HKDF output in `Zeroizing`. This closes a concrete cleanup gap in the earlier code: `derive_master_seed_from_bip39` used `?` on HKDF expansion before its manual `okm.zeroize()`, so an expansion error would have returned before the wipe. The RAII guard now wipes on both success and early error/unwind. The 32-byte derivation uses the same guard. This is not a complete wallet-storage qualification:
-
-- `SecretKey` still derives `Serialize` and has a custom `Deserialize`;
-- `MlDsaKeypair` still derives `Serialize` and has a custom `Deserialize`;
-- `MasterSeed` still derives Serde serialization/deserialization and optional Borsh serialization;
-- `MasterSeed::into_bytes` deliberately returns a plain `[u8; 48]` copy to the caller, whose lifetime/wipe responsibility must be explicit;
-- `derive_keypair_from_seed` explicitly zeroizes its intermediate `derived` array after key generation; consider a `Zeroizing` guard if the call can ever unwind/panic.
-
-**Disposition:** keep the Clone removal and zeroize feature. Do not claim private-key storage is safe until every serialization call site is traced and the stored representation is shown to be an authenticated encrypted envelope with key separation, tamper rejection, backup/restore coverage and no plaintext logging/export path. Add tests that verify encrypted-store round-trip and reject tampering; test that no generic API serializes raw `SecretKey`/`MasterSeed` outside that boundary.
-
-This hardening is separate from the missing typed ML-DSA transaction signer and PQ mass/fee estimator in §33; zeroizing a key does not prove that the wallet can spend a PQ UTXO.
+**Disposition:** keep the Clone removal, zeroizing guards, direct SigningKey construction and upstream zeroize feature. Do not claim the wallet secret-storage boundary is fully qualified until the generic plaintext serialization surface is either removed/gated or all allowed callers are proven to serialize only inside an authenticated encrypted envelope. Add tests for encrypted-store round-trip, wrong-password/tampered backup rejection, lock/drop behavior, and no raw key serialization in logs/IPC/backup. This is separate from the missing typed ML-DSA transaction signer and PQ fee/mass estimator; zeroizing a master key does not prove the wallet can spend a PQ UTXO.
 
 
 ## 36. Seventh source-level overlap batch: Kaspad configuration, mining manager and mempool policy
