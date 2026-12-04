@@ -81,3 +81,5 @@ The ScriptClass review in reconciliation addendum §32 concerns a Qaspa-only div
 The wallet review in reconciliation addendum §33 confirms that Qaspa's 66-byte signature and 148-byte P2PK dust assumptions are not ML-DSA-44 estimates, and that PSKT compute-budget support and a typed ML-DSA transaction signer remain unqualified. See `non-overlap-source-review.tsv` for exact blob refs.
 
 The wRPC review found a service-readiness gap: Qaspa logs a bind/listen failure in a detached task while the service supervisor can continue waiting as if it were running. Add a typed serve/readiness result before treating wRPC as production-ready (§34).
+
+PR #20 also removes implicit Clone from ML-DSA keypairs/MasterSeed and enables the ML-DSA `zeroize` feature. Generic Serde/Borsh serialization remains; authenticated encrypted wallet-storage qualification is still an explicit gate (§35).
