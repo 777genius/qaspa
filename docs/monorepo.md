@@ -49,8 +49,9 @@ make build
 ```
 
 `make test-unit` uses short mode and skips database-backed E2E tests.
-`make test-e2e` runs the Testcontainers-backed HTTP handler/repository path
-against real PostgreSQL, but does not launch `cmd/api` or Kaspad. Configure the
+`make test-e2e` currently runs four Testcontainers-backed block-handler E2E cases
+(HTTP → use case → PostgreSQL repository) against real PostgreSQL; it does not yet
+cover transaction/address/stealth handlers and does not launch `cmd/api` or Kaspad. Configure the
 component's environment before starting the API against a local database/node.
 
 Indexer parser tests (Python 3.11, in an isolated virtual environment):
