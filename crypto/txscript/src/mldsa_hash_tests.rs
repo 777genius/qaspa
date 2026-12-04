@@ -15,7 +15,8 @@ use kaspa_consensus_core::{
     hashing::sighash_type::SIG_HASH_ALL,
     subnets::SUBNETWORK_ID_NATIVE,
     tx::{
-        PopulatedTransaction, ScriptPublicKey, Transaction, TransactionId, TransactionInput, TransactionOutpoint,
+        PopulatedTransaction, ScriptPublicKey, Transaction, TransactionId, TransactionInput,
+        TransactionOutpoint,
         TransactionOutput, UtxoEntry,
     },
 };
@@ -54,7 +55,15 @@ fn execute_spend(
         900,
         ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
     );
-    let tx = Transaction::new(TX_VERSION, vec![input.clone()], vec![output], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
+    let tx = Transaction::new(
+        TX_VERSION,
+        vec![input.clone()],
+        vec![output],
+        0,
+        SUBNETWORK_ID_NATIVE,
+        0,
+        vec![],
+    );
     let populated = PopulatedTransaction::new(&tx, vec![utxo_entry.clone()]);
     let reused_values = SigHashReusedValuesUnsync::new();
     let sig_cache = Cache::new(0);
@@ -99,7 +108,8 @@ fn compact_mldsa_key_hash_script_is_37_bytes_and_executes_in_vm() {
         900,
         ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
     );
-    let unsigned_tx = Transaction::new(TX_VERSION,
+    let unsigned_tx = Transaction::new(
+        TX_VERSION,
         vec![unsigned_input],
         vec![unsigned_output.clone()],
         0,
@@ -116,7 +126,8 @@ fn compact_mldsa_key_hash_script_is_37_bytes_and_executes_in_vm() {
         &SigHashReusedValuesUnsync::new(),
     );
 
-    let signature = try_sign(sighash.as_bytes(), &keypair.secret_key).expect("sign ML-DSA transaction hash");
+    let signature =
+        try_sign(sighash.as_bytes(), &keypair.secret_key).expect("sign ML-DSA transaction hash");
     let mut signature_with_hash_type = signature.as_bytes().to_vec();
     signature_with_hash_type.push(SIG_HASH_ALL.to_u8());
     let signature_script = push_signature_and_public_key(&signature_with_hash_type, public_key);
@@ -134,12 +145,17 @@ fn compact_mldsa_key_hash_script_is_37_bytes_and_executes_in_vm() {
 #[test]
 fn compact_mldsa_key_hash_script_rejects_wrong_public_key() {
     let keypair = generate_keypair(MlDsaLevel::Level2).expect("generate ML-DSA-44 keypair");
-    let wrong_keypair = generate_keypair(MlDsaLevel::Level2).expect("generate second ML-DSA-44 keypair");
+    let wrong_keypair =
+        generate_keypair(MlDsaLevel::Level2).expect("generate second ML-DSA-44 keypair");
     let public_key = keypair.public_key.as_bytes();
-    let script_public_key = ScriptPublicKey::new(0, SmallVec::from_vec(key_hash_output_script(public_key)));
+    let script_public_key =
+        ScriptPublicKey::new(0, SmallVec::from_vec(key_hash_output_script(public_key)));
     let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([8u8; 32]), 0);
     let unsigned_input = TransactionInput::new(outpoint, vec![], 0, 1);
-    let unsigned_output = TransactionOutput::new(900, ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])));
+    let unsigned_output = TransactionOutput::new(
+        900,
+        ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
+    );
     let unsigned_tx = Transaction::new(TX_VERSION,
         vec![unsigned_input],
         vec![unsigned_output],
@@ -159,7 +175,10 @@ fn compact_mldsa_key_hash_script_rejects_wrong_public_key() {
     let signature = try_sign(sighash.as_bytes(), &keypair.secret_key).expect("sign ML-DSA transaction hash");
     let mut signature_with_hash_type = signature.as_bytes().to_vec();
     signature_with_hash_type.push(SIG_HASH_ALL.to_u8());
-    let signature_script = push_signature_and_public_key(&signature_with_hash_type, wrong_keypair.public_key.as_bytes());
+    let signature_script = push_signature_and_public_key(
+        &signature_with_hash_type,
+        wrong_keypair.public_key.as_bytes(),
+    );
 
     assert_eq!(
         execute_spend(signature_script, &utxo_entry, outpoint),
@@ -242,7 +261,8 @@ fn compact_mldsa_key_hash_script_rejects_malformed_public_key_length() {
     let signature = try_sign(sighash.as_bytes(), &keypair.secret_key).expect("sign ML-DSA transaction hash");
     let mut signature_with_hash_type = signature.as_bytes().to_vec();
     signature_with_hash_type.push(SIG_HASH_ALL.to_u8());
-    let signature_script = push_signature_and_public_key(&signature_with_hash_type, malformed_public_key);
+    let signature_script =
+        push_signature_and_public_key(&signature_with_hash_type, malformed_public_key);
 
     assert!(
         execute_spend(signature_script, &utxo_entry, outpoint).is_err(),
