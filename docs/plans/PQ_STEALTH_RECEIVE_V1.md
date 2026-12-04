@@ -257,9 +257,9 @@ Two viable approaches:
 - Risk: a backup made before invoice creation cannot recover that invoice unless the wallet has a separate automatic backup/secure storage sync.
 
 **B. Deterministic per-invoice derivation from wallet MasterSeed (recommended for review)**
-- Derive a 32-byte per-invoice ML-DSA keygen seed from the encrypted wallet MasterSeed using HKDF-SHA3-512.
-- Use a distinct, versioned info string such as `qaspa.pq.invoice.v1`, plus the network ID, account ID, suite ID and a monotonically increasing invoice index.
-- Feed that 32-byte result into the existing deterministic ML-DSA key-generation function.
+- Derive a **48-byte child MasterSeed** from the encrypted wallet MasterSeed using HKDF-SHA3-512. The existing public `derive_keypair_from_seed` API expects a 48-byte MasterSeed; it does not accept a 32-byte raw key-generation seed.
+- Use a distinct, versioned info string such as `qaspa.pq.invoice.v1`, plus the canonical network ID, account ID, suite ID and a monotonically increasing invoice index, with unambiguous length-prefix encoding.
+- Construct a zeroizing `MasterSeed` from the 48-byte child output and call `derive_keypair_from_master_seed`. Alternatively, expose a reviewed public helper for deriving directly from a 32-byte ML-DSA keygen seed, but do not pass 32 bytes to the current 48-byte API.
 - Persist the highest issued index and invoice metadata; use an atomic monotonic counter to avoid concurrent duplicate derivations.
 - Backups must preserve the counter and invoice lifecycle; restore must rescan the derivation range and recover all issued-but-unspent invoices.
 - Domain separation must ensure invoice keys cannot collide with the existing ML-DSA master, delegation, direct address or future payment-code key domains.
