@@ -116,7 +116,10 @@ async def sample_transaction(
     """Get a sample transaction for testing."""
     tx_ids = sample_block.get("verboseData", {}).get("transactionIds", [])
     if not tx_ids:
-        return None
+        pytest.fail(
+            "The live devnet block contains no transaction IDs; "
+            "the E2E environment must index real miner/coinbase transactions"
+        )
     return await api.get_transaction(tx_ids[0])
 
 
