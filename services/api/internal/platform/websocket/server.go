@@ -155,7 +155,7 @@ func (s *Server) BroadcastToRoom(room Room, event string, data interface{}) {
 		return
 	}
 
-	s.io.BroadcastToRoom("/", string(room), event, string(jsonData))
+	s.io.BroadcastToRoom("/", string(room), event, data)
 
 	s.logger.Debug("Broadcast to room",
 		zap.String("room", string(room)),
@@ -171,7 +171,7 @@ func (s *Server) BroadcastToAll(event string, data interface{}) {
 		return
 	}
 
-	s.io.BroadcastToNamespace("/", event, string(jsonData))
+	s.io.BroadcastToNamespace("/", event, data)
 
 	s.logger.Debug("Broadcast to all",
 		zap.String("event", event),
