@@ -4,7 +4,7 @@
 
 ## Canonical Genesis v1 proposal
 
-Qaspa's selected target is **post-quantum one-time receive invoices with receiver unlinkability and transparent amounts**.
+The current proposal for owner review is **post-quantum one-time receive invoices with receiver unlinkability and transparent amounts**.
 
 Normative design proposal:
 - [PQ one-time receive invoice protocol — Genesis v1](plans/PQ_STEALTH_RECEIVE_V1.md)
