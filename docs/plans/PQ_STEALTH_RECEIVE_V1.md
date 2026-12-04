@@ -34,14 +34,14 @@ The current Qaspa script engine already implements:
 
 The current `OP_CHECKSIGMLDSA` path verifies ML-DSA-44 (public key 1,312 bytes; signature 2,420 bytes). `MAX_SCRIPT_ELEMENT_SIZE` is 2,500 bytes, so the ML-DSA-44 signature plus one sighash-type byte (2,421 bytes) fits. The existing ML-DSA-65 and ML-DSA-87 sizes do not fit this limit and are not currently enabled by the consensus opcode path.
 
-This allows a candidate compact output script using the existing script version 0:
+The current VM PoC exercises the existing `OP_CHECKSIGMLDSA` opcode with its legacy empty-context/generic-sighash semantics. That is **not** the final Genesis spend contract. The target compact output keeps ScriptPublicKey version 0 but uses a new one-byte context-aware opcode (candidate name `OP_CHECKSIGMLDSA_QASPA_V1`) so the final script enforces the fixed FIPS 204 context and Qaspa chain-bound signing hash:
 
 ```
 OP_DUP
 OP_BLAKE2B
 OP_DATA32 <32-byte key_hash>
 OP_EQUALVERIFY
-OP_CHECKSIGMLDSA
+OP_CHECKSIGMLDSA_QASPA_V1
 ```
 
 Exact bytes:
@@ -50,7 +50,7 @@ Exact bytes:
 - `OP_DATA32`: 1 byte
 - key hash: 32 bytes
 - `OP_EQUALVERIFY`: 1 byte
-- `OP_CHECKSIGMLDSA`: 1 byte
+- `OP_CHECKSIGMLDSA_QASPA_V1` (candidate new opcode): 1 byte
 
 **Total: 37 bytes.** This is below the current 150-byte coinbase miner-script limit. It avoids the 1,316-byte direct ML-DSA public-key output and avoids a new ScriptPublicKey consensus version.
 
@@ -203,7 +203,7 @@ ScriptPublicKey version: **0**.
 Script bytes:
 
 ```
-OP_DUP OP_BLAKE2B OP_DATA32 <key_hash[32]> OP_EQUALVERIFY OP_CHECKSIGMLDSA
+OP_DUP OP_BLAKE2B OP_DATA32 <key_hash[32]> OP_EQUALVERIFY OP_CHECKSIGMLDSA_QASPA_V1
 ```
 
 Semantics:
@@ -212,7 +212,7 @@ Semantics:
 3. `OP_BLAKE2B` hashes the duplicate to 32 bytes.
 4. `OP_DATA32 <key_hash>` pushes the committed hash.
 5. `OP_EQUALVERIFY` requires equality and removes the compared values.
-6. `OP_CHECKSIGMLDSA` verifies the signature using the remaining public key.
+6. `OP_CHECKSIGMLDSA_QASPA_V1` verifies the signature using the remaining public key, the fixed ML-DSA context and the Qaspa chain-bound sighash.
 
 The current stack implementation's `pop_raw` returns the final N stack elements in their existing bottom-to-top order, and `OP_CHECKSIGMLDSA` destructures those as `[sig, key]`. Thus the intended signature-script push order is **signature first, public key second**. The stack trace is:
 
@@ -222,7 +222,7 @@ OP_DUP             -> [sig, pubkey, pubkey]
 OP_BLAKE2B         -> [sig, pubkey, hash(pubkey)]
 OP_DATA32 key_hash -> [sig, pubkey, hash(pubkey), key_hash]
 OP_EQUALVERIFY     -> [sig, pubkey]
-OP_CHECKSIGMLDSA   -> pop [sig, pubkey], verify
+OP_CHECKSIGMLDSA_QASPA_V1 -> pop [sig, pubkey], verify with Qaspa context/domain
 ```
 
 This order is source-verified from [`data_stack.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/txscript/src/data_stack.rs) and [`opcodes/mod.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/txscript/src/opcodes/mod.rs), but still must be locked by a unit test and a transaction-level integration test.
@@ -433,6 +433,8 @@ There must be no alternate spend path for this output. Tests must show:
 - valid ML-DSA key + signature succeeds;
 - wrong public key fails at `OP_EQUALVERIFY`;
 - correct key + invalid signature fails;
+- wrong ML-DSA context and wrong chain ID fail;
+- legacy empty-context `OP_CHECKSIGMLDSA` cannot spend the Qaspa v1 output;
 - Schnorr/ECDSA signature cannot spend it;
 - generic ScriptHash redeem scripts are not misclassified as this output;
 - malformed key/signature encodings fail closed.
@@ -582,7 +584,7 @@ The canonical monorepo restores multiple services under `services/`. All compone
 ### 7.1 Rust core and CLI
 
 - Address library: add `PubKeyMLDSAHash` version and 32-byte payload validation.
-- txscript: build and classify the 37-byte template; ensure `OP_CHECKSIGMLDSA` stack order.
+- txscript: build and classify the 37-byte template; implement and test the context-aware Qaspa ML-DSA opcode and exact stack order.
 - Consensus: verify script, sigop, mass, coinbase and reorg paths.
 - Wallet: invoice creation, key persistence, output discovery, PQ signing, fees and restore.
 - WASM/Node SDK: expose address/invoice generation and typed outputs.
