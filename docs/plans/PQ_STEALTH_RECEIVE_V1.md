@@ -54,7 +54,7 @@ Exact bytes:
 
 **Total: 37 bytes.** This is below the current 150-byte coinbase miner-script limit. It avoids the 1,316-byte direct ML-DSA public-key output and avoids a new ScriptPublicKey consensus version.
 
-This is a source-grounded design candidate, not yet a passing implementation. It must be proven by executable script tests, coinbase construction and multi-node E2E before the design is considered qualified.
+This is a source-grounded design candidate. A test-only VM proof-of-concept has now been added in `crypto/txscript/src/mldsa_hash_tests.rs` for the exact 37-byte script, valid ML-DSA spend and wrong-public-key rejection. It is not yet CI-qualified and does not implement the production address version, wallet signer, mempool policy, coinbase flow or multi-node E2E. Those remain required before the design is considered qualified.
 
 ### Proposed address type
 
