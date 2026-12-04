@@ -813,7 +813,7 @@ The latest PR #20 source adds a bounded hardening pass to the existing ML-DSA ke
 - enables the upstream `ml-dsa` crate's `zeroize` feature, adding zeroization support for its internal expanded signing-key dependencies;
 - retains `SecretKey::Drop` zeroization and `MasterSeed::Drop` zeroization.
 
-This is a meaningful reduction in accidental secret copies and early-return residue. It is not a complete wallet-storage qualification:
+This is a meaningful reduction in accidental secret copies and early-return residue. The latest PR #20 follow-up also wraps both the 32-byte HKDF-derived signing seed and the 48-byte BIP39→MasterSeed HKDF output in `Zeroizing`. This closes a concrete cleanup gap in the earlier code: `derive_master_seed_from_bip39` used `?` on HKDF expansion before its manual `okm.zeroize()`, so an expansion error would have returned before the wipe. The RAII guard now wipes on both success and early error/unwind. The 32-byte derivation uses the same guard. This is not a complete wallet-storage qualification:
 
 - `SecretKey` still derives `Serialize` and has a custom `Deserialize`;
 - `MlDsaKeypair` still derives `Serialize` and has a custom `Deserialize`;
