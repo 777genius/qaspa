@@ -940,6 +940,16 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
    - **B. Deterministic per-invoice derivation from the wallet MasterSeed:** easier recovery and batch generation, but requires a versioned domain-separated KDF, exact network/account/index encoding, rollback-safe counters, cross-language vectors and careful seed-copy/zeroization handling.
    - Do not derive every invoice directly from the existing `kaspa.mldsa.master` KDF; reusing one MasterSeed with that helper produces the same keypair.
 
+10. **Context-bound ML-DSA opcode compatibility**
+   - **A. Add a distinct Qaspa v1 opcode (recommended):** preserve the legacy `OP_CHECKSIGMLDSA` semantics for existing/test-only paths and introduce `OP_CHECKSIGMLDSA_QASPA_V1` with fixed context and chain-bound sighash. Candidate byte `0xc4` is currently an invalid placeholder, but it must not be reserved until the full opcode map and script-version compatibility are reviewed.
+   - **B. Redefine the existing `OP_CHECKSIGMLDSA` semantics in the independent Qaspa Genesis:** avoids a second opcode but changes the meaning of an existing script byte. All legacy direct-ML-DSA outputs must be disabled or migrated so no empty-context/unbound path remains spendable.
+   - Recommendation: A, because it makes the security boundary explicit and avoids silently changing legacy opcode semantics.
+
+11. **Public-key commitment digest length**
+   - **A. Keep BLAKE2b-256 (recommended only as the compact prototype):** preserves the 37-byte output and current 32-byte address payload. It requires independent quantum second-preimage/substitution analysis before making a Category 2 end-to-end claim.
+   - **B. Use a 64-byte BLAKE2b-512 commitment:** increases the output script to 69 bytes and address payload to 64 bytes, still below the current 150-byte coinbase script limit, but needs a 64-byte hash opcode/template and updated address/standardness/indexer vectors. This is not a drop-in change because current `OP_BLAKE2B` emits 32 bytes.
+   - Do not freeze this digest choice or equate the hash's generic quantum work factor with ML-DSA's NIST security category until an independent cryptographic review defines the target.
+
 
 ### Standard PQ transaction input count — policy/performance decision
 
