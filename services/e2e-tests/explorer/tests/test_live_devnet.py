@@ -24,4 +24,5 @@ async def test_indexer_exposes_live_coinbase_transaction(api, sample_block):
 
     coinbase = await api.get_transaction(transaction_ids[0])
     assert coinbase.get("transaction_id") == transaction_ids[0]
+    assert not coinbase.get("inputs"), "First transaction in the indexed block is not coinbase"
     assert coinbase.get("outputs"), "Indexed coinbase transaction has no outputs"
