@@ -105,6 +105,7 @@ test.describe('Home Page', () => {
     await page.goto('/blocks');
     await expect.poll(() => receivedBlockHash, { timeout: 60000 }).toBeTruthy();
     await expect(page.locator(`a[href="/blocks/${receivedBlockHash}"]`)).toBeVisible();
+    await expect(page.locator('tr.block-new')).toBeVisible();
   });
 
 
