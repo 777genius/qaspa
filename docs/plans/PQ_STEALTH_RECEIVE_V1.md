@@ -536,6 +536,17 @@ Minimum CLI MVP signer contract:
 
 The initial implementation can remain CLI-only; do not expand into Flutter UI. Offline signing can follow after the online CLI signer and restore flow pass E2E, but the transaction sighash and witness serialization must be stable from Genesis.
 
+### 6.3.1 Hedged signing: concrete RustCrypto feature/RNG integration gap
+
+The current `crypto/mldsa/src/sign.rs::try_sign` imports `signature::Signer` and calls `SigningKey::sign`, which is the optional deterministic FIPS 204 variant with an empty context. The production contract must not use this helper.
+
+Source/dependency inspection found an additional integration constraint:
+- `crypto/mldsa/Cargo.toml` declares `ml-dsa.workspace = true` without enabling the upstream `rand_core` feature, so `ExpandedSigningKey::sign_randomized` is not currently available in this crate build.
+- The current lockfile resolves `ml-dsa 0.1.0-rc.7` against `rand_core 0.10.0`, while the workspace's direct `rand_core` / `rand` dependencies are `0.6.4` / `0.8.5`. Their RNG traits are not interchangeable; do not assume the existing `rand::rngs::OsRng` can be passed to the ML-DSA randomized API.
+- RustCrypto's `ExpandedSigningKey::sign_randomized(message, context, rng)` is the context-aware hedged API (behind `rand_core`); its `RandomizedSigner` trait implementation supports only the empty context. The Genesis transaction context therefore needs the explicit method, not just a trait-method substitution.
+
+Before implementation, choose and pin a supported RNG integration compatible with the selected stable ML-DSA release and the required approved-RBG claim. Propagate entropy errors, keep zeroizing ownership of temporary randomness, and test forced RNG failure, wrong context, and two signatures for the same key/message producing distinct valid signatures. No deterministic fallback is permitted.
+
 - Build signature script with ML-DSA signature and public key in the exact required order.
 - Append the consensus sighash-type byte exactly as `OP_CHECKSIGMLDSA_QASPA_V1` expects; freeze the new signature-script encoding in cross-language vectors.
 - Verify fee/mass before broadcast.
