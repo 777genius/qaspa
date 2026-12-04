@@ -748,3 +748,32 @@ Required reconciliation:
 
 - The overlap manifest remains at 25 of 141 source-reviewed paths; 116 remain `NOT_REVIEWED`.
 - ScriptClass is separately tracked as a Qaspa-only divergence outside the 141-path overlap set; do not inflate overlap-review progress with this additional review.
+
+
+## 33. Wallet mass, PSKT and signer review outside the overlap set
+
+Three wallet paths were inspected at the exact common-base, Qaspa and upstream refs and recorded in `sync-inventory/non-overlap-source-review.tsv`. They are deliberately not counted among the 141 same-path overlaps:
+
+| Path | Tree relationship | Source finding | Disposition |
+|---|---|---|---|
+| `wallet/core/src/tx/mass.rs` | Qaspa is byte-identical to common base; upstream changed | Qaspa still hard-codes `SIGNATURE_SIZE=66`, a 148-byte P2PK spend estimate for dust, and sigop-count-only input compute mass. Upstream adds compute/transient/storage dimensions and compute commitments, but its generic `SIGNATURE_SIZE` remains 66 bytes | Do not claim either calculator is PQ-wallet-safe. Add script-class-specific ML-DSA witness size and verification CPU cost, then prove fee/dust/mass parity against consensus |
+| `wallet/pskt/src/convert.rs` | Qaspa is byte-identical to common base; upstream changed | Qaspa PSKT conversion carries only `sig_op_count`; upstream adds `compute_budget` to transaction input mass but explicitly leaves v1 `ComputeCommit::ComputeBudget` PSKT support as TODO | Defer with tx-v1/compute-budget activation; require v0/v1 round-trip, malformed mass-variant and sighash commitment vectors |
+| `wallet/core/src/tx/generator/signer.rs` | Qaspa changed; upstream remains byte-identical to common base | Qaspa adds optional partial signing for stealth inputs; both Qaspa and upstream still use `sign_with_multiple_v2` (Schnorr) for generic wallet signing | Preserve the classical partial-sign lane, but add typed script-class-aware ML-DSA signing with fail-closed no-downgrade |
+
+The related overlap path `wallet/core/src/wallet/mod.rs` is separately recorded in the 141-path ledger. Qaspa's ML-DSA master account can decrypt/unlock a master seed and sign delegation metadata for stealth accounts; that is key custody/delegation functionality, not a normal ML-DSA transaction spend account. The current generic signer remains Schnorr, and UTXO discovery/account selection still follows the legacy address-based path. Preserve the master/delegation lifecycle, but do not treat it as proof of PQ spend readiness.
+
+### Wallet qualification implications
+
+Before calling the wallet ready for Genesis v1 PQ receive/spend, one coherent E2E must prove:
+1. compact key-hash address creation/decoding bound to an immutable Qaspa network identity;
+2. UTXO discovery for that script class and safe account selection;
+3. ML-DSA key loading, context/domain binding, signing and signature-script/witness construction;
+4. script-class-specific unsigned mass, dust and fee estimation matching consensus;
+5. PSKT serialization/round-trip if PSKT is in the supported client path;
+6. coinbase or test-funding receipt, maturity, spend, peer confirmation, restart/restore and reorg behavior.
+
+### Review accounting
+
+- The 141-path overlap ledger remains 25 reviewed / 116 unreviewed.
+- The separate non-overlap source-review sidecar contains 3 reviewed wallet paths (2 upstream-only deltas and 1 Qaspa-only delta).
+- These sidecar reviews do not inflate the 59/369 commit ledger count or the 25/141 overlap count.
