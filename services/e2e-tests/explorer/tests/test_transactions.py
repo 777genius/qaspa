@@ -42,7 +42,7 @@ async def test_coinbase_transactions_indexed(
 
         return
 
-    pytest.skip("No blocks with transactions found")
+    pytest.fail("No indexed block among the latest 10 contains a coinbase transaction")
 
 
 @pytest.mark.e2e
@@ -65,7 +65,7 @@ async def test_transaction_has_required_fields(
 @pytest.mark.e2e
 async def test_transaction_outputs_have_amounts(
     api: QaspaAPIClient,
-    sample_transaction: dict | None,
+    sample_transaction: dict,
 ):
     """Transaction outputs have valid amounts."""
     outputs = sample_transaction.get("outputs") or []
@@ -101,12 +101,11 @@ async def test_transaction_search_returns_matching(
 @pytest.mark.e2e
 async def test_transaction_block_reference(
     api: QaspaAPIClient,
-    sample_transaction: dict | None,
+    sample_transaction: dict,
 ):
     """Transaction references valid block."""
     block_hash = sample_transaction.get("block_hash")
-    if not block_hash:
-        pytest.skip("Transaction has no block_hash")
+    assert block_hash, "Indexed transaction is missing its block_hash"
 
     if isinstance(block_hash, list):
         block_hash = block_hash[0]
