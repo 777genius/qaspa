@@ -480,8 +480,8 @@ PR #20 was therefore updated to:
 
 At the latest live refresh (2026-12-04):
 - PR #16 is closed unmerged at final HEAD `a535d40038549b3af47c46744119a5cceae037d8`; it is historical evidence, not the current audit branch.
-- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `fd30fe12ced147c2a243759a6e2b2320347a72db`, with 68 changed files.
-- Current runs are all queued: Services Python `47449414481`, Services API `47449414592`, Services explorer `47449414404`, Services Explorer Full-Stack E2E `47449414419`, and root Tests `47449414765`. No PASS is claimed.
+- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `0dcf871d5520eb8b4facfd834e878d310ea4b339`, with 68 changed files.
+- Current runs are all queued: Services Explorer Full-Stack E2E `47450096414`, root Tests `47450096327`, Services Python `47450096279`, Services API `47450096263`, and Services explorer `47450096351` are pending/queued. No PASS is claimed.
 - PR #20 has no independent review or review threads at this check.
 - The full-stack harness waits for healthy seed/peer nodes and controller, starts and verifies three miner containers, requires connected PostgreSQL/Kaspad readiness, and asserts fresh node block/DAA plus indexed/API progress. Playwright covers live Socket.IO block delivery and block → coinbase transaction → payout address navigation with balance/UTXO panels. PQ invoice creation, coinbase maturity/spend, cross-node reorg recovery and production Qaspa chain identity remain unproven.
 
