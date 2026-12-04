@@ -28,6 +28,7 @@ services:
     container_name: e2e_rest_api
     environment:
       DATABASE_URL: "postgresql://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
+      NETWORK_NAME: "qaspa-devnet"
       KASPAD_RPC_ADDRESS: "172.28.0.10:16210"
       KASPAD_ENABLED: "true"
       NETWORK_NAME: "qaspa-devnet"
