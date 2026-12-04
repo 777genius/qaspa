@@ -66,7 +66,7 @@ Key settings:
 | `QASPA_WRPC_URL` | Qaspa node wRPC endpoint | `ws://localhost:17210` |
 | `POOL_ADDRESS` | Pool payout address | Required |
 | `STRATUM_PORT` | Stratum server port | `3333` |
-| `STEALTH_PAYOUTS_ENABLED` | Enable stealth address payouts | `true` |
+| `STEALTH_PAYOUTS_ENABLED` | Legacy secp256k1 ECDH/Schnorr stealth payouts (development only) | `true` for legacy devnet; explicitly set `false` for PQ mainnet |
 
 ## Project Structure
 
