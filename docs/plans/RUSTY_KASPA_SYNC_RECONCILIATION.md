@@ -314,3 +314,26 @@ The Stratum and metric findings correspond to the source comparisons already rec
 - 16 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 353 rows remain unreviewed.
 - This does not complete the full patch/merge-parent review or the 141-path semantic overlap review.
+
+
+## 14. First Qaspa-history source review batch
+
+Five Qaspa-side commits with direct bearing on PQ/privacy claims and E2E confidence were inspected and given explicit dispositions in the commit ledger:
+
+| Qaspa commit | Patch finding | Preservation / migration disposition |
+|---|---|---|
+| `1dd7fd7c` — migrate to RustCrypto ML-DSA | Replaces pqcrypto-dilithium with `ml-dsa 0.1.0-rc.2`; key generation uses an `expect` path and signing uses generic `Signer` | Preserve the Qaspa PQ primitive and history; requalify the dependency/API, hedged signing, non-empty context, RBG, error handling and zeroization before Genesis |
+| `0259a80a` — stealth feature | Adds secp256k1-based stealth ECDH/Schnorr, version-16 spend path and `qs/qstest` prefixes mapped to generic Mainnet/Testnet | Preserve as a deferred classical privacy feature; disable for Strict PQ-only mainnet and never claim PQ-safe spending |
+| `b6758ba0` — ML-DSA master enabled by default | Changes master activation to `always` across networks and updates docs | Do not infer a mainnet PQ spend policy from this feature flag. Revalidate current params and require a distinct owner-approved consensus policy |
+| `2839b7d3` — advanced ML-DSA E2E | Adds a custom `MLDSAWallet` helper and ignored multi-node tests | Retain as historical harness, not as proof of normal CLI wallet signing or a monetary E2E gate |
+| `ecc75b06` — move/fix ML-DSA E2E | Moves the test into txscript integration and adjusts helpers, but does not close the ignored/false-pass gaps identified by the later audit | Keep useful VM/network fixtures; replace/extend with strict no-skip CLI coinbase → maturity → spend → peer confirmation → restore → second spend coverage |
+
+This batch reinforces two non-equivalences:
+1. ML-DSA key generation/master delegation is not a normal spendable wallet account.
+2. A multi-node helper test is not an end-to-end CLI monetary flow unless it actually exercises the production account, signer, fee estimator, coinbase payout and recovery path.
+
+### Updated ledger progress
+
+- 21 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 348 rows remain unreviewed.
+- This still does not complete all merge-parent, cross-path or 141-overlap semantic review.
