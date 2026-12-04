@@ -327,7 +327,8 @@ The current address library accepts `qaspa*` aliases but maps them to the same `
 Before mainnet Genesis, define and test a unique Qaspa chain identity across:
 - genesis block/hash and network parameters;
 - P2P network identity/handshake and DNS seeders;
-- RPC `NetworkId` and network selection;
+- RPC `NetworkId` and network selection; expose the exact immutable Qaspa `chain_id` and `genesis_hash` (or a deterministic chain fingerprint) through server info so wallets/clients can verify the expected network before signing;
+- P2P handshake and peer validation must bind the same chain identity, not only the generic Mainnet/Testnet enum;
 - address prefix/HRP and parser/encoder;
 - transaction signature-hash domain separation / replay protection;
 - CLI, wallet, WASM, explorer, API, indexer, pool and faucet network validation.
