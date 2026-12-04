@@ -965,7 +965,7 @@ Two policy choices:
 **A. Strict PQ-only mainnet (recommended if “quantum resistance is mandatory” means every coin)**
 - Mainnet consensus permits only approved ML-DSA spend templates for every spendable output; reject all other spendable output classes and legacy spend paths at consensus, not merely in mempool policy.
 - Explicitly approved unspendable data outputs (e.g. OP_RETURN-style outputs) may remain allowed where required, provided they cannot create a spendable UTXO or bypass value/consensus validation.
-- Direct `PubKeyMLDSA` and `PubKeyMLDSAHash` are allowed.
+- Direct `PubKeyMLDSA` and `PubKeyMLDSAHash` are allowed only if both use the same chain-bound, context-bound ML-DSA spend domain; otherwise the legacy direct-P2PK path must be disabled for mainnet.
 - Schnorr/ECDSA spend paths and legacy script-version-16 stealth are disabled on mainnet.
 - Generic ScriptHash/P2SH is disabled unless a PQ-only redeem-script policy is formally specified and validated.
 - PQ multisig is deferred until a reviewed PQ multisig design exists.
