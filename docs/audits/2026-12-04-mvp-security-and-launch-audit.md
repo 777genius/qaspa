@@ -842,3 +842,19 @@ This does not prove that a current call site is leaking a key, but it makes acci
 5. Audit temporary expanded signing-key and seed buffers when migrating from the current prerelease ML-DSA wrapper to the selected stable implementation; enable and test zeroize-on-drop features rather than assuming the outer `SecretKey::drop` clears internal crate copies.
 
 **Status:** PR #20 removes implicit `Clone` from the crypto keypair, wallet keypair wrapper and master seed; wraps the original entropy seed, converted `ml_dsa::Seed`, derived seed and wallet HKDF output in `Zeroizing`; avoids the rc.7 `KeyPair` wrapper that retains a raw seed without zeroization; explicitly wipes expanded secret-key encodings; and enables the `ml-dsa` crate's `zeroize` feature so `SigningKey`/`ExpandedSigningKey` internals are wiped on drop. Compile-time assertions cover all three parameter sets. CI must confirm the feature/lockfile changes and public API removal compile across the full workspace. Generic Serde serialization remains available for compatibility; wallet code must keep it strictly inside authenticated encrypted storage until a dedicated encrypted-storage adapter replaces raw serialization.
+
+
+## 27. Explorer realtime path: API contract and Socket.IO lifecycle
+
+A fresh end-to-end source trace found a mismatch that was not visible from the REST API tests alone:
+
+- The Python Socket.IO service emits each block transaction output as an object with `address`, `amount` and `isStealth`.
+- The Explorer's `useIncomingBlocks` hook declared the same output as a positional tuple and `getOutputAmount` read index `1`. This silently converted the actual object payload to zero in live transaction totals.
+- The Socket.IO room join handler called the asynchronous `enter_room` without awaiting it, and there was no matching `leave-room` handler. A browser test that only opened the page could therefore miss lifecycle failures.
+- The browser workflow originally checked REST pages but did not prove a live Kaspad block notification reached the Explorer and was rendered.
+
+**Changes in PR #20:** align the shared output model with the actual object payload; add pure unit tests for numeric, string and invalid amounts; await room joins and implement room departure; add a Playwright check that captures a real `new-block` event from the E2E Socket.IO service and verifies the corresponding highlighted block row appears; then navigate through an indexed block, its coinbase transaction and payout address. The E2E compose overlay starts the Socket.IO service on loopback port 8082 and points the browser at that service.
+
+**Protocol distinction:** the Python Socket.IO service used by the Explorer E2E is separate from the Go API's optional Socket.IO handler. The Go handler was also corrected to pass structured payloads into go-socket.io instead of JSON-encoding them into a string first. Do not treat a passing REST test as proof of either Socket.IO path; the browser E2E is the required evidence for the Python live feed, while Go's handler contract is covered by the Go service build/tests.
+
+**Verification state:** implementation and tests are committed; the current PR #20 CI and full-stack E2E must complete on the final HEAD before this integration can be marked PASS.
