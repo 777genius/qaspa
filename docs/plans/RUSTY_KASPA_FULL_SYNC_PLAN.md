@@ -5966,3 +5966,36 @@ In the inspected Qaspa `spawn_client_listener`, incoming data is appended direct
 8. Verify the change does not alter share/job/block semantics or Qaspa payout handling.
 
 **Disposition: P0 PORT/ADAPT.** This is a concrete security maintenance item and should be in the first generic upstream hardening batch. It does not require adopting Toccata consensus.
+
+
+## 119. Confirmed P0 coinbase-to-mempool invariant gap
+
+A direct comparison of the exact upstream and Qaspa mempool admission source confirms the upstream coinbase rejection is not present in Qaspa's corresponding function.
+
+### Source evidence
+
+- Qaspa: `mining/src/mempool/validate_and_insert_transaction.rs`, blob `a8337b87abf8ecacc47e46196aa8412f9f1dbc9a`, 248 lines at `d32b0316`.
+- Upstream: same path, blob `d286938c637aaf67e0be0775a5dfa68b5f607340`, 264 lines at `68cf8a51`.
+- Upstream commit: `eb0a856d4e1ef9d884c5997bc43408091f5a5632` — explicitly reject coinbase transactions from mempool.
+
+Upstream has an early admission guard:
+```rust
+if transaction.tx.is_coinbase() {
+    return Err(RuleError::RejectCoinbase(transaction_id));
+}
+```
+
+No equivalent coinbase check was found in the inspected Qaspa `validate_and_insert_transaction.rs`. This is a concrete behavior delta, not merely a commit-title inference.
+
+### Required port and validation
+
+1. Port/adapt an explicit coinbase rejection at the mempool admission boundary.
+2. Preserve valid coinbase inclusion in block context; the rule must not reject a coinbase when validating a candidate block.
+3. Add a test that submits a validly serialized coinbase transaction directly to mempool and asserts the exact rejection class.
+4. Add a control test that accepts a correctly constructed coinbase in a block.
+5. Add tests for malformed coinbase-like transactions and non-coinbase transactions to prevent overbroad matching.
+6. Verify RPC submit, P2P transaction relay and local miner/mempool entry points all converge on the same admission guard.
+7. Verify reorg handling does not accidentally reinsert a coinbase into mempool.
+8. Preserve Qaspa's PQ payout format work: coinbase output construction remains block-only, and coinbase maturity/spending semantics are unchanged.
+
+**Disposition: P0 PORT/ADAPT.** This generic correctness/security invariant is independent of Toccata activation and should be in the first upstream hardening batch.
