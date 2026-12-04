@@ -2,7 +2,7 @@ name: Services API
 on:
   push:
     branches: [master]
-    paths: ['services/api/**', '.github/workflows/services-api.yml']
+    paths: ['services/api/**', '.github/workflows/services-api.yml', 'docs/monorepo.md']
   pull_request:
     branches: [master]
     paths: ['services/api/**', '.github/workflows/services-api.yml']
