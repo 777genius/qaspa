@@ -1,4 +1,4 @@
-.PHONY: build run test test-unit test-e2e lint clean migrate migrate-down dev sqlc sqlc-verify
+.PHONY: build run dev test test-short test-unit test-e2e test-integration test-coverage test-bench test-load test-load-docker lint clean migrate migrate-down migrate-status migrate-create deps docker-build docker-run sqlc sqlc-verify
 
 # Build
 build:
@@ -24,70 +24,10 @@ test-unit:
 
 # Run database-backed HTTP -> use case -> repository -> PostgreSQL E2E tests.
 test-e2e:
-	go test -v -race -run '(_E2E|_Integration)
+	go test -v -race -count=1 -run '(_E2E|_Integration)' ./...
 
 test-integration:
-	go test -v -run Integration ./...
-
-test-coverage:
-	go test -coverprofile=coverage.out ./...
-	go tool cover -html=coverage.out -o coverage.html
-	@echo "Coverage report: coverage.html"
-
-test-bench:
-	go test -bench=. -benchmem ./...
-
-test-load:
-	k6 run tests/load/api_load_test.js
-
-test-load-docker:
-	docker run --rm -i grafana/k6 run - < tests/load/api_load_test.js
-
-# Lint (requires golangci-lint)
-lint:
-	golangci-lint run ./...
-
-# Clean
-clean:
-	rm -rf bin/
-	rm -f coverage.out coverage.html
-
-# Migrations
-migrate:
-	goose -dir db/migrations postgres "$(DATABASE_URL)" up
-
-migrate-down:
-	goose -dir db/migrations postgres "$(DATABASE_URL)" down
-
-migrate-status:
-	goose -dir db/migrations postgres "$(DATABASE_URL)" status
-
-migrate-create:
-	@read -p "Migration name: " name; \
-	goose -dir db/migrations create $$name sql
-
-# Dependencies
-deps:
-	go mod download
-	go mod tidy
-
-# Docker
-docker-build:
-	docker build -t qaspa-rest-api .
-
-docker-run:
-	docker run -p 8080:8080 --env-file .env qaspa-rest-api
-
-# SQLC
-sqlc:
-	sqlc generate
-
-sqlc-verify:
-	sqlc diff
- ./...
-
-test-integration:
-	go test -v -run Integration ./...
+	go test -v -race -count=1 -run Integration ./...
 
 test-coverage:
 	go test -coverprofile=coverage.out ./...
