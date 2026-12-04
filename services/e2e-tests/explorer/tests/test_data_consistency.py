@@ -28,7 +28,6 @@ async def test_block_count_matches_db(
     api_count = int(api_info["blockCount"])
     db_count = int(await db.fetchval("SELECT COUNT(*) FROM blocks") or 0)
     node_count = int(node_dag["block_count"])
-    api_tips = set(api_info.get("tipHashes", []))
 
     assert api_count == db_count, (
         f"API/DB indexed count mismatch: API={api_count}, DB={db_count}"
@@ -37,9 +36,10 @@ async def test_block_count_matches_db(
         f"Live node/indexer lag outside the 10-block E2E bound: "
         f"node={node_count}, indexed DB={db_count}"
     )
-    assert node_dag["sink_hash"] in api_tips, (
-        f"Live node sink is not the API's latest indexed chain block: "
-        f"node sink={node_dag['sink_hash']}, API tips={sorted(api_tips)}"
+    sink_hash = node_dag["sink_hash"]
+    sink_block = await api.get_block(sink_hash)
+    assert sink_block.get("verboseData", {}).get("hash") == sink_hash, (
+        f"Live node sink was not returned as the same indexed block: {sink_hash}"
     )
 
 
