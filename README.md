@@ -37,7 +37,7 @@ npm run dev
 
 New features:
 - Privacy: legacy secp256k1 ECDH/Schnorr stealth address (not PQ-safe)
-- MLDSA (Quantum Resistant)
+- ML-DSA-44 consensus verification (ordinary wallet spend integration pending)
 - Privacy: random fees
 - Airgap делегации мастера → стелс (офлайн поток; см. `docs/guides/master_cold_storage.md`)
 
