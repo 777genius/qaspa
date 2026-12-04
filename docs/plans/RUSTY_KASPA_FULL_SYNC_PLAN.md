@@ -6081,3 +6081,55 @@ This protects against truncating oversized CLI values and underflow/exhaustion o
 8. Review adjacent arithmetic in bridge difficulty conversion, timestamp deltas, retry counters, metrics and share accounting under the upstream arithmetic-safety policy.
 
 **Disposition: P0/P1 PORT/ADAPT.** These are concrete correctness and availability fixes in the mining bridge and should be included in the first generic upstream hardening batch. They do not require any Toccata consensus adoption.
+
+
+## 122. First upstream hardening batch — executable order
+
+The confirmed source deltas in sections 118–121 should be handled before the larger Toccata/consensus decision track. They are generic maintenance/security work and do not require changing Qaspa genesis or enabling new consensus rules.
+
+### Batch H1 — Mining/network boundary hardening
+
+1. **Stratum incomplete-line cap:** add upstream's 64 KiB cap and bounded append helper; disconnect before the buffer can grow beyond the cap.
+2. **Bitmain extranonce bounds:** replace unchecked `8 - len/2` at both subscribe/notification sites with checked subtraction and a controlled protocol error.
+3. **In-process FD budget:** checked integer conversions, checked subtraction and positive remaining-budget validation.
+4. **Bridge metrics cardinality:** port the bounded labels/metrics behavior from upstream `7de0d4a` after confirming Qaspa dashboard labels and instance semantics.
+5. **Bridge protocol regression suite:** fragmented frames, oversized line, invalid JSON, oversized extranonce, reconnect, stale job, duplicate share and clean disconnect.
+
+Exit: malformed remote input cannot grow unbounded memory or panic the bridge; normal ASIC protocol behavior remains unchanged.
+
+### Batch H2 — Mempool and transaction admission
+
+1. **Coinbase rejection:** add explicit mempool admission guard and exact error.
+2. **Spent-outpoint bookkeeping:** review upstream `bb738ee` and adapt the index cleanup if Qaspa has the same stale bookkeeping.
+3. **Reorg regression:** verify spent/unspent outpoint state after block connect/disconnect and no coinbase re-entry into mempool.
+4. **P2P/RPC convergence:** ensure every transaction ingress reaches the same admission validation.
+
+Exit: coinbase is accepted in block context only, never mempool; UTXO/mempool state remains symmetric through reorg.
+
+### Batch H3 — Core arithmetic and resource budgets
+
+1. Enable arithmetic side-effect lint at a warning stage or use an equivalent targeted audit; do not bulk-add `allow` attributes.
+2. Audit checked arithmetic in DAA, difficulty/target, mass, subsidy/reward, fee, timestamp, script length, sig-op, file descriptors, retry counters and Stratum share conversion.
+3. Port upstream correctness fixes where they do not depend on Toccata types.
+4. Every intentional unchecked operation needs a local bounded-range proof and boundary tests.
+5. Run fuzz/property tests on integer boundaries and malformed inputs.
+
+Exit: no unexplained unchecked arithmetic remains in money/consensus/mining/security boundaries; all local allowances have documented invariants.
+
+### Batch H4 — Wallet and dependency maintenance
+
+1. Port the upstream wallet UTF-8 safety fix.
+2. Review dependency advisories and lockfile changes by crate; do not replace the entire Qaspa lockfile blindly.
+3. Add Qaspa SECURITY.md disclosure instructions and supported-version policy.
+4. Verify ML-DSA dependency versions, FFI behavior and KAT vectors are preserved.
+5. Re-run wallet restore, key parsing and serialization tests.
+
+Exit: security fixes integrated without changing the Qaspa PQ key format or wallet data compatibility.
+
+### Integration/PR discipline
+
+- Keep this as one Qaspa repository integration PR for the sync campaign, with logical commits and a clear evidence index; do not create one PR per file/package.
+- Keep the current plan PR documentation-only and separate from runtime implementation.
+- Do not merge the runtime integration PR until all required checks and independent review are complete.
+- If the consensus/Toccata bundle is too large to qualify safely in the same change, keep it behind an explicit later phase/activation decision, not a second untracked parallel implementation.
+- CI queue time is not a blocker; wait for the normal result and continue independent review/test preparation.
