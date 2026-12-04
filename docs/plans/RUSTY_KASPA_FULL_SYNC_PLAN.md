@@ -4010,3 +4010,21 @@ Pool workflow сейчас помечен как manual development checks и з
 - поэтому будущая implementation campaign должна явно закрыть эти gaps, не считая пропущенные workflow PASS.
 
 Это конкретное улучшение плана: он теперь описывает не только желаемые тесты, но и реальные ограничения существующей CI-системы.
+
+
+## 85. Десять проверок CI-focused дополнения
+
+1. **Workflow source accuracy:** все описанные commands сверены с текущими YAML на Qaspa master; при смене workflow перечитать их.
+2. **Trigger semantics:** различены push, pull_request, paths filters, schedule и workflow_dispatch.
+3. **Core coverage:** зафиксированы реальные cargo check/build/nextest/doc/clippy/fmt targets, без утверждения, что они покрывают multi-node money flow.
+4. **Ignored tests:** отдельно отмечено явное `--ignored`, чтобы критический ML-DSA integration test не считался запущенным по умолчанию.
+5. **Docker job semantics:** название E2E не принято за доказательство; проверено, что YAML выполняет build/cache шаги, но не показывает запуск контейнерного сценария.
+6. **Fuzz scheduling:** nightly/manual fuzz не засчитывается как PR PASS.
+7. **Services coverage:** учтены отдельные service path filters и отсутствие гарантированного запуска service workflows при изменениях только core/RPC.
+8. **Pool workflow:** manual-only workflow не считается автоматическим gate.
+9. **Documentation scope:** не предлагается перестраивать весь CI в documentation PR; gaps закрываются только там, где implementation реально затрагивает contract.
+10. **Evidence mapping:** каждый claim должен ссылаться на свой workflow/test/log, а не на один общий зелёный status.
+
+### Результат
+
+Добавлена CI-карта, точные текущие команды, реальные trigger semantics и gap register. Это предотвращает ложное утверждение, что существующие workflows уже проверяют все требуемые миграционные E2E.
