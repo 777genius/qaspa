@@ -3862,3 +3862,151 @@ A green sync PR is not a mainnet launch approval.
 - почему следующий этап безопасно начинать.
 
 План не требует переносить каждый upstream feature в MVP. Он требует учесть каждый upstream change, сохранить каждое необходимое Qaspa изменение и иметь доказательства корректности выбранного решения.
+
+
+## 81. Реальная CI-карта текущего Qaspa baseline
+
+Этот раздел основан на чтении workflow files в Qaspa master `d32b0316`. Workflow может измениться независимо от этого документа; перед каждым integration milestone перечитывать актуальные YAML и run logs.
+
+### 81.1. Основной Rust CI
+
+Workflow: `.github/workflows/ci.yaml`.
+
+Сейчас:
+- запускается на push и pull_request;
+- исключает из path filters `services/**` и только `docs/monorepo.md`;
+- поэтому изменение `docs/plans/RUSTY_KASPA_FULL_SYNC_PLAN.md` не исключается этим filter и может запускать широкий Rust CI;
+- включает cargo check workspace/tests/benches;
+- собирает workspace с `devnet-prealloc`;
+- запускает `cargo nextest run --workspace`;
+- запускает doc tests;
+- запускает отдельные no-asm tests для kaspa-hashes;
+- генерирует cargo docs;
+- запускает clippy и fmt;
+- имеет no_std/WASM checks и связанные jobs.
+
+Команды, фактически указанные в workflow:
+```bash
+cargo check --tests --workspace --benches
+cargo build --features devnet-prealloc --workspace --all --tests --benches
+cargo nextest run --workspace
+cargo test --doc --workspace
+cargo nextest run -p kaspa-hashes --features=no-asm --benches
+cargo test --doc -p kaspa-hashes --features=no-asm
+cargo doc --no-deps --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --tests --benches --examples -- -D warnings
+```
+
+Для migration implementation это базовый широкий CI, но он не заменяет отдельные multi-node, monetary, ASIC или PQ security scenarios.
+
+### 81.2. ML-DSA workflow
+
+Workflow: `.github/workflows/mldsa-tests.yml`.
+
+Триггеры:
+- изменения `crypto/mldsa/**`;
+- `crypto/txscript/**`;
+- `crypto/addresses/**`;
+- `testing/integration/**`;
+- `tests/**`;
+- test Docker files;
+- сам workflow;
+- schedule/manual dispatch.
+
+Текущие explicit commands:
+```bash
+cargo test -p kaspa-mldsa --release
+cargo test -p kaspa-wallet-keys --release
+cargo test -p kaspa-txscript --release --test integration_mldsa -- --ignored --nocapture
+cargo test -p kaspa-testing-integration airgap_mldsa -- --nocapture
+cargo fuzz run wallet_mldsa_delegation --fuzz-dir wallet/core/fuzz -- -max_total_time=600
+cargo fuzz run wallet_mldsa_master_state --fuzz-dir wallet/core/fuzz -- -max_total_time=300
+```
+
+Fuzz jobs запускаются только schedule или workflow_dispatch. При обычном PR они могут быть skipped — это не PASS fuzz evidence.
+
+**Важное обнаруженное ограничение:** job с названием `ML-DSA E2E Tests (Docker)` в текущем YAML строит Docker test image с cache-only output, но в просмотренном workflow нет запуска контейнера или команды, исполняющей внутри него полноценный monetary E2E. Поэтому один только успешный результат этого job нельзя считать доказательством Docker E2E. Настоящие E2E команды/runner должны быть найдены и проверены отдельно либо добавлены в рамках implementation PR, если такого runner нет.
+
+Также `integration_mldsa` помечен как ignored и запускается явным `--ignored`; случайный запуск стандартного `cargo test` может его пропустить. В migration checklist нужно проверять, что именно этот ignored suite действительно исполнился.
+
+### 81.3. Services workflows
+
+Текущие workflow:
+- `.github/workflows/services-api.yml`;
+- `.github/workflows/services-explorer.yml`;
+- `.github/workflows/services-faucet.yml`;
+- `.github/workflows/services-pool.yml`;
+- `.github/workflows/services-python.yml`.
+
+Например, explorer workflow выполняет `npm ci`, `npm test`, `npm run typecheck`, `npm run build` в `services/explorer`.
+
+Pool workflow сейчас помечен как manual development checks и запускается через workflow_dispatch; он выполняет WASM SDK build, DB generation, service build и unit subset. Он не является автоматическим PR gate, пока workflow не вызывается/не настроен отдельно.
+
+**Следствие:** если core sync меняет RPC/WASM contracts, сервисы могут не провериться автоматически, если файлы `services/**` не менялись. В implementation PR необходимо явно запускать соответствующие service workflows или добавить небольшие contract tests в core CI. Не считать отсутствие service check доказательством совместимости.
+
+### 81.4. CI coverage gap register
+
+| Gap | Почему важно | План закрытия |
+|---|---|---|
+| Docker E2E job только build image | image build не проверяет runtime payment flow | добавить фактический container test execution или отдельный multi-node E2E job |
+| Ignored ML-DSA integration suite | обычный cargo test может пропустить критический тест | проверять explicit job/command и test count |
+| Fuzz только nightly/manual | PR не доказывает fuzz coverage | запускать targeted fuzz smoke при критических parser/crypto changes; длительный fuzz отдельно |
+| Services path filters | core RPC changes могут не запускать service workflows | явный dispatch/contract test для затронутых consumers |
+| Pool workflow manual-only | pool build/test может не запуститься на core PR | запускать при изменении bridge/RPC/WASM contract |
+| Docs-only PR запускает Rust CI | дорогой CI не проверяет полноту текста напрямую | не считать Rust CI markdown review; сохранить как repo check, а структуру документа проверять отдельно |
+
+Не требуется переписывать CI в рамках документационного PR. Эти gaps нужно учесть в implementation scope и закрыть минимально необходимыми workflow/test changes.
+
+## 82. План проверки самого migration plan как документа
+
+Поскольку текущий PR содержит только Markdown, его качество проверяется отдельно от Rust runtime CI.
+
+Перед переводом PR из Draft:
+- [ ] Markdown structure and heading numbering are valid.
+- [ ] Fenced code blocks are balanced.
+- [ ] Tables render correctly.
+- [ ] All commands are marked as verified commands or templates.
+- [ ] Every source-grounded claim has a path/commit reference.
+- [ ] Historical SHAs are labelled as snapshots.
+- [ ] No claim says implementation has passed before it exists.
+- [ ] CI limitations are documented.
+- [ ] PR diff contains only the intended plan.
+- [ ] Independent reviewer confirms scope is complete and not over-engineered.
+
+Если в репозитории есть markdown linter/docs checker, использовать его. Если нет, не добавлять отдельный framework только ради одного файла. Достаточно существующего markdown tooling или простых structural checks.
+
+## 83. Финальный review CI и migration evidence
+
+Перед merge implementation PR составить один concise evidence index:
+
+| Claim | Required evidence |
+|---|---|
+| Upstream synchronized | commit/file inventory + merge ancestry |
+| Qaspa changes preserved | Qaspa-only mapping + regression tests |
+| Network identity independent | genesis/prefix/NetworkId tests |
+| Consensus correct | differential vectors + multi-node state equality |
+| PQ enforced | ML-DSA integration + negative downgrade tests |
+| Stealth behavior preserved | wallet scanning/spending tests and limitations |
+| Mass/fees correct | golden vectors + real signed transaction tests |
+| IBD/storage correct | fresh sync + interrupted resume + restart |
+| Mining works | ASIC/share/block/reward evidence |
+| Reward spend works | mature coinbase -> PQ spend -> peer confirmation |
+| Services compatible | API/explorer/indexer/socket/pool workflow evidence |
+| Security fixes included | mapping from upstream fix to test/evidence |
+| No regression | baseline vs integration results |
+| Review complete | independent APPROVED and resolved findings |
+
+Каждая строка должна иметь ссылку на commit/check/log/artifact. Нельзя ссылаться на один общий зелёный workflow как доказательство всех свойств.
+
+## 84. Результат дополнительного CI-focused review
+
+Дополнительная проверка текущих workflow выявила и документировала:
+- основной CI фактически запускает широкий Rust workspace suite на этом documentation path;
+- ML-DSA workflow содержит explicit ignored integration test command;
+- ML-DSA fuzz targets не являются обычным PR gate;
+- Docker-labelled ML-DSA job на текущем YAML строит image, но не исполняет контейнерный E2E;
+- service workflows имеют отдельные path filters, а pool workflow manual-only;
+- поэтому будущая implementation campaign должна явно закрыть эти gaps, не считая пропущенные workflow PASS.
+
+Это конкретное улучшение плана: он теперь описывает не только желаемые тесты, но и реальные ограничения существующей CI-системы.
