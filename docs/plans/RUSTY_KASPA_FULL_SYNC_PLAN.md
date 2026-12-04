@@ -6519,3 +6519,10 @@ Keep pooled payouts disabled/deferred for the independent Qaspa PQ mainnet until
 Qaspa master `d32b0316` has a concrete correctness bug in `wallet/bip32/src/xprivate_key.rs:142–150`: `ct_eq(&self, other)` initializes both temporary key byte buffers from `self.to_bytes()`, so the private-key byte comparison always compares `self` to itself. Upstream commit `c7d73f25` corrects the second buffer to `other.to_bytes()`.
 
 Disposition: port this bounded fix with regression tests for identical keys, different private keys with matching derivation metadata, metadata differences and zeroization. This does not depend on Toccata activation and should be fixed independently during implementation. See reconciliation addendum §27.
+
+
+### 86.7. Wallet mass, PSKT and generic signer are not PQ spend-qualified
+
+The Qaspa wallet mass calculator still assumes a 66-byte Schnorr signature and a 148-byte P2PK spend input for dust estimation; these values do not model an ML-DSA-44 witness or its verification cost. The upstream calculator adds multidimensional compute/transient/storage mass but still retains a generic 66-byte signature estimate, so it is not a drop-in PQ solution. PSKT conversion remains sigop-count-only and the upstream v1 compute-budget PSKT path is explicitly TODO. Qaspa's generic signer adds partial stealth signing but still uses \`sign_with_multiple_v2\` (Schnorr); the ML-DSA master account/delegation flow is not a normal PQ transaction spend account.
+
+Before Genesis v1 wallet qualification, require a typed script-class-aware ML-DSA signer with no Schnorr fallback, UTXO discovery for the compact key-hash class, script-class-specific mass/dust/fee parity with consensus, PSKT v0/v1 round-trip where supported, and coinbase/test-funding → maturity → spend → peer confirmation → restore/reorg E2E. Exact source evidence is in reconciliation addendum §33 and \`sync-inventory/non-overlap-source-review.tsv\`.
