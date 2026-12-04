@@ -209,6 +209,33 @@ Before Genesis freeze:
 
 Do not silently change sighash semantics after mainnet Genesis.
 
+### 2.7 Per-invoice key derivation and recovery — unresolved design
+
+The current `crypto/mldsa/src/master.rs` exposes a 48-byte `MasterSeed` and derives one deterministic ML-DSA keypair using HKDF-SHA3-512 with a fixed `kaspa.mldsa.master` info string. That helper does not currently derive a distinct keypair for each invoice.
+
+Two viable approaches:
+
+**A. Random keypair per invoice, persist every private key**
+- Use the existing CSPRNG-backed `try_generate_keypair(Level2)`.
+- Persist the full encrypted private key and public invoice metadata before displaying the invoice.
+- Wallet backups must include every issued invoice key.
+- Simplest initial implementation and no custom HD derivation.
+- Risk: a backup made before invoice creation cannot recover that invoice unless the wallet has a separate automatic backup/secure storage sync.
+
+**B. Deterministic per-invoice derivation from wallet MasterSeed (recommended for review)**
+- Derive a 32-byte per-invoice ML-DSA keygen seed from the encrypted wallet MasterSeed using HKDF-SHA3-512.
+- Use a distinct, versioned info string such as `qaspa.pq.invoice.v1`, plus the network ID, account ID, suite ID and a monotonically increasing invoice index.
+- Feed that 32-byte result into the existing deterministic ML-DSA key-generation function.
+- Persist the highest issued index and invoice metadata; use an atomic monotonic counter to avoid concurrent duplicate derivations.
+- Backups must preserve the counter and invoice lifecycle; restore must rescan the derivation range and recover all issued-but-unspent invoices.
+- Domain separation must ensure invoice keys cannot collide with the existing ML-DSA master, delegation, direct address or future payment-code key domains.
+
+Option B improves recovery and pool batch generation but adds derivation protocol and counter rollback complexity. It must not be implemented by reusing the current fixed `derive_keypair_from_master_seed` unchanged, because that returns the same keypair each time. The KDF info, index encoding and network/account binding must be normative and tested with cross-language vectors.
+
+**Owner decision:** choose A for the smallest implementation, or B for stronger deterministic recovery/batch generation. Recommendation: B only if the wallet can persist a rollback-safe monotonic counter and recovery scan; otherwise A with automatic encrypted backup after every invoice is safer than an incomplete HD scheme.
+
+
+
 ---
 
 ## 3. Address and invoice format
@@ -689,36 +716,8 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
    - Recommended: keep the current transaction sighash fields only if independent review confirms the previous ScriptPublicKey/version and all relevant transaction context are committed; add a dedicated ML-DSA domain if review requires it.
    - Alternative: define a dedicated `calc_mldsa_signature_hash` with explicit Qaspa/ML-DSA domain tag before Genesis, requiring coordinated signer/verifier/vector changes.
 
-**Final rule:** do not call the v1 design implemented or audited until the 37-byte script, real ML-DSA spend, exact fee/mass, coinbase payout, wallet restore, pool payout and multi-node E2E all pass and an independent cryptographic reviewer approves the construction.
 
-
-## 2.7 Per-invoice key derivation and recovery — unresolved design
-
-The current `crypto/mldsa/src/master.rs` exposes a 48-byte `MasterSeed` and derives one deterministic ML-DSA keypair using HKDF-SHA3-512 with a fixed `kaspa.mldsa.master` info string. That helper does not currently derive a distinct keypair for each invoice.
-
-Two viable approaches:
-
-**A. Random keypair per invoice, persist every private key**
-- Use the existing CSPRNG-backed `try_generate_keypair(Level2)`.
-- Persist the full encrypted private key and public invoice metadata before displaying the invoice.
-- Wallet backups must include every issued invoice key.
-- Simplest initial implementation and no custom HD derivation.
-- Risk: a backup made before invoice creation cannot recover that invoice unless the wallet has a separate automatic backup/secure storage sync.
-
-**B. Deterministic per-invoice derivation from wallet MasterSeed (recommended for review)**
-- Derive a 32-byte per-invoice ML-DSA keygen seed from the encrypted wallet MasterSeed using HKDF-SHA3-512.
-- Use a distinct, versioned info string such as `qaspa.pq.invoice.v1`, plus the network ID, account ID, suite ID and a monotonically increasing invoice index.
-- Feed that 32-byte result into the existing deterministic ML-DSA key-generation function.
-- Persist the highest issued index and invoice metadata; use an atomic monotonic counter to avoid concurrent duplicate derivations.
-- Backups must preserve the counter and invoice lifecycle; restore must rescan the derivation range and recover all issued-but-unspent invoices.
-- Domain separation must ensure invoice keys cannot collide with the existing ML-DSA master, delegation, direct address or future payment-code key domains.
-
-Option B improves recovery and pool batch generation but adds derivation protocol and counter rollback complexity. It must not be implemented by reusing the current fixed `derive_keypair_from_master_seed` unchanged, because that returns the same keypair each time. The KDF info, index encoding and network/account binding must be normative and tested with cross-language vectors.
-
-**Owner decision:** choose A for the smallest implementation, or B for stronger deterministic recovery/batch generation. Recommendation: B only if the wallet can persist a rollback-safe monotonic counter and recovery scan; otherwise A with automatic encrypted backup after every invoice is safer than an incomplete HD scheme.
-
-
-## 15.1 Mainnet-wide PQ policy — critical owner decision
+### Mainnet-wide PQ policy — critical owner decision
 
 The invoice output itself is PQ-only, but the current Qaspa script engine still supports classical Schnorr/ECDSA outputs and generic ScriptHash scripts. If mainnet continues to accept and spend those paths, Qaspa cannot honestly claim that **all spendable funds on the network** are post-quantum protected. It can only claim that the new `PubKeyMLDSAHash` outputs are PQ-protected.
 
@@ -741,3 +740,5 @@ Two policy choices:
 - The Explorer and wallet must clearly label legacy/classical outputs.
 
 **Recommendation:** A, given the project's stated mandatory PQ objective. But it affects multisig, generic script, address compatibility and possibly upstream transaction tooling, so it must be explicitly approved before the consensus policy is frozen.
+
+**Final rule:** do not call the v1 design implemented or audited until the 37-byte script, real ML-DSA spend, exact fee/mass, coinbase payout, wallet restore, pool payout and multi-node E2E all pass and an independent cryptographic reviewer approves the construction..
