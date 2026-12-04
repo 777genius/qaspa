@@ -969,3 +969,28 @@ The upstream pre/post limit switch is not just a constant update. It changes par
 
 - 77 of 369 commit rows now have explicit reviewed status, disposition and evidence (64 upstream, 13 Qaspa).
 - 292 rows remain unreviewed.
+
+## 42. Eleventh bounded upstream review batch: DB versioning, SMT IBD, SeqCommit context and relay policy
+
+Six additional upstream commits were inspected at patch level and assigned explicit dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `44ffdd25` — consensus DB meta version | Bumps upstream package versions and consensus DB metadata version 6→7 without a manual data rewrite | Do not copy the version number. Compare persisted schemas and test old DB reopen, interrupted upgrade, rollback and mixed-version startup against Qaspa's own DB versioning |
+| `97415b68` — pre-Toccata no-op IBD SMT flag | Sets `pruning_smt_stable` on pre-Toccata no-op IBD branches where the flag could otherwise remain false | Defer with a persistent Qaspa SMT-stability flag, DB migration and UTXO-implies-SMT invariant; test no-op sync, restart and resume |
+| `7a582973` — SeqCommit validation contexts | Changes SeqCommit context to the selected parent across template validation, virtual UTXO replay and pruning-point chain qualification; adds mainnet-specific pruning proof behavior | Defer with covenant/SeqCommit activation and full old/new chain replay vectors; this changes consensus validity and chain-segment import semantics |
+| `ee018ee6` — pre-Toccata P2P relay fee | Allows low-priority P2P transactions to use the legacy fee before activation, keeps RPC/high-priority fee rules, and changes P2P TTL from 60 seconds to 24 hours | Do not copy upstream fee, priority or TTL constants; define Qaspa peer-vs-RPC relay policy and economics with its own activation |
+| `592aef59` — CHECKSIGFROMSTACK opcodes | Adds covenant-gated Schnorr/ECDSA stack-message signature opcodes at `0xd7`/`0xd8` and changes NULLFAIL/error behavior and covenant script vectors | Defer with versioned opcode map and script activation; test message-hash domain, legacy replay and no collision with Qaspa ML-DSA opcodes |
+| `366e8379` — non-minimal IF/NOTIF booleans | Allows non-minimal boolean encoding in `OP_IF`/`OP_NOTIF` only under covenant flags, changing stack conversion and error behavior | Defer with script-version activation; preserve pre-activation behavior and add old/new script replay and malleability vectors |
+
+### Consensus and relay implications
+
+- The SMT flag correction is not a standalone IBD line change: it depends on a persisted DB field, upgrade ordering and the state invariant linking UTXO and SMT stability.
+- SeqCommit's selected-parent context is non-monotonic with DAA/blue-score progression. It must be consistent in block-template validation, virtual UTXO replay, pruning-point verification and imported chain segments; a context mismatch can make a transaction valid in one path and invalid in another.
+- The P2P legacy-fee exception deliberately distinguishes relay provenance and activation state. Qaspa must not inherit this temporary transition policy or 24-hour TTL without its own release-upgrade plan and DoS/eviction analysis.
+- `CHECKSIGFROMSTACK` and non-minimal IF/NOTIF are covenant-gated script semantic changes. Their byte values and behavior must be frozen together with Qaspa's script version, ML-DSA opcode map, NULLFAIL rules and activation schedule.
+
+### Updated commit ledger progress
+
+- 83 of 369 commit rows now have explicit reviewed status, disposition and evidence (70 upstream, 13 Qaspa).
+- 286 rows remain unreviewed.
