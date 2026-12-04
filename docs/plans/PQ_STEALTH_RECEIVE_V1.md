@@ -862,9 +862,12 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
    - Recommended: clearly segregate legacy PubKey/Schnorr/ECDSA and script-v16 stealth from PQ-protected outputs; do not advertise those outputs as quantum-resistant. Decide whether mainnet permits legacy spends at all.
    - Alternative: enforce PQ-only spends for every ordinary output type from Genesis, which is a larger compatibility break and needs a clear policy for multisig, script hash and existing test assets.
 
-6. **Sighash domain separation**
-   - Recommended: keep the current transaction sighash fields only if independent review confirms the previous ScriptPublicKey/version and all relevant transaction context are committed; add a dedicated ML-DSA domain if review requires it.
-   - Alternative: define a dedicated `calc_mldsa_signature_hash` with explicit Qaspa/ML-DSA domain tag before Genesis, requiring coordinated signer/verifier/vector changes.
+6. **Sighash domain separation — mandatory before independent Genesis**
+   - The current `calc_schnorr_signature_hash` implementation serializes transaction context (including the previous ScriptPublicKey/version and amount) into the generic `TransactionSigningHash`, but it does not bind a unique Qaspa chain identifier or an ML-DSA-specific signature domain.
+   - **Required v1 rule:** define a versioned Qaspa transaction-signing domain that commits to a unique immutable chain ID (not merely the HRP or network label), the signature algorithm/suite (ML-DSA-44), the sighash version/type, and the existing transaction/input context. The chain ID must be part of the actual signed preimage and independently checked by every verifier; metadata-only separation is insufficient.
+   - Apply the same canonical preimage in wallet signer, consensus verifier, PSKT/offline signing and any service-side signer. Publish cross-language known-answer vectors.
+   - Add replay tests proving that an otherwise byte-identical transaction signed for Qaspa is rejected on Kaspa and on a second Qaspa network with a different chain ID; also test that changing the suite/domain/version invalidates the signature.
+   - Do not reuse the legacy generic sighash unchanged for Genesis merely because the previous script and amount are committed. This is a consensus-format change and must be frozen before genesis parameters are generated.
 
 
 ### Standard PQ transaction input count — policy/performance decision
