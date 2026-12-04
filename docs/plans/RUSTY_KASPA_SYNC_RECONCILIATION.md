@@ -777,3 +777,27 @@ Before calling the wallet ready for Genesis v1 PQ receive/spend, one coherent E2
 - The 141-path overlap ledger now stands at 26 reviewed / 115 unreviewed.
 - The separate non-overlap source-review sidecar contains 3 reviewed wallet paths (2 upstream-only deltas and 1 Qaspa-only delta).
 - These sidecar reviews do not inflate the 59/369 commit ledger count or the 25/141 overlap count.
+
+
+## 34. Sixth source-level overlap batch: WASM addresses, ScriptBuilder, wRPC lifecycle and covenant index
+
+Five more overlap paths were inspected at both pinned baseline refs and assigned dispositions:
+
+| Path | Source-confirmed difference | Safe disposition |
+|---|---|---|
+| `crypto/addresses/src/wasm.rs` | Qaspa adds fallible `Result` constructor/setPrefix, `toStringQaspa` aliases and rejects stealth-prefix/version mismatches; upstream panics on invalid constructor/prefix and has no Qaspa aliases | Preserve typed JS errors and alias round trips; add network-bound decode vectors for the new Qaspa key-hash address |
+| `crypto/txscript/src/script_builder.rs` | Qaspa uses static script/element limits; upstream adds `EngineFlags` storage and an explicit `add_data_with_push_opcode` API | Preserve Qaspa's 2,500-byte element policy until a versioned activation is approved; port explicit push encoding only with byte-for-byte script vectors and full opcode-map review |
+| `rpc/wrpc/server/src/service.rs` | Qaspa logs bind/listen errors in a detached task; upstream panics on them | Neither is a sufficient readiness contract. Qaspa can remain apparently started while the socket failed to bind; upstream can crash the process. Add a typed serve result/health state and make the service supervisor fail readiness on bind/listen failure |
+| `rpc/wrpc/client/src/client.rs` | Qaspa returns typed `WebSocketError` for missing resolver NetworkId/configuration; upstream panics | Preserve fallible errors; test missing URL, missing NetworkId, resolver failure, reconnect and network mismatch |
+| `indexes/utxoindex/src/index.rs` | Qaspa indexes script-version UTXOs; upstream adds optional covenant-index startup migration, per-update diffs/tips and resync persistence | Keep covenant indexing opt-in until DB migration, crash interruption, independent reset, tip consistency, reorg and restart E2E pass |
+
+### wRPC server lifecycle readiness gap
+
+The Qaspa wRPC `serve()` method spawns a detached task. A bind or listen failure is logged, but the `AsyncService::start` future continues waiting for the shutdown signal and does not receive the server task's failure. That means the service supervisor can believe the service is running when no wRPC listener is available. Upstream currently panics on bind/listen errors, which surfaces failure but is too coarse as a lifecycle contract.
+
+Required behavior: return or publish a typed startup/serve result, propagate bind/listen failure to service readiness and shutdown, and test port-in-use, invalid bind address, unexpected listener termination and graceful shutdown. The RPC cursor allocation bound in §25 remains an independent P1 request-decoder gate.
+
+### Updated overlap progress
+
+- 31 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 110 overlap paths remain `NOT_REVIEWED`.
