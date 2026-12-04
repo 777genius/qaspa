@@ -44,10 +44,13 @@ REST API (Go version declared in `services/api/go.mod`):
 ```sh
 cd services/api
 make test-unit
+make test-e2e  # requires Docker; Testcontainers PostgreSQL
 make build
 ```
 
-Short API tests skip database/infrastructure integration tests. Configure the
+`make test-unit` uses short mode and skips database-backed E2E tests.
+`make test-e2e` runs the Testcontainers-backed HTTP handler/repository path
+against real PostgreSQL, but does not launch `cmd/api` or Kaspad. Configure the
 component's environment before starting the API against a local database/node.
 
 Indexer parser tests (Python 3.11, in an isolated virtual environment):
@@ -96,17 +99,20 @@ the restored layout and its current qualification limits.
 | --- | --- | --- |
 | Core `Tests` | Existing core checks, tests, lints, WASM and release builds | Skips changes confined to `services/**` and this guide; core changes keep all existing jobs |
 | Services explorer | Unit tests, typecheck, application build | No live API or browser E2E qualification |
-| Services API | Short race-enabled tests and binary build | Infrastructure integration tests excluded by short mode |
+| Services API | Short race-enabled unit tests, Testcontainers-backed handler → use case → repository → PostgreSQL E2E, and binary build | Does not start the API process or connect to Kaspad; not node-to-Explorer E2E |
 | Services Python | Indexer parser tests; socket syntax compilation | Socket has no restored automated behavioral test suite |
 | Services faucet (manual) | Rust library unit tests | Not automatic; integration and payout readiness unqualified |
 | Services pool (manual) | Local SDK build, pool build, unit tests | Not automatic; known target formula failures are not suppressed; no live mining/payment E2E |
 
-The new service workflows have read-only repository permissions and do not deploy.
+The service workflows have read-only repository permissions and do not deploy.
 Nested component `.github/workflows/` files are preserved historical source;
 GitHub only executes workflows under the repository-root `.github/workflows/`.
-Full-stack E2E remains a manual local development procedure, not an automatic
-release gate. A successful component build or test run is not a mainnet release
-qualification.
+A dedicated `Services Explorer Full-Stack E2E` workflow now starts the local
+devnet and miners, then runs the pytest harness across indexer → PostgreSQL →
+REST API. This is separate from the API's Testcontainers handler-level tests.
+It does not yet exercise browser UI flows, PQ invoice creation/receipt/spend,
+coinbase maturity, or multi-node reorg recovery. Passing these workflows is not
+mainnet release qualification.
 
 ## Source preservation and provenance
 
