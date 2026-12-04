@@ -1,0 +1,180 @@
+# Reconciliation addendum — Rusty Kaspa sync plan and Genesis v1 PQ receive proposal
+
+**Status:** planning reconciliation only. This document does not approve a Genesis design, implement protocol behavior, or claim production readiness.
+
+**Parent plan:** [RUSTY_KASPA_FULL_SYNC_PLAN.md](./RUSTY_KASPA_FULL_SYNC_PLAN.md)  
+**Related design proposal:** [PR #19 — Genesis v1 PQ one-time receive invoices](https://github.com/qaspa-org/qaspa/pull/19)  
+**Related audit:** [PR #16 — Qaspa MVP, post-quantum security and launch audit](https://github.com/qaspa-org/qaspa/pull/16)  
+**Baseline at reconciliation:** Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`; Rusty Kaspa master `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`; sync-plan HEAD at time of review `084be66c12e159b7c6d8226b962198a2a66e9ea9`; PR #19 HEAD `016a582221f1162714abb23f4a0efa8365a4bdd1`.
+
+## 1. Why this addendum exists
+
+The main sync plan and PR #19 answer related but different questions:
+
+- The main plan governs safe technical synchronization of the Qaspa fork with Rusty Kaspa.
+- PR #16 records current MVP/security blockers and launch qualification requirements.
+- PR #19 proposes a compact post-quantum one-time receive invoice design and contains a test-only VM proof of concept.
+
+The proposal in PR #19 materially refines the earlier assumption that a PQ payment necessarily needs a direct ML-DSA public-key output script. A 32-byte public-key commitment and a 37-byte output script may avoid placing the full public key in the output. That is a promising design candidate, **not yet a qualified end-to-end payment path**.
+
+These documents must be read together, but their status must not be conflated. A Draft design proposal does not silently amend consensus, authorize a Genesis choice, or establish implementation correctness.
+
+## 2. Reconciled technical facts and non-equivalences
+
+### 2.1 Direct ML-DSA output vs key-hash invoice output
+
+Keep the two formats distinct in every estimate and test:
+
+- Existing direct ML-DSA public-key output path: the public key is carried in the output script; PR #16/18 identify an approximately 1,316-byte public-key script and the current 150-byte coinbase miner-script bound as incompatible.
+- PR #19 candidate: a 32-byte BLAKE2b-256 commitment to a canonical ML-DSA public key in a proposed address version and a 37-byte output script; the public key is revealed in the spending witness.
+- PR #19 reports a 3,739-byte canonical scriptSig/witness payload for the candidate spend, against a current 2,500-byte standard mempool scriptSig cap. Its proposed 4,000-byte standard cap is a candidate requiring consensus/mempool policy review and boundary/DoS tests; it is not an accepted parameter.
+- The approximately 2,420-byte ML-DSA signature component cited in the main plan is not interchangeable with the complete 3,739-byte spending scriptSig. Keep signature bytes, public-key bytes, pushdata framing, scriptSig length, transaction serialized size, and mass as separate measured quantities.
+
+**Required reconciliation:** do not treat the 37-byte output as solving the coinbase issue until a real miner/coinbase construction path creates that output, the node accepts it, the reward matures, the wallet discovers it, and the owner can spend it. The compact output may remove the oversized-output-script problem, but does not by itself solve witness relay, mass, wallet signing, coinbase construction, or consensus policy.
+
+### 2.2 Mempool relay and resource accounting
+
+PR #19 identifies these current candidate constraints:
+
+- complete canonical scriptSig: 3,739 bytes;
+- current standard mempool scriptSig cap: 2,500 bytes;
+- proposed standard cap: 4,000 bytes, preserving the 2,500-byte per-element cap;
+- current transient factor: 4 and standard mass cap: 100,000; its estimate is about six PQ inputs per standard transaction, with seven exceeding the transient cap before overhead;
+- current `mass_per_sig_op=800` needs calibration against real ML-DSA verification cost on minimum supported hardware.
+
+Do not simply raise limits. Before selecting values, measure actual encoded transactions for every supported input count and output mix; prove policy/consensus consistency; test exact below/at/above boundaries; benchmark uncached verification on minimum hardware; and run adversarial resource/DoS tests. A mempool-standardness change is not a substitute for consensus validation.
+
+### 2.3 Wallet and key lifecycle
+
+PR #18 and #19 agree that a VM opcode test is not a wallet. The ordinary native transaction signer still uses the Schnorr path, and wallet mass/dust estimates assume 66-byte signatures and 148-byte typical P2PK input cost.
+
+A production PQ path must include, as one vertical slice:
+
+1. first-class PQ spend account and validated address construction/parsing;
+2. encrypted authenticated key persistence, backup, restore and wrong-password/tamper handling;
+3. key-hash-to-keypair lookup and script-aware UTXO discovery;
+4. explicit ML-DSA signer dispatch and hard failure on any classical fallback;
+5. correct sighash, signature encoding and witness construction;
+6. signer/output-aware fee, mass, dust and coin-selection estimates;
+7. actual coinbase/miner reward funding and maturity;
+8. CLI send, node submission, peer propagation, confirmation and balance checks;
+9. restore into a clean profile and spend again;
+10. explicit negative tests for wrong key, malformed witness, corrupted signature, unsupported suite, missing key and attempted downgrade.
+
+The current wrapper findings also remain gates: secret-key Clone/Serialize exposure, temporary buffer wiping, key-generation error-path wiping, and enabling/verifying the upstream `ml-dsa/zeroize` feature. A stable ML-DSA dependency migration must reconcile the `signature` crate trait version and must not be a blind version bump.
+
+### 2.4 Signing domain and cryptographic suite
+
+PR #19 adds important requirements that the main sync plan must carry into the implementation campaign:
+
+- use a Qaspa-specific, versioned signing domain;
+- bind signatures to immutable Qaspa chain identity, ML-DSA suite, sighash version/type and transaction/input context;
+- use a fixed non-empty FIPS 204 context;
+- use hedged signing with fresh randomness and fail closed if the required RNG is unavailable;
+- test that repeated signatures for the same key/message are not identical under the selected hedged mode and that both verify;
+- qualify the RBG strength and platform behavior; PR #19 describes 192-bit strength as recommended for the ML-DSA-44 Category 2 target, with 128-bit minimum;
+- review the BLAKE2b-256 public-key commitment separately for quantum preimage/second-preimage and substitution properties. Do not assign it an ML-DSA NIST category;
+- measure uncached ML-DSA verification cost and set sigop mass from evidence.
+
+The current test-only PoC is explicitly a legacy deterministic/empty-context VM harness. It proves stack/opcode behavior for its tested cases only; it does not validate the final signing contract.
+
+### 2.5 Privacy claims
+
+The proposed invoice model offers receiver unlinkability against chain-only observers under its stated assumptions. It does **not** provide full transaction anonymity:
+
+- the payer knows the invoice;
+- amounts, transaction graph, timing and network metadata remain public;
+- co-spending multiple invoice outputs can create common-input linkage;
+- “one-time” is an issuance/wallet/pool policy, not a consensus-enforced one-use property; reusing the same key-hash script can create linked outputs;
+- optional amount, expiry and label fields are payer-side metadata unless a separately authenticated request format is designed;
+- existing secp256k1 ECDH/Schnorr stealth and ML-DSA-master-to-Schnorr delegation remain classical spend paths and must not be represented as PQ-safe.
+
+Do not describe this proposal as a reusable static stealth address or complete privacy system.
+
+## 3. Owner decisions — explicit gates, not inferred defaults
+
+The implementation plan must stop before Genesis/protocol freeze until the owner records decisions on:
+
+| Decision | Candidate(s) / required evidence |
+|---|---|
+| Mainnet spend policy | Strict PQ-only vs explicitly scoped Mixed policy; define every allowed spendable output and any permitted unspendable data output |
+| Chain identity | Dedicated immutable 32-byte chain ID vs derivation from final genesis hash; define dependency order and cross-chain replay vectors |
+| ML-DSA suite | ML-DSA-44 proposal vs alternatives; benchmark size, verification cost, RBG and implementation maturity |
+| Public-key commitment | BLAKE2b-256 candidate; independent quantum second-preimage/substitution analysis and domain separation |
+| Signing mode/context | Final versioned Qaspa domain, non-empty FIPS 204 context, hedged signing and RNG qualification |
+| Key lifecycle | Random encrypted per-invoice keys vs domain-separated indexed derivation; crash-safe counters, backup and restore |
+| Receive format | Strictly parsed `qaspa:` URI after network identity is fixed vs address-only v1 with metadata deferred |
+| Genesis lineage | Fresh genesis vs imported state snapshot; account for legacy UTXOs under the chosen PQ policy |
+| Coinbase/payout | Demonstrated miner/pool invoice output path; no assumption that the VM PoC proves reward spendability |
+| Mempool limits | Measured scriptSig/element limits, transaction mass and sigop cost; no unbenchmarked 4,000-byte cap |
+| Privacy scope | Exact receiver-unlinkability threat model and explicit exclusions |
+
+Recommendations in PR #19 remain proposals until these decisions are recorded. A default in a design document is not owner approval.
+
+## 4. Required integration into the Rusty Kaspa synchronization sequence
+
+The sync implementation should use this dependency order:
+
+1. **Baseline/recovery:** refresh both refs, branches, tags, PRs, source bundles and local ignored service repositories; rebuild all inventories if either baseline moves.
+2. **Fork invariants:** freeze a written Qaspa network/economics/PQ policy decision record before touching consensus-sensitive code.
+3. **Upstream patch classification:** review every commit and merge parent in the 172/197 ledger; classify PORT / ADAPT / SKIP / DEFER with patch evidence, callers, tests and reason. Inventory completeness is not semantic review.
+4. **Overlap reconciliation:** review all 141 shared paths and cross-path API/type/serialization dependencies. Do not equate same-path overlap with a textual conflict, or different-path changes with independence.
+5. **Bounded non-consensus hardening:** port/adapt independently proven arithmetic, resource bounds, mempool admission and metrics fixes with regression tests, without changing Qaspa consensus parameters.
+6. **PQ protocol design freeze:** resolve the owner decisions above and obtain independent cryptographic/protocol review before assigning final opcode, address version, chain ID, context, key lifecycle or Genesis semantics.
+7. **Consensus and network identity:** implement the approved Qaspa-specific network identity/genesis/activation policy as a separately reviewed migration, with serialization and cross-version vectors.
+8. **Wallet/coinbase vertical slice:** implement and test the complete miner reward → maturity → PQ wallet receive → spend → peer propagation → confirmation → restore/spend path.
+9. **Services integration:** qualify Explorer, API, indexer, socket, pool and faucet against the frozen transaction/address/network contracts; remove or explicitly reject classical fallback where policy requires.
+10. **Full migration qualification:** run differential consensus tests, replay/reorg/IBD/pruning/recovery tests, legacy compatibility tests where applicable, performance/DoS tests, multi-node E2E and independent review.
+11. **Release gate:** only after all mandatory checks and owner decisions are satisfied; a green documentation CI is not a release or mainnet-readiness signal.
+
+The migration must remain one controlled integration campaign in the Qaspa repository, with bounded work packages and a single implementation PR where practical. Do not create a second implementation stream for the same consensus ownership.
+
+## 5. What is proven now vs what is not
+
+### Proven at the reviewed refs
+
+- Qaspa master and Rusty Kaspa master still match the refs recorded in the inventory README at this reconciliation.
+- PR #18 is a documentation/inventory-only Draft with six changed files; no runtime or consensus changes are in its diff.
+- PR #17 is merged at Qaspa master and restored the services tree.
+- PR #16 remains a separate open audit; its base predates PR #17, so revalidate its source evidence against current master before implementation.
+- PR #19 is a separate Draft proposal with a test-only VM proof of concept and 15 changed files; it explicitly disclaims full mempool, wallet, coinbase, multi-node and production proof.
+- The main inventory records 669 upstream paths, 2,475 Qaspa paths, 141 shared paths and 369 commit rows for its exact baseline refs.
+
+### Not proven
+
+- Semantic review of all 369 commits and all 141 overlaps.
+- Current production-ready PQ receive/send or miner payout.
+- Full consensus/mempool acceptance of the PR #19 candidate.
+- Wallet key lifecycle, normal CLI signing, fees/mass/dust correctness or peer propagation.
+- Final Qaspa network identity, Genesis lineage, PQ policy or activation parameters.
+- Cryptographic approval of the commitment, signing domain, RNG, ML-DSA dependency or opcode.
+- Full ASIC, pool payout, faucet, explorer and service qualification.
+- Mainnet safety or launch readiness.
+
+## 6. Acceptance criteria for declaring the plan execution-ready
+
+The plan is execution-ready only when:
+
+- all baselines and generated inventories are reproducible;
+- each upstream commit/merge parent has a review disposition, or an explicit bounded rule explains why a class is deferred to a named phase;
+- each of the 141 overlaps has an owner-neutral reconciliation instruction or a verified “no semantic coupling” reason;
+- all Qaspa-only changes and restored services have preservation/consumer checks;
+- every consensus-sensitive owner decision is marked DECIDED or explicitly blocks the dependent phase;
+- every P0/P1 risk maps to a source location, an implementation task, a regression/E2E test and a release gate;
+- the PQ one-time invoice proposal is integrated as a candidate design without being treated as approved or implemented;
+- phase entry/exit criteria, rollback, data compatibility and evidence artifacts are unambiguous;
+- independent reviewers can trace each important recommendation to pinned source evidence.
+
+A document can be execution-ready while some design decisions remain unresolved **only if** the dependent work is explicitly gated and no implementation phase is allowed to guess those decisions. “All details known” does not mean cryptographic or economic choices can be made without owner approval or independent review.
+
+## 7. Current PR validation snapshot
+
+At the time of this reconciliation:
+
+- PR #18 HEAD: `084be66c12e159b7c6d8226b962198a2a66e9ea9`.
+- PR #18 workflow run `47405924427`: all eight jobs were queued at the last observed check; no PASS/FAIL is claimed.
+- PR #18 had no submitted independent review and no review threads at the last observed check.
+- PR #19 HEAD: `016a582221f1162714abb23f4a0efa8365a4bdd1`; it was Draft, with no submitted review or review threads at the last observed check.
+- These are point-in-time observations. Re-fetch PR heads, reviews and workflow runs before marking this addendum or the parent plan complete.
+
+No code implementation, Genesis decision, consensus change, merge or mainnet qualification is performed by this addendum.
