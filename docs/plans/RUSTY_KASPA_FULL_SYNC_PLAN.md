@@ -6314,12 +6314,12 @@ Source:
 - `wallet/core/src/tx/mass.rs`, blob `973537330d4a1a3dcae1609214f4e35921637b2e`, Qaspa `d32b0316`.
 
 Confirmed code:
-- `SIGNATURE_SIZE = 1 + 64 + 1` at line 13: one push opcode + 64-byte signature + one sighash byte.
-- `is_transaction_output_dust()` adds a fixed `148` bytes to output size at line 91; its comments explain this is a typical P2PK input estimate.
-- `STANDARD_OUTPUT_SIZE_PLUS_INPUT_SIZE` also adds 148 bytes at line 114.
-- `calc_compute_mass_for_signature()` multiplies the fixed `SIGNATURE_SIZE` by `mass_per_tx_byte` and minimum signatures at line 274.
-- `calc_signature_compute_mass_for_inputs()` uses the same fixed size for every input at line 278.
-- Unsigned transaction mass adds this estimated signature cost to the serialized unsigned transaction at lines 286–290.
+- `SIGNATURE_SIZE = 1 + 64 + 1` at line 16: one push opcode + 64-byte signature + one sighash byte.
+- `is_transaction_output_dust()` adds a fixed `148` bytes to output size at line 85; its comments explain this is a typical P2PK input estimate.
+- `STANDARD_OUTPUT_SIZE_PLUS_INPUT_SIZE` also adds 148 bytes at line 112.
+- `calc_compute_mass_for_signature()` multiplies the fixed `SIGNATURE_SIZE` by `mass_per_tx_byte` and minimum signatures at line 273.
+- `calc_signature_compute_mass_for_inputs()` uses the same fixed size for every input at line 277.
+- Unsigned transaction mass adds this estimated signature cost to the serialized unsigned transaction at lines 285–287.
 
 **Impact:** the current wallet's unsigned mass and dust/coin-selection assumptions are Schnorr/P2PK-shaped. A 2,420-byte ML-DSA signature script cannot be represented by the fixed 66-byte signature estimate. The Qaspa consensus test correctly includes a 2,424-byte ML-DSA signature script in the signed transaction, but that does not make the wallet's unsigned estimate PQ-aware.
 
