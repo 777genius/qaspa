@@ -30,7 +30,8 @@ Qaspa остаётся самостоятельной сетью и продук
 ### Связанные документы — читать вместе с этим планом
 
 - [Сверка миграционного плана с актуальным PQ invoice proposal и MVP audit](./RUSTY_KASPA_SYNC_RECONCILIATION.md) — текущие source-level уточнения, расхождения, review ledger progress и явные owner gates.
-- [Qaspa MVP/security/launch audit — PR #16](https://github.com/qaspa-org/qaspa/pull/16) — исходные риски текущего MVP; повторно проверять каждое доказательство на baseline реализации.
+- [Current-master MVP/security/launch audit and API security fix — PR #20](https://github.com/qaspa-org/qaspa/pull/20) — актуальный аудит restored services и исправление IP spoofing в API; все остальные readiness gates остаются отдельными.
+- [Historical MVP/security audit — PR #16](https://github.com/qaspa-org/qaspa/pull/16) — закрыт без merge на старой базе; использовать как историческое evidence, а не как актуальную реализацию.
 - [Genesis v1 PQ one-time receive proposal — PR #19](https://github.com/qaspa-org/qaspa/pull/19) — отдельный кандидат дизайна, не утверждённая или production-qualified реализация.
 - [Machine-readable source inventory](./sync-inventory/README.md) — pinned refs, полные tree manifests, commit ledger и overlap review ledger.
 
