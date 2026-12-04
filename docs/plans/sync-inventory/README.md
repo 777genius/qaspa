@@ -17,7 +17,7 @@ This is a machine-generated, source-tree snapshot manifest for migration plannin
 - [Full synchronization plan](../RUSTY_KASPA_FULL_SYNC_PLAN.md)
 - [Reconciliation addendum for PR #16 and PR #19](../RUSTY_KASPA_SYNC_RECONCILIATION.md)
 
-The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a candidate design, not an approved or production-qualified payment path. It reconciles script/output/witness sizes, mempool and mass constraints, key lifecycle, signing domain, privacy limits and owner decision gates.
+The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a candidate design, not an approved or production-qualified payment path. It reconciles script/output/witness sizes, mempool and mass constraints, key lifecycle, signing domain, privacy limits and owner decision gates. It also records PR #20's current-master API security fix and the second Chi XFF advisory that made v5.3.0 insufficient; PR #20 now targets v5.5.0 with a direct-peer spoof regression test.
 
 ## Inventory files
 
@@ -48,3 +48,5 @@ The first overlap review batch is recorded in the reconciliation addendum §17. 
 The second overlap review batch also identified a concrete opcode-map collision: Qaspa currently has `0xc4` unused, while upstream Toccata assigns `0xc4` to `OpTxPayloadLen`. Do not use `0xc4` for the proposed Qaspa context-aware ML-DSA opcode without a collision-free/versioned design; see reconciliation addendum §18.
 
 The third overlap batch also reviews transaction-version validation, lane-gas block accounting, Qaspa's direct ML-DSA script template, canonical Bech32 validation and the Qaspa wallet generator's classical stealth/mass divergence; see reconciliation addendum §19.
+
+Related service security work: [PR #20 — secure API rate limiting and update MVP security audit](https://github.com/qaspa-org/qaspa/pull/20). PR #16 is closed without merge and remains historical audit evidence; PR #20 is its current-master replacement.
