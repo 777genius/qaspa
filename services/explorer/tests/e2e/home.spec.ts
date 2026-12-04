@@ -84,7 +84,7 @@ test.describe('Home Page', () => {
     let receivedBlockHash: string | null = null;
 
     page.on('websocket', (socket) => {
-      if (!socket.url().includes(':8081/ws/socket.io')) return;
+      if (!socket.url().includes(':8082/ws/socket.io')) return;
 
       socket.on('framereceived', (frame) => {
         const raw = String(frame);
