@@ -22,6 +22,6 @@ EXPOSE 8081
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8081/')" || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8081/health')" || exit 1
 
 CMD ["gunicorn", "-b", "0.0.0.0:8081", "-w", "1", "-k", "uvicorn.workers.UvicornWorker", "main:app", "--timeout", "120"]
