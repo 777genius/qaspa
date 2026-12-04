@@ -42,7 +42,11 @@ async def _wait_for_new_block(
         last_node_count = int(node_dag["block_count"])
         last_daa = int(node_dag["virtual_daa_score"])
         last_indexed_count = int(api_info["blockCount"])
-        sink_is_indexed = node_dag["sink_hash"] in set(api_info.get("tipHashes", []))
+        try:
+            sink_block = await api.get_block(node_dag["sink_hash"])
+            sink_is_indexed = sink_block.get("verboseData", {}).get("hash") == node_dag["sink_hash"]
+        except QaspaAPIClient.NotFoundError:
+            sink_is_indexed = False
         if (
             last_node_count > initial_node_count
             and last_indexed_count > initial_indexed_count
