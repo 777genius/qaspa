@@ -238,36 +238,30 @@ pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
 pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlDsaKeypair {
     let seed_bytes = Zeroizing::new(*seed);
 
-    // Avoid ml_dsa::KeyPair::from_seed here: the rc.7 KeyPair retains an
-    // additional raw seed field without ZeroizeOnDrop. Construct the
-    // zeroizing SigningKey directly, then derive the public key from it.
     let (pk, sk) = match level {
         MlDsaLevel::Level2 => {
-            let signing_key =
-                ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed((&*seed_bytes).into());
-            let pk_encoded = signing_key.verifying_key().encode();
+            let keypair = ml_dsa::MlDsa44::from_seed((&*seed_bytes).into());
+            let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
-            let mut sk_encoded = signing_key.to_expanded();
+            let mut sk_encoded = keypair.signing_key().to_expanded();
             let secret_key = sk_encoded[..].to_vec();
             sk_encoded.zeroize();
             (pk_encoded[..].to_vec(), secret_key)
         }
         MlDsaLevel::Level3 => {
-            let signing_key =
-                ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed((&*seed_bytes).into());
-            let pk_encoded = signing_key.verifying_key().encode();
+            let keypair = ml_dsa::MlDsa65::from_seed((&*seed_bytes).into());
+            let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
-            let mut sk_encoded = signing_key.to_expanded();
+            let mut sk_encoded = keypair.signing_key().to_expanded();
             let secret_key = sk_encoded[..].to_vec();
             sk_encoded.zeroize();
             (pk_encoded[..].to_vec(), secret_key)
         }
         MlDsaLevel::Level5 => {
-            let signing_key =
-                ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed((&*seed_bytes).into());
-            let pk_encoded = signing_key.verifying_key().encode();
+            let keypair = ml_dsa::MlDsa87::from_seed((&*seed_bytes).into());
+            let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
-            let mut sk_encoded = signing_key.to_expanded();
+            let mut sk_encoded = keypair.signing_key().to_expanded();
             let secret_key = sk_encoded[..].to_vec();
             sk_encoded.zeroize();
             (pk_encoded[..].to_vec(), secret_key)
