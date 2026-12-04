@@ -28,6 +28,7 @@ async def test_block_count_matches_db(
     api_count = int(api_info["blockCount"])
     db_count = int(await db.fetchval("SELECT COUNT(*) FROM blocks") or 0)
     node_count = int(node_dag["block_count"])
+    api_tips = set(api_info.get("tipHashes", []))
 
     assert api_count == db_count, (
         f"API/DB indexed count mismatch: API={api_count}, DB={db_count}"
@@ -35,6 +36,10 @@ async def test_block_count_matches_db(
     assert 0 <= node_count - db_count <= 10, (
         f"Live node/indexer lag outside the 10-block E2E bound: "
         f"node={node_count}, indexed DB={db_count}"
+    )
+    assert node_dag["sink_hash"] in api_tips, (
+        f"Live node sink is not the API's latest indexed chain block: "
+        f"node sink={node_dag['sink_hash']}, API tips={sorted(api_tips)}"
     )
 
 
@@ -73,7 +78,7 @@ async def test_accepted_transactions_have_accepting_block(db: asyncpg.Pool):
 @pytest.mark.e2e
 async def test_block_data_matches_api(
     api: QaspaAPIClient,
-    testnet,
+    testnet: TestnetClient,
     db: asyncpg.Pool,
     sample_block: dict,
 ):
