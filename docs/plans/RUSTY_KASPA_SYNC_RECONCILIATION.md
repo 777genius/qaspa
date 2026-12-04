@@ -850,3 +850,31 @@ The Qaspa-only `notify/src/notification.rs` delta is separately tracked in `non-
 - 35 of 141 overlap paths have source-level review status and explicit dispositions; 106 remain `NOT_REVIEWED`.
 - The separate non-overlap sidecar now has 4 reviewed paths (3 wallet paths and the Qaspa-only notification test helper).
 - The commit ledger remains 59 of 369 reviewed; these source-path reviews do not change the commit count.
+
+
+## 37. Eighth bounded upstream review batch: SMT IBD/pruning and UTXO API
+
+Five more upstream commits were inspected and assigned explicit dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `3a8e9f00` — UTXO script-key preallocation | Fixes `Vec::with_capacity` to reserve the existing 8-byte script-length prefix in `ScriptPublicKeyBucket` | Qaspa/common-base already encode the length but omit it from capacity. Port this one-line allocation optimization; do not confuse it with the separate unbounded RPC cursor allocation in §25 |
+| `9fd35342` — SMT IBD blue-score correctness | Changes streaming import to persist collapsed leaves/internal branches at their actual lane/max-descendant blue score, rather than one pruning-point blue score | Qaspa baseline has no `consensus/smt-store` streaming-import subsystem. Defer with KIP21/SeqCommit; if adopted, this is a consensus/storage correctness gate with export/import, historical branch-version, pruning and interrupted-IBD vectors |
+| `08d41eb5` — SMT pruning work bound | Bounds per-block SMT pruning work by maximum touched tree depth and changes structural score-index semantics | Defer with the same SMT/SeqCommit store bundle; require adversarial touched-lane sets, pruning time/memory ceilings and restart/reorg tests |
+| `d2901794` — genesis pruning-point anticone guard | Returns an explicit error when local pruning point is genesis before calculating anticone/trusted data | Qaspa has the same method without the guard at `consensus/src/processes/pruning_proof/mod.rs:356–375`. Port this bounded correctness guard and test genesis, insufficient-depth and normal non-genesis cases |
+| `7cc22fea` — DAA-paginated UTXO API | Adds a DAA-score-keyed UTXO index and paginated/cursor API across Rust/gRPC/wRPC/WASM/CLI | Defer as a coherent index/API feature. Its gRPC oneof tags 1120/1121 collide with Qaspa's `ListMldsaDelegations` request/response; renumber/version protobuf first and add stable pagination/reorg/cross-client vectors |
+
+### Distinguish three different UTXO resource issues
+
+The source review now distinguishes:
+1. **Index key capacity:** Qaspa already stores the 8-byte script length in the index key; upstream `3a8e9f00` only fixes the capacity reservation by adding those 8 bytes. This avoids an extra Vec reallocation.
+2. **RPC cursor length:** Qaspa's `RpcScriptVersionCursor::deserialize` still allocates from an untrusted `u32` before enforcing the 46–10,046 byte key bounds. This remains a P1 API hardening gate (§25).
+3. **DAA-paginated index/API:** upstream `7cc22fea` is a new index/query feature, not a fix for either of the above. It also collides with Qaspa's current protobuf tags 1120/1121.
+
+### Confirmed Qaspa genesis pruning-point edge case
+
+At Qaspa master `d32b0316`, `get_pruning_point_anticone_and_trusted_data()` reads the local pruning point and immediately proceeds to cache/depth/anticone handling. Upstream `d2901794` adds an early `pp == genesis_hash` rejection. Qaspa should port this guard as a small consensus correctness fix; do not compute or cache a pruning-point anticone while the local pruning point is genesis.
+
+### Updated ledger progress
+
+- 64 of 369 commit rows now have explicit reviewed status/disposition/evidence (51 upstream, 13 Qaspa); 305 remain unreviewed.
