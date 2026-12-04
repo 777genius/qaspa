@@ -131,6 +131,8 @@ Before Genesis:
 4. Run the test vectors against both signing and consensus verification paths.
 5. Obtain independent cryptographic implementation review/audit; a successful Rust CI build is not an audit.
 6. Enable and verify the ML-DSA dependency's `zeroize` feature. The Qaspa wrapper's `SecretKey` byte vector zeroizes on drop, but the workspace dependency currently does not enable the upstream `ml-dsa/zeroize` feature. Upstream `SigningKey` and `ExpandedSigningKey` zeroize-on-drop implementations are feature-gated; temporary internal key objects used during key generation/signing may otherwise retain secret material in memory. Verify the exact resolved rc7 source and stable replacement, enable the feature, and test/document key zeroization boundaries.
+7. **Use hedged ML-DSA signing, not the current deterministic wrapper path.** Source inspection of `crypto/mldsa/src/sign.rs` shows that `try_sign` calls `signature::Signer::sign` on `SigningKey`. RustCrypto documents this trait implementation as the optional deterministic ML-DSA variant with empty context; Qaspa's own `test_signature_deterministic` explicitly locks in identical signatures for repeated signing of the same message. FIPS 204 specifies hedged signing as the default and permits deterministic signing only as an optional variant; RFC 9882 says deterministic signing SHOULD NOT be used where side-channel or fault attacks are a concern. For transaction spends, implement fresh-randomness hedged signing (e.g. the stable crate's `ExpandedSigningKey::sign_randomized` / `RandomizedSigner` path with a fallible CSPRNG) and propagate RNG failure; do not silently fall back to deterministic signing. Add tests that two signatures for the same message/key differ and both verify, plus RNG-failure handling. Consensus verification remains compatible with both variants.
+8. **Bind the ML-DSA context and chain domain.** FIPS 204 supports an application context of up to 255 bytes. The current Qaspa `try_sign` and `verify` wrappers expose no context parameter and therefore use the empty context. The new protocol should define a fixed versioned context (e.g. `QASPA-TX-MLDSA-V1`) and use the corresponding context-aware signing and verification APIs in wallet and consensus. Keep the immutable chain ID in the canonical transaction-signing message as a separate replay-protection field; the context string is not a replacement for chain-ID binding. Add wrong-context and cross-chain replay vectors. If the selected stable library/API cannot provide the same context-aware behavior in all consensus targets, do not enable a partial implementation.
 
 This is a dependency and assurance gate for every ML-DSA spend, not a feature specific to the new invoice script.
 
@@ -253,18 +255,22 @@ The exact scriptSig encoding must be tested against:
 - mempool standardness;
 - transaction mass.
 
-### 2.6 Sighash
+### 2.6 Sighash and ML-DSA context
 
 The current `OP_CHECKSIGMLDSA` path calls `calc_schnorr_signature_hash` (the function name is inherited/generalized poorly) and includes the previous UTXO ScriptPublicKey version and script in the sighash. Therefore the signature commits to the 37-byte PQ key-hash output script.
 
-Before Genesis freeze:
-- verify the exact sighash fields and all supported sighash modes;
-- verify the previous output script/version is always committed for this spend;
-- verify no `SIGHASH_ANYONECANPAY` or other mode permits changing the committed output context unexpectedly;
-- add cross-output-type tests;
-- consider a dedicated ML-DSA sighash domain if independent cryptographic review requires it. If changed, update wallet signer, consensus verifier, vectors and any offline-signing/PSKT formats together.
+The current PoC deliberately uses this legacy generic sighash only to demonstrate script-VM stack behavior and the existing ML-DSA opcode. It does **not** validate the final Genesis signing domain. The PoC's `try_sign` helper also currently uses deterministic signing with an empty ML-DSA context; neither choice is approved for production transaction signing.
 
-Do not silently change sighash semantics after mainnet Genesis.
+**Mandatory Genesis signing contract:**
+- define a canonical, versioned Qaspa transaction-signing preimage that commits to immutable chain ID, transaction/input context, sighash type/version and the approved algorithm/suite;
+- use a fixed non-empty FIPS 204 ML-DSA context string for the transaction-spend domain, consistently in signing and verification;
+- retain chain ID in the signed message even when an ML-DSA context is used; context alone does not identify the chain's genesis or replay domain;
+- use hedged signing with fresh randomness by default; no deterministic fallback when RNG fails;
+- ensure consensus VM, native wallet, offline/PSKT signing and any other signer verify identical vectors;
+- test wrong context, wrong chain ID, altered suite/domain/version, all sighash modes, cross-output-type spends and replay on another network;
+- verify `SIGHASH_ANYONECANPAY` and other modes do not weaken the intended binding.
+
+Do not silently change sighash, context or domain semantics after mainnet Genesis.
 
 
 The inspected hasher uses the generic `TransactionSigningHash` domain separator, not a Qaspa-specific chain identifier. The message commits to tx version, previous outpoints, sequences, sigop counts, current input outpoint, previous UTXO script/version and amount, current sequence/sigop count, outputs according to sighash mode, lock time, subnetwork, gas, payload hash and hash type. This protects the specific UTXO/script spend context, but does **not** provide cross-chain replay protection by itself. Qaspa's unique chain ID must be bound into the signing hash (or replay must be prevented by a different rigorously specified mechanism) before Genesis, especially if importing any shared UTXO state. Add cross-chain replay vectors for the selected chain-lineage option.
@@ -779,6 +785,9 @@ These findings are from source inspection, not from a compiled implementation of
 
 ## 13. Research references
 
+- FIPS 204, Sections 3.4 and 6.2 — hedged vs deterministic ML-DSA signing and context handling: https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.204.pdf  
+- RFC 9882, Security Considerations — hedged signing and side-channel/fault guidance: https://www.rfc-editor.org/rfc/rfc9882.html  
+- RustCrypto `ml-dsa 0.1.2` `Signer` and `RandomizedSigner` API documentation: https://docs.rs/ml-dsa/0.1.2/ml_dsa/  
 - NIST IR 8547 (October 2026), Transition to Post-Quantum Cryptography Standards: https://csrc.nist.gov/pubs/ir/8547/final  
   Current transition guidance and ML-DSA category/RBG-strength qualification; in particular, ML-DSA-44's category is reduced when the RBG security strength is below 192 bits.  
 - RustCrypto `ml-dsa 0.1.2` API and security warning: https://docs.rs/ml-dsa/0.1.2/ml_dsa/  
