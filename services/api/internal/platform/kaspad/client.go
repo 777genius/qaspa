@@ -17,10 +17,10 @@ import (
 // Client provides access to kaspad RPC.
 // Uses synchronous request-response model: only one RPC call at a time.
 type Client struct {
-	conn   *grpc.ClientConn
-	stream       protowire.RPC_MessageStreamClient
-	streamCancel context.CancelFunc
-	logger       *zap.Logger
+	conn          *grpc.ClientConn
+	stream        protowire.RPC_MessageStreamClient
+	streamCancel  context.CancelFunc
+	logger        *zap.Logger
 
 	mu              sync.Mutex
 	connected       bool
