@@ -954,3 +954,25 @@ The covenant genesis API changes transaction output fields and client serializat
 
 - 71 of 369 commit rows now have explicit reviewed status, disposition and evidence (58 upstream, 13 Qaspa).
 - 298 rows remain unreviewed.
+
+## 41. Tenth bounded upstream review batch: Toccata activation, script limits and header version
+
+Six more upstream commits were inspected at patch level and assigned dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `ae36a941` — consensus-client CovenantBinding | Changes WASM `TransactionOutput` to carry the client-side covenant wrapper and updates numeric/string serialization, wallet `PaymentOutput` and PSKT conversions | Defer with covenant output schema and old/new JSON, Borsh and PSKT compatibility vectors |
+| `d312fd6a` — optional transaction input mass validation | Rejects the inactive mass field only when present and nonzero, tolerating protobuf default-zero values | Defer until Qaspa adopts tx-v1/compute-budget; add absent/zero/nonzero and old-client protobuf vectors |
+| `f1370755` — script pricing benchmarks | Adds a large pricing benchmark corpus, hash opcode pricing and lane limits, and changes resource-meter error semantics | Defer with the versioned resource meter; benchmark Qaspa ML-DSA CPU cost on minimum hardware and do not copy upstream lane constants |
+| `4cf828f9` — activation-aware script constants | Adds pre/post Toccata script/element/opcode limits (10k/520/201 pre vs 1M/1M/1M post), EngineFlags, ScriptBuilder flags and activation-aware validation/resource accounting | Defer as one consensus fork package; preserve Qaspa's current 2,500 element/10,000 script/201-op limits until Qaspa designs its own versioned activation and DoS/CPU benchmarks |
+| `c5cd6be3` — block header version | Adds forked block version 1→2 at Toccata activation and contextual header validation, with a Testnet12 compatibility exception | Defer with Qaspa network activation and historical replay; require old/new peer, reorg and genesis-specific vectors |
+| `439bbf54` — Toccata activation/logger cleanup | Renames `covenants_activation` to `toccata_activation`, adds fork activation logging, gates SMT pruning and changes mainnet startup behavior; also adds `deny_unknown_fields` to config structs | Defer activation/logging/pruning/mainnet behavior as one Qaspa fork decision. Consider strict unknown-field config validation independently after checking existing Qaspa override files and backward compatibility |
+
+### Why script limits must be activated as one package
+
+The upstream pre/post limit switch is not just a constant update. It changes parser push limits, stack growth, opcode count, script-building helpers, runtime script-unit accounting, mempool/standardness assumptions, wallet sizing, script test vectors, block version, IBD and consensus activation. Qaspa also has ML-DSA-specific signature sizes and CPU costs. A blind adoption of the upstream 1,000,000-byte post-fork element/script limits would substantially expand the resource attack surface without proving Qaspa's hardware budget or PQ verification cost.
+
+### Updated commit ledger progress
+
+- 77 of 369 commit rows now have explicit reviewed status, disposition and evidence (64 upstream, 13 Qaspa).
+- 292 rows remain unreviewed.
