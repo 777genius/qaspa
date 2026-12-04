@@ -411,7 +411,11 @@ This must be confirmed with a real coinbase template test using the exact Qaspa 
 
 ### 5.1 Address/script integration
 
-Implementation detail from the current `ScriptClass` enum: it derives Borsh serialization with `repr(u8)` and `borsh(use_discriminant = true)`. When adding `PubKeyMLDSAHash`, **append the new variant after all existing variants** (or assign explicit stable discriminants) so existing `NonStandard`, `PubKey`, `PubKeyECDSA`, `PubKeyMLDSA`, `ScriptHash` and `Stealth` serialized values do not shift. Update `from_script`, the string parser/display, `From<Version>`, `version()`, and exhaustive tests. Add a serialization compatibility test asserting the existing variant bytes remain unchanged.
+Implementation detail from current source: both `Version` and `ScriptClass` use Borsh enum discriminants, so their numeric values are protocol/storage compatibility surfaces.
+
+Current `Version` discriminants are `PubKey=0`, `PubKeyECDSA=1`, `PubKeyMLDSA=2`, `ScriptHash=8`, `Stealth=16`; byte **3 is currently free** for the proposed `PubKeyMLDSAHash`. Current `ScriptClass` discriminants are `NonStandard=0`, `PubKey=1`, `PubKeyECDSA=2`, `PubKeyMLDSA=3`, `ScriptHash=4`, `Stealth=5`. Append `PubKeyMLDSAHash=6`; do not insert/reorder or renumber any existing variant. Add byte-level Borsh compatibility tests for all existing values and the new appended value.
+
+Update `ScriptClass::from_script`, its string parser/display, `From<Version>`, `version()`, and exhaustive tests. Add serialization compatibility tests asserting the existing variant bytes remain unchanged. The current address `Prefix` enum has no Qaspa-specific network identity: `qaspa`, `qaspatest`, `qaspasim` and `qaspadev` are accepted aliases for the inherited Kaspa prefixes, while normal `Display` still emits `kaspa*` (the `to_string_qaspa()` helper is opt-in). This confirms the HRP/chain identity decision below is substantive, not just a UI label.
 
 - Add `Version::PubKeyMLDSAHash` with exact 32-byte payload validation.
 - Update every exhaustive `Version` match: `TryFrom<u8>` (byte 3), `public_key_len()` (32), `Display`, address decoding/encoding, WASM bindings and tests. The current `PAYLOAD_VECTOR_SIZE=1312` already accommodates the 32-byte hash; do not enlarge it.
