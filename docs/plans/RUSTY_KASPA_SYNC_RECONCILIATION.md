@@ -37,12 +37,16 @@ Keep the two formats distinct in every estimate and test:
 PR #19 identifies these current candidate constraints:
 
 - complete canonical scriptSig: 3,739 bytes;
-- current standard mempool scriptSig cap: 2,500 bytes;
-- proposed standard cap: 4,000 bytes, preserving the 2,500-byte per-element cap;
-- current transient factor: 4 and standard mass cap: 100,000; its estimate is about six PQ inputs per standard transaction, with seven exceeding the transient cap before overhead;
+- `MAX_SCRIPT_ELEMENT_SIZE=2,500` is enforced on each pushed opcode element in the generic VM path, not as a blanket 2,500-byte cap on the entire scriptSig;
+- generic scripts are bounded by `MAX_SCRIPTS_SIZE=10,000`, and Qaspa mainnet params set `max_signature_script_len=10,000`;
+- the proposed witness has two pushed elements (ML-DSA-44 signature plus sighash byte: 2,421 bytes; public key: 1,312 bytes). Each is below 2,500, while their complete 3,739-byte scriptSig is below 10,000;
+- the separate whole-scriptSig 2,500-byte check in `execute_stealth_spend` is specific to the legacy version-16 stealth bypass path, not the proposed version-0 key-hash script;
+- current transient factor 4 and standard mass cap 100,000 still require exact transaction/mass qualification; the six-input estimate from PR #19 must be independently reproduced;
 - current `mass_per_sig_op=800` needs calibration against real ML-DSA verification cost on minimum supported hardware.
 
-Do not simply raise limits. Before selecting values, measure actual encoded transactions for every supported input count and output mix; prove policy/consensus consistency; test exact below/at/above boundaries; benchmark uncached verification on minimum hardware; and run adversarial resource/DoS tests. A mempool-standardness change is not a substitute for consensus validation.
+**Correction from direct source inspection at PR #19 HEAD `b21e38f551065b198f2150462c7cb8a389ed874c`:** PR #19's description and PoC comment characterize 2,500 bytes as a whole-scriptSig mempool cap and propose raising it to 4,000. The generic version-0 VM path does not support that characterization. `execute_opcode` applies the 2,500-byte bound to each push element; `execute()` separately applies the 10,000-byte script bound; Qaspa mainnet params set `max_signature_script_len=10,000`. The whole-scriptSig 2,500-byte check occurs in the special legacy stealth-spend path. Therefore the proposed 3,739-byte version-0 scriptSig is not shown to exceed a current 2,500-byte whole-scriptSig limit. The proposed 4,000-byte policy change is **not justified by the cited evidence and must not be adopted without a separately demonstrated limit**.
+
+Do not raise any limit based only on the PR #19 description. Verify the exact consensus and mempool call paths, reproduce the scriptSig and individual push lengths from canonical serialization, test the existing 10,000-byte bounds and per-element boundaries, measure actual transaction mass and sigop cost, and run adversarial resource/DoS tests. Keep the 150-byte coinbase output-script constraint as a separate issue: the compact 37-byte key-hash output may address output length, but its actual coinbase/miner construction and reward-spend path remain unproven.
 
 ### 2.3 Wallet and key lifecycle
 
@@ -190,7 +194,7 @@ The reconciliation is not complete unless the following apparent differences rem
 | PQ payout shape | Earlier direct ML-DSA public-key output and compact commitment/script-hash are discussed as candidates | Concrete 37-byte key-hash invoice output is proposed | Treat PR #19 as the more concrete candidate, not as an accepted replacement. Qualify coinbase creation, relay, wallet receipt and mature spend end-to-end first. |
 | Privacy terminology | Existing stealth path and PQ limitations are covered | One-time invoice with receiver unlinkability is proposed | Do not call the invoice a static stealth address or full anonymity. Keep legacy ECDH/Schnorr stealth explicitly classical/non-PQ-safe. |
 | Spend size | Approximately 2,420-byte ML-DSA signature component appears in the wallet/mass analysis | 3,739-byte complete scriptSig is reported for the invoice spend | Keep each encoded component separately named and measured; never compare one number as though it were the other. |
-| Consensus vs standardness | Main plan separates consensus rules, transaction mass and mempool policy | PR #19 proposes a 4,000-byte standard scriptSig cap | No limit is approved by this proposal. Validate consensus bounds, standardness, per-element caps, mass and sigop cost independently. |
+| ScriptSig limit | Main plan distinguishes script-element and complete-script limits | PR #19 reports a 2,500-byte whole-scriptSig cap and proposes 4,000 | Direct source check shows 2,500 applies to individual push elements in the generic version-0 path; complete scriptSig and params are bounded at 10,000. The 4,000 proposal is not justified by that evidence. Test all actual call paths before any limit change. |
 
 **Required implementation hygiene:** when the selected parameter set or invoice encoding changes, regenerate canonical byte vectors and test fixtures from the implementation; do not hand-edit numeric estimates in isolation. Record the chosen suite, address version, opcode semantics, chain ID, signing context, witness encoding, mass coefficients and mempool limits together in one versioned protocol decision record.
 
@@ -229,3 +233,24 @@ Avoid using the phrase “plan ready” ambiguously:
 - The exact package gate is satisfied; no unresolved P0 dependency is guessed.
 
 Therefore the 369-row ledger being NOT_REVIEWED does not prevent starting Phase 0/1; it prevents declaring the migration's patch selection complete or starting broad porting based on commit titles alone. Likewise, the 141 overlap inventory is a complete locator list, not completed semantic reconciliation.
+
+
+## 11. Critical correction: PR #19's reported 2,500-byte whole-scriptSig cap
+
+A direct source-path check at PR #19 HEAD `b21e38f551065b198f2150462c7cb8a389ed874c` found that the PR description's stated 2,500-byte whole-scriptSig mempool cap is not supported for its proposed generic ScriptPublicKey version-0 invoice output.
+
+Exact source evidence:
+
+- `crypto/txscript/src/lib.rs:51`: `MAX_SCRIPTS_SIZE = 10_000`.
+- `crypto/txscript/src/lib.rs:53`: `MAX_SCRIPT_ELEMENT_SIZE = 2_500`.
+- `crypto/txscript/src/lib.rs:351–352`: `execute_opcode` rejects an individual push opcode when `opcode.len() > MAX_SCRIPT_ELEMENT_SIZE`.
+- `crypto/txscript/src/lib.rs:449–450`: `execute` rejects any complete script chunk longer than `MAX_SCRIPTS_SIZE`.
+- `crypto/txscript/src/lib.rs:533–534`: a whole signature-script 2,500-byte check exists in `execute_stealth_spend`, which is the special version-16 legacy stealth validation path. It is not the generic version-0 script path used by the key-hash invoice PoC.
+- `consensus/core/src/config/params.rs:577`: Qaspa mainnet `max_signature_script_len=10_000`; comments explain the 10,000-byte script-engine bound.
+- `crypto/txscript/src/mldsa_hash_tests.rs`: the PoC builds two pushes, asserts the complete signature script is 3,739 bytes and executes it through the generic VM path.
+
+For the proposed ML-DSA-44 witness, the signature plus sighash byte is 2,421 bytes and the public key is 1,312 bytes. Both pushed elements are individually below 2,500 bytes; the complete 3,739-byte scriptSig is below 10,000 bytes. This is consistent with the generic VM PoC passing.
+
+**Disposition:** remove the claim that a 4,000-byte whole-scriptSig mempool cap is required to make this version-0 invoice relayable. The evidence currently indicates the 2,500-byte per-element limit and 10,000-byte total script bound already accommodate the demonstrated encoding. Still add a true end-to-end mempool/peer-relay test: the VM test alone does not prove every admission, serialization, network or standardness path. Only change limits if that test or a separate source-path audit identifies a distinct real cap.
+
+This correction does not solve transaction mass, sigop CPU cost, address/ScriptClass standardness, wallet signing, coinbase construction, key lifecycle, chain-bound signing or consensus PQ policy. Those remain independent gates.
