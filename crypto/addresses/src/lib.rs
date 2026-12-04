@@ -677,6 +677,25 @@ mod tests {
         // cspell:enable
     }
     #[test]
+    fn borsh_address_version_discriminants_are_stable() {
+        let cases = [
+            (Version::PubKey, 0u8),
+            (Version::PubKeyECDSA, 1),
+            (Version::PubKeyMLDSA, 2),
+            (Version::ScriptHash, 8),
+            (Version::Stealth, 16),
+        ];
+
+        for (version, expected) in cases {
+            assert_eq!(
+                borsh::to_vec(&version).expect("serialize Address Version"),
+                vec![expected],
+                "unexpected Borsh discriminant for {version:?}"
+            );
+        }
+    }
+
+    #[test]
     fn borsh_decode_rejects_stealth_prefix_version_mismatch() {
         // Construct an invalid address instance (bypassing Address::new invariants) and ensure
         // Borsh decoding fails with an error instead of panicking.
