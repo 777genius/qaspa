@@ -349,6 +349,19 @@ Amount and expiry are wallet/payer policy, not consensus fields. A late payment 
 
 The invoice should be compact enough for ordinary QR scanners. Generate QR test vectors for desktop and mobile scanners before freezing the URI format.
 
+### 3.2.1 Canonical address vs payment URI — format still needs freezing
+
+Keep the consensus address and its optional payment-request envelope separate:
+- The **address** is the network-specific Bech32 address containing the 32-byte `key_hash` payload and address version. Its checksum protects address transcription only.
+- A **payment URI** may wrap that address with payer-side metadata such as amount, label/message, expiry and invoice ID. Those fields are not committed by the on-chain script and are not authenticated merely because the URI checksum/address is valid.
+
+An upstream Kaspa URI proposal exists at [kaspanet/rusty-kaspa issue #127](https://github.com/kaspanet/rusty-kaspa/issues/127). It proposes a `kaspa:<bech32_address>` URI with amount/label/message/payload fields, but the issue remains open and describes the scheme as provisional; this is not evidence that Qaspa has an implemented or finalized URI standard. [BIP 321](https://bips.dev/321/) is a useful modern reference for payment-URI handling, but it is Bitcoin-specific and must not be copied as if it were a Qaspa standard.
+
+**Genesis v1 candidate:** after the owner selects an independent Qaspa HRP/network identity, define a `qaspa:` URI whose path contains exactly one canonical Qaspa address and whose optional query fields are strictly parsed. Specify decimal denomination/precision, percent-encoding, duplicate-parameter behavior, unknown optional vs required parameter behavior, expiry semantics, and QR size. Never place private keys or scan secrets in the URI; do not add remote-fetch/payment-protocol behavior in v1. A wallet must validate the selected network, display amount/recipient/network clearly, and require explicit user authorization before constructing or broadcasting a payment.
+
+Do not freeze this URI syntax until the Qaspa HRP/network identity is selected and Rust/CLI/WASM/mobile QR vectors round-trip. If the URI work threatens the Genesis schedule, the address alone remains a valid minimal receive format and metadata can be omitted for v1.
+
+
 **Integrity is not authenticity:** the address checksum detects accidental corruption; it does not authenticate the invoice issuer or protect optional amount, expiry or label metadata against a malicious replacement. The 32-byte key-hash destination is the spend commitment, but amount/expiry/label remain payer-side metadata and are not consensus-enforced. Wallet UX must display the resolved network, destination and amount clearly and require payer confirmation. Do not describe a checksum-valid invoice as a signed merchant payment request. If authenticated payment requests become a product requirement, specify a separate signed invoice envelope and identity/key-rotation model; do not overload the ML-DSA spend key or silently add a second key hierarchy to Genesis v1.
 
 ### 3.3 No reusable static address in v1
