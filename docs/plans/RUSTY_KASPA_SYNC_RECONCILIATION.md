@@ -930,3 +930,27 @@ Four more overlap paths were inspected at both exact baseline refs and assigned 
 
 - 39 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 102 overlap paths remain `NOT_REVIEWED`.
+
+## 40. Ninth bounded upstream review batch: covenant VM APIs and client helpers
+
+Five additional upstream commits were inspected at patch level and assigned explicit dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `728ac8b5` — execution stack snapshots | Adds `ExecutionStacks` and `execute_and_return_stacks`, which deliberately runs the VM without final error-condition checks | Defer with covenant engine integration. This is not a consensus-success API; keep it separate from `execute()` and prove normal validation always performs final checks |
+| `c9f21362` — expose TxScriptEngine functions | Makes opcode parser/implementation types, stack entries and read-only stack views public | Defer with covenant VM tooling; document trust boundary and retain malformed-script/resource limits before exposing a public execution API |
+| `c6819f3b` — expose i64 serialization | Makes script integer serialize/deserialize helpers public and re-exports them | Low-risk optional helper port; preserve minimal-encoding behavior and add signed-boundary/minimality vectors. No consensus activation change |
+| `c11f7a61` — covenant genesis API | Adds WASM covenant binding/group types, covenant ID computation, `populateGenesisCovenants`, Borsh/Serde and wallet `PaymentOutput` integration | Defer with covenant ID hash semantics, protobuf/client compatibility and genesis activation bundle |
+| `8b13ce77` — covenant introspection opcodes | Adds output covenant ID/authorizing-input introspection and changes absent input covenant ID behavior to return `ZERO_HASH` | Defer with versioned covenant/SeqCommit package; include opcode-map, absent-value and old-script replay vectors |
+| `07cbcb41` — minimal data after covenants | Disables minimal data push enforcement whenever covenants are enabled | Defer with explicit Qaspa script-version/activation rule, malleability analysis and old/new script vectors |
+
+### VM API and consensus-safety boundary
+
+`execute_and_return_stacks` intentionally omits the final error-condition checks. It may be useful for covenant evaluation or debugging, but must never replace the normal consensus `execute()` path or be interpreted as a successful spend by itself. Public stack inspection and opcode parser exposure likewise expand the script-engine attack surface; they require bounded inputs, resource accounting and a clearly documented caller trust boundary.
+
+The covenant genesis API changes transaction output fields and client serialization. It must be reconciled with the already identified gRPC protobuf field-number collisions, `ScriptClass` discriminants, tx-v1/txid and covenant ID domain semantics. It is not a standalone WASM helper port.
+
+### Updated commit ledger progress
+
+- 70 of 369 commit rows now have explicit reviewed status, disposition and evidence (57 upstream, 13 Qaspa).
+- 299 rows remain unreviewed.
