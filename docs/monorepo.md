@@ -49,12 +49,13 @@ make build
 ```
 
 `make test-unit` uses short mode and skips database-backed integration tests.
-`make test-e2e` runs tests whose names end in `_E2E` or `_Integration`, including
-Testcontainers-backed block-repository integration cases and the network-info
-PostgreSQL E2E case. It exercises handler/use-case/repository and database layers
-where covered, but does not launch `cmd/api` or Kaspad and does not yet qualify
-transaction/address/stealth handlers or a live node-to-API flow. Configure the
-component's environment before starting the API against a local database/node.
+`make test-e2e` runs tests whose names end in `_E2E` or `_Integration`: four
+Testcontainers-backed block-handler E2E cases, block-repository integration
+cases, and the network-info PostgreSQL E2E case. It exercises handler/use-case/
+repository and database layers where covered, but does not launch `cmd/api` or
+Kaspad and does not yet qualify transaction/address/stealth handlers or a live
+node-to-API flow. Configure the component's environment before starting the API
+against a local database/node.
 
 Indexer parser tests (Python 3.11, in an isolated virtual environment):
 
