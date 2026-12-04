@@ -5812,7 +5812,7 @@ Before adopting the upstream UTXO index:
 - compare script bucket encoding and outpoint ordering;
 - identify whether existing Qaspa DBs can be opened without rewrite;
 - identify whether a one-time resync is required and whether it is safe/acceptable;
-- preserve Qaspa script-version query semantics needed by ML-DSA wallets;
+- preserve Qaspa script-version query semantics only if the consumer inventory finds current RPC/service/SDK dependencies; keep the native wallet's address-based UTXO retrieval path working;
 - gate covenant index creation on the selected consensus mode;
 - prove interrupted migration can resume or fail closed without corrupting the existing DB;
 - prove rollback behavior: new DB writes must not make an old binary silently misread the store.
@@ -5830,7 +5830,7 @@ Before adopting the upstream UTXO index:
 9. Verify restored services/indexer consumers still receive the expected UTXO update notifications.
 10. Verify the native PQ wallet discovers a matured coinbase output through its actual address-based UTXO retrieval path and spends it after the index migration.
 
-**Disposition:** `ADAPT`, not blind file replacement. These two paths are P0/P1 depending on whether the UTXO index is enabled for the CLI MVP, but the PQ wallet's UTXO discovery makes the script-version behavior a P0 dependency.
+**Disposition:** `ADAPT`, not blind file replacement. These two paths are P0/P1 depending on whether the UTXO index is enabled for the CLI MVP. The native PQ wallet's UTXO discovery must be proven through its address-based RPC path; script-version API compatibility is P1 only if current external consumers are found.
 
 
 ## 117. Deep source comparison: Qaspa mass model, upstream Toccata mass model and network identity
