@@ -541,7 +541,7 @@ The initial implementation can remain CLI-only; do not expand into Flutter UI. O
 
 ### 6.4 Backup and restore
 
-The current `crypto/mldsa/src/keypair.rs` wrapper implements `Drop::zeroize` for its `SecretKey` byte vector, but `SecretKey` and `MlDsaKeypair` also implement `Serialize`, and `MlDsaKeypair::clone` copies the secret bytes. These APIs are not automatically unsafe, but they make accidental plaintext serialization and extra in-memory copies possible.
+The current `crypto/mldsa/src/keypair.rs` wrapper implements `Drop::zeroize` for its `SecretKey` byte vector, but `SecretKey` and `MlDsaKeypair` also implement `Serialize`, and `MlDsaKeypair::clone` copies the secret bytes. These APIs are not automatically unsafe, but they make accidental plaintext serialization and extra in-memory copies possible. The separate `MasterSeed` type also derives `Clone` and `Serialize`; it does implement `Drop`/`Zeroize`, so each copy is wiped on drop, but cloning still creates additional live copies of the root secret. Treat `MasterSeed::into_bytes()` output as raw secret material that the caller must wipe.
 
 Requirements:
 - serialize invoice key material only inside the wallet's authenticated encrypted storage envelope; never write raw serde JSON/Borsh snapshots to logs, debug files, RPC or backups without encryption;
