@@ -361,6 +361,8 @@ This must be confirmed with a real coinbase template test using the exact Qaspa 
 Implementation detail from the current `ScriptClass` enum: it derives Borsh serialization with `repr(u8)` and `borsh(use_discriminant = true)`. When adding `PubKeyMLDSAHash`, **append the new variant after all existing variants** (or assign explicit stable discriminants) so existing `NonStandard`, `PubKey`, `PubKeyECDSA`, `PubKeyMLDSA`, `ScriptHash` and `Stealth` serialized values do not shift. Update `from_script`, the string parser/display, `From<Version>`, `version()`, and exhaustive tests. Add a serialization compatibility test asserting the existing variant bytes remain unchanged.
 
 - Add `Version::PubKeyMLDSAHash` with exact 32-byte payload validation.
+- Update every exhaustive `Version` match: `TryFrom<u8>` (byte 3), `public_key_len()` (32), `Display`, address decoding/encoding, WASM bindings and tests. The current `PAYLOAD_VECTOR_SIZE=1312` already accommodates the 32-byte hash; do not enlarge it.
+- The current `Address::new` checks payload length with `debug_assert_eq!`, not a release-mode error path. The new address type needs a fallible validated constructor and strict decode validation so malformed 31/33-byte payloads cannot enter production wallet/RPC flows.
 - Map it to ScriptPublicKey version 0 and the exact 37-byte script.
 - Add a dedicated `ScriptClass::PubKeyMLDSAHash` recognition predicate.
 - Append the new `ScriptClass` variant after existing variants; `ScriptClass` uses explicit Borsh discriminants, so do not reorder or renumber existing classes. Map the new class to ScriptPublicKey version 0 and add Display/FromStr/serde round-trip tests.
