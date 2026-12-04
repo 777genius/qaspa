@@ -122,7 +122,7 @@ The repo's prior plan mentions compact commitment / anchor concepts for avoiding
 
 ### 3.3 ML-DSA-44 vs 65 recommendation
 
-For a chain intended to attract high-value users due to quantum resistance, I lean toward evaluating ML-DSA-65 as default before freezing genesis. ML-DSA-44 remains a valid MVP option if benchmarks show material throughput/mass gains and the project openly chooses NIST category 2. This is a protocol choice that must be frozen before mainnet; do not change signature scheme/parameters casually after launch.
+**Current cross-document proposal (not owner-approved): ML-DSA-44 for Genesis v1.** This supersedes the earlier preliminary lean in this audit toward evaluating ML-DSA-65 as default. The current consensus opcode verifies only ML-DSA-44 and the compact invoice design uses its 1,312-byte public key / 2,420-byte signature sizes. ML-DSA-65 remains a valid alternative with a higher NIST security category, but it requires a coordinated consensus verifier, script-element/signature-script limits, address/hash commitment analysis, wallet signer, fee/mass accounting, benchmarks and vectors before Genesis. Do not silently mix parameter sets or treat the current wrapper's library-level Level3 support as consensus support. Final selection remains an owner decision; see [Genesis v1 PQ invoice proposal (PR #19)](https://github.com/qaspa-org/qaspa/pull/19).
 
 ### 3.4 Performance and transaction size
 
@@ -143,6 +143,9 @@ The primitive choice is good; the project-specific integration is the critical r
 - deterministic serialization/domain separation;
 - malformed key/signature fuzzing and boundary tests;
 - constant-time / side-channel review for signing implementation;
+- hedged ML-DSA transaction signing with fresh randomness by default; the current `kaspa_mldsa::try_sign` uses the deterministic `signature::Signer` path and empty FIPS 204 context, so it is not the proposed Genesis signing contract;
+- a fixed ML-DSA application context and a Qaspa chain-bound transaction-signing preimage, verified identically by wallet, consensus and offline signing;
+- zeroizing guards for RNG error paths and minimal cloning/serialization of `MasterSeed` and invoice private keys;
 - seed backup/restore and zeroization review;
 - consensus cross-implementation vectors;
 - no fallback to Schnorr for funds advertised as PQ protected.
