@@ -235,25 +235,35 @@ Avoid using the phrase “plan ready” ambiguously:
 Therefore the 369-row ledger being NOT_REVIEWED does not prevent starting Phase 0/1; it prevents declaring the migration's patch selection complete or starting broad porting based on commit titles alone. Likewise, the 141 overlap inventory is a complete locator list, not completed semantic reconciliation.
 
 
-## 11. Critical correction: PR #19's reported 2,500-byte whole-scriptSig cap
+## 11. Reconciled script limits: consensus VM versus mempool standardness
 
-A direct source-path check at PR #19 HEAD `b21e38f551065b198f2150462c7cb8a389ed874c` found that the PR description's stated 2,500-byte whole-scriptSig mempool cap is not supported for its proposed generic ScriptPublicKey version-0 invoice output.
+A second, complete source-path audit corrected the earlier conclusion in this section. The generic version-0 VM does permit the proposed 3,739-byte key-hash scriptSig, but the mempool has a separate **whole-input signature-script standardness cap** of 2,500 bytes. PR #19 correctly identifies this relay blocker.
 
-Exact source evidence:
+Exact source evidence at Qaspa master `d32b0316`:
 
 - `crypto/txscript/src/lib.rs:51`: `MAX_SCRIPTS_SIZE = 10_000`.
 - `crypto/txscript/src/lib.rs:53`: `MAX_SCRIPT_ELEMENT_SIZE = 2_500`.
-- `crypto/txscript/src/lib.rs:351–352`: `execute_opcode` rejects an individual push opcode when `opcode.len() > MAX_SCRIPT_ELEMENT_SIZE`.
-- `crypto/txscript/src/lib.rs:449–450`: `execute` rejects any complete script chunk longer than `MAX_SCRIPTS_SIZE`.
-- `crypto/txscript/src/lib.rs:533–534`: a whole signature-script 2,500-byte check exists in `execute_stealth_spend`, which is the special version-16 legacy stealth validation path. It is not the generic version-0 script path used by the key-hash invoice PoC.
-- `consensus/core/src/config/params.rs:577`: Qaspa mainnet `max_signature_script_len=10_000`; comments explain the 10,000-byte script-engine bound.
-- `crypto/txscript/src/mldsa_hash_tests.rs`: the PoC builds two pushes, asserts the complete signature script is 3,739 bytes and executes it through the generic VM path.
+- `crypto/txscript/src/lib.rs:351–352`: the generic VM rejects an individual push opcode when `opcode.len() > MAX_SCRIPT_ELEMENT_SIZE`.
+- `crypto/txscript/src/lib.rs:449–450`: the generic VM separately rejects a complete script chunk longer than `MAX_SCRIPTS_SIZE`.
+- `crypto/txscript/src/lib.rs:533–534`: the legacy version-16 `execute_stealth_spend` path has its own 2,500-byte whole-signature-script limit; this is distinct from the generic version-0 key-hash path.
+- `consensus/core/src/config/params.rs:577`: Qaspa mainnet `max_signature_script_len=10_000`, matching the consensus script-engine bound.
+- `mining/src/mempool/check_transaction_standard.rs:17–18`: `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` is set to `MAX_SCRIPT_ELEMENT_SIZE` (2,500).
+- `mining/src/mempool/check_transaction_standard.rs:52–60`: `check_transaction_standard_in_isolation` compares the **entire** `input.signature_script.len()` against that 2,500-byte standardness cap and rejects before contextual input-class checks.
+- `crypto/txscript/src/mldsa_hash_tests.rs`: the PoC builds two pushes, asserts the complete scriptSig is 3,739 bytes and executes it through the generic VM path.
 
-For the proposed ML-DSA-44 witness, the signature plus sighash byte is 2,421 bytes and the public key is 1,312 bytes. Both pushed elements are individually below 2,500 bytes; the complete 3,739-byte scriptSig is below 10,000 bytes. This is consistent with the generic VM PoC passing.
+For the proposed ML-DSA-44 witness, the signature plus sighash byte is 2,421 bytes and the public key is 1,312 bytes. Each pushed element is below 2,500, and the complete 3,739-byte scriptSig is below the generic VM's 10,000-byte bound. **However, the current mempool rejects it because the entire signature script exceeds the separate 2,500-byte standardness cap.** Thus VM success does not imply relayability.
 
-**Disposition:** remove the claim that a 4,000-byte whole-scriptSig mempool cap is required to make this version-0 invoice relayable. The evidence currently indicates the 2,500-byte per-element limit and 10,000-byte total script bound already accommodate the demonstrated encoding. Still add a true end-to-end mempool/peer-relay test: the VM test alone does not prove every admission, serialization, network or standardness path. Only change limits if that test or a separate source-path audit identifies a distinct real cap.
+### Required policy design before a key-hash invoice can relay
 
-This correction does not solve transaction mass, sigop CPU cost, address/ScriptClass standardness, wallet signing, coinbase construction, key lifecycle, chain-bound signing or consensus PQ policy. Those remain independent gates.
+1. Do not raise `MAX_SCRIPT_ELEMENT_SIZE`; keep the per-push 2,500-byte bound.
+2. If the new `ScriptClass::PubKeyMLDSAHash` is approved, use a class-aware signature-script policy: the isolation-stage coarse ceiling may be raised to 4,000 bytes, then the contextual stage must allow up to 4,000 only for the new PQ key-hash class and preserve 2,500 for every legacy class. Add tests proving 3,739 accepted for the PQ class, 4,001 rejected for it, and 2,501 rejected for legacy classes.
+3. Add the new class to both input and output standardness matches and the dust estimator; the current code explicitly enumerates existing classes.
+4. Resolve the Qaspa default stealth-only policy. `mining/src/mempool/config.rs` defaults both `stealth_only_inputs` and `stealth_only_outputs` to true unless `KASPA_DISABLE_STEALTH_POLICY` is set. The standardness checks therefore reject a non-Stealth key-hash output and reject spending a key-hash UTXO even after the size cap is addressed. Define an explicit policy that permits the approved PQ invoice class without accidentally permitting legacy classical classes; this requires the owner decision on strict-PQ-only versus mixed policy.
+5. Keep consensus and standardness independent: retain the 10,000-byte consensus whole-script bound and 2,500-byte per-element VM bound; add the class-aware mempool cap only after script/opcode format, mass/sigop costs, dust estimation and peer-relay tests are frozen.
+
+**Disposition:** PR #19 has correctly identified a real 2,500-byte whole-scriptSig mempool standardness blocker. The 4,000-byte proposal is a candidate class-aware policy, not an approved global limit. The key-hash invoice is still not relay-qualified because ScriptClass standardness, Qaspa's stealth-only input/output policy, mass/CPU cost, wallet signer, coinbase construction and peer relay remain unproven.
+
+This reconciliation supersedes the earlier incorrect statement that no whole-scriptSig mempool cap existed. The 2,500-byte VM element cap, 10,000-byte VM script cap, 10,000-byte consensus parameter, 2,500-byte mempool whole-scriptSig cap and legacy v16 stealth whole-scriptSig cap are distinct checks and must remain separately named in code and tests.
 
 
 ## 12. First semantic upstream commit-review batch
