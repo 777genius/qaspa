@@ -1,7 +1,9 @@
+use axum::Json;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{Method, header};
 use axum::routing::{delete, get, post};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::ServeDir;
@@ -65,6 +67,9 @@ pub fn create_router(state: AppState, static_dir: PathBuf) -> Router {
     let static_service = ServeDir::new(static_dir);
 
     Router::new()
+        .route("/health", get(|| async {
+            Json(HashMap::from([("status", "ok")]))
+        }))
         .nest("/api/v1", api)
         .nest("/ws", ws_routes)
         .fallback_service(static_service)
