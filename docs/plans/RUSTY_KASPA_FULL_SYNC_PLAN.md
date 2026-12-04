@@ -2453,3 +2453,871 @@ Do not hard-code this snapshot as the permanent migration checklist. The full Gi
 - Документ остаётся одним Markdown-файлом; runtime code и consensus параметры не менялись.
 - Полный local Git diff, build/test baseline и реализационные gates остаются задачами будущей implementation campaign.
 
+
+
+# Часть III. Исполнимая программа миграции и технические runbooks
+
+Эта часть добавляет операционную конкретику: что именно должен сделать интегратор, в каком порядке, какие артефакты оставить, какие команды использовать как шаблоны, какие результаты проверить и при каких условиях переходить к следующей фазе. Команды ниже являются шаблонами для локального clone; перед запуском сверить актуальные package names, workflow scripts и branch names. Не запускать destructive команды над единственной копией проекта.
+
+## 52. Единая структура рабочей области миграции
+
+Рабочая область должна быть простой и воспроизводимой. Не требуется новый orchestration framework.
+
+Рекомендуемая структура вне tracked source tree:
+
+```text
+qaspa-sync-work/
+  qaspa/                  # clone Qaspa, integration branch
+  rusty-kaspa/            # read-only upstream clone
+  recovery/
+    qaspa.bundle
+    qaspa-refs.txt
+    upstream.bundle
+    upstream-refs.txt
+    baseline-manifest.txt
+  audit/
+    baseline/
+    upstream-commits/
+    qaspa-commits/
+    file-inventory/
+    overlap/
+    decisions/
+    test-results/
+    benchmarks/
+  fixtures/
+    consensus/
+    transactions/
+    wallet/
+    storage/
+  artifacts/
+    build/
+    logs/
+    e2e/
+```
+
+Правила:
+- `recovery/` создаётся до любых reset/rebase/merge.
+- `audit/` содержит результаты анализа, но не приватные ключи и не пользовательские datadirs.
+- `fixtures/` содержит только синтетические/публичные данные.
+- `artifacts/` может быть большим и не должен попадать в Git.
+- В каждом отчёте указывать SHA исходника, SHA integration commit, toolchain и команду.
+- Не хранить API tokens, SSH private keys, wallet seeds, mainnet credentials или приватные config в этой структуре.
+
+## 53. Bootstrap runbook: точная последовательность подготовки
+
+### 53.1. Получить исходные репозитории
+
+Шаблон команд:
+
+```bash
+mkdir -p qaspa-sync-work/{recovery,audit,fixtures,artifacts}
+git clone https://github.com/qaspa-org/qaspa.git qaspa-sync-work/qaspa
+git clone https://github.com/kaspanet/rusty-kaspa.git qaspa-sync-work/rusty-kaspa
+cd qaspa-sync-work/qaspa
+git remote -v
+git fetch --all --tags --prune
+```
+
+Для upstream clone:
+- убедиться, что origin указывает на официальный `kaspanet/rusty-kaspa`;
+- не пушить в upstream;
+- добавить Qaspa remote только при необходимости для read-only сравнения;
+- не путать fork remotes и deployment remotes.
+
+### 53.2. Сохранить refs
+
+```bash
+git bundle create ../recovery/qaspa.bundle --all
+git show-ref > ../recovery/qaspa-refs.txt
+git status --short --branch > ../recovery/qaspa-status.txt
+git log --graph --decorate --oneline --all -n 300 > ../recovery/qaspa-history.txt
+```
+
+В upstream clone выполнить аналогично для bundle/refs/history.
+
+Проверить bundle:
+```bash
+git bundle verify ../recovery/qaspa.bundle
+git bundle list-heads ../recovery/qaspa.bundle
+```
+
+Проверка только существования bundle недостаточна: восстановить его в отдельный temporary clone и сравнить refs/HEAD/tree hash.
+
+### 53.3. Проверить незакоммиченные данные
+
+- `git status --porcelain=v2`;
+- `git stash list`;
+- `git worktree list --porcelain`;
+- `git submodule status --recursive`;
+- `git ls-files -o --exclude-standard`;
+- отдельно проверить ignored paths, перечисленные в `.gitignore`, если они могут содержать source recovery.
+
+Не добавлять ignored `repos/`, .env, local database, node_modules, build output или credentials в integration commit автоматически. Сначала определить происхождение и принадлежность данных.
+
+### 53.4. Зафиксировать manifest
+
+Создать текстовый manifest:
+- repo URL;
+- branch;
+- commit SHA;
+- commit timestamp;
+- tree SHA;
+- Rust version;
+- Cargo version;
+- OS/arch;
+- submodule SHAs;
+- active PRs;
+- clean/dirty status;
+- recovery bundle SHA256.
+
+**Gate 53:** чистые/грязные изменения известны; recovery bundle восстановлен; нет неучтённых worktrees/stashes/ignored source artifacts.
+
+## 54. Full history audit runbook
+
+### 54.1. Проверка merge base
+
+Шаблон:
+```bash
+git merge-base --all qaspa/master upstream/master
+git log --graph --oneline --decorate --boundary qaspa/master...upstream/master
+```
+
+Если merge bases несколько, выяснить, почему история имеет criss-cross merges. Не выбирать произвольно один.
+
+### 54.2. Списки commits
+
+```bash
+git log --reverse --format='%H %P %ad %s' --date=iso-strict <BASE>..upstream/master > audit/upstream-commits.txt
+git log --reverse --format='%H %P %ad %s' --date=iso-strict <BASE>..qaspa/master > audit/qaspa-commits.txt
+```
+
+Для каждого merge commit проверить все parents. Commit count без parent topology недостаточен.
+
+### 54.3. Полный diff inventory
+
+```bash
+git diff --find-renames --find-copies --name-status <BASE>..upstream/master > audit/upstream-files.txt
+git diff --find-renames --find-copies --name-status <BASE>..qaspa/master > audit/qaspa-files.txt
+git diff --stat <BASE>..upstream/master > audit/upstream-stat.txt
+git diff --stat <BASE>..qaspa/master > audit/qaspa-stat.txt
+```
+
+Отдельно:
+- binary files;
+- LFS objects;
+- submodule changes;
+- generated files;
+- Cargo.lock;
+- workflow changes;
+- deleted files;
+- file mode changes.
+
+Не использовать только diffstat. Для consensus/security paths сохранить полный patch и контекст.
+
+### 54.4. Semantic overlap
+
+Сформировать три списка:
+1. Same path changed on both sides.
+2. Upstream-only paths.
+3. Qaspa-only paths.
+
+Для каждого same-path файла определить:
+- overlapping line ranges;
+- independent changes in different functions;
+- public API changes;
+- invariant changes;
+- test changes;
+- whether automatic merge is semantically safe.
+
+**Gate 54:** все commits и paths имеют stable IDs; количество файлов и additions/deletions получено локально без API truncation; каждый same-path consensus/PQ/security file назначен reviewer.
+
+## 55. Migration decision ledger: минимальная форма и правила
+
+Один TSV/CSV/Markdown table достаточно. Не строить отдельную базу решений.
+
+Обязательные поля:
+- `change_id`;
+- `upstream_sha`;
+- `qaspa_sha`;
+- `path`;
+- `subsystem`;
+- `upstream_intent`;
+- `qaspa_intent`;
+- `semantic_overlap`;
+- `consensus_impact`;
+- `pq_impact`;
+- `privacy_impact`;
+- `data_api_impact`;
+- `decision`;
+- `test_id`;
+- `reviewer`;
+- `status`.
+
+Статусы:
+- `unreviewed`;
+- `reviewing`;
+- `accepted-for-port`;
+- `adaptation-required`;
+- `preserve-qaspa`;
+- `skip-approved`;
+- `implemented`;
+- `verified`.
+
+Не использовать статус `done`, если тест не выполнен. `skip-approved` требует причины, особенно для security fixes.
+
+## 56. Практическая последовательность integration commits
+
+Рекомендуемый порядок логических commits:
+
+1. `sync: record upstream and qaspa baseline`
+2. `sync: update workspace and compatible dependencies`
+3. `adapt(network): preserve qaspa network identity contracts`
+4. `sync(p2p): port transport hardening`
+5. `sync(protocol): integrate compatible protocol and IBD changes`
+6. `sync(consensus): port non-policy DAG correctness fixes`
+7. `adapt(consensus): reconcile qaspa consensus parameters`
+8. `sync(utxo): integrate state and validation fixes`
+9. `sync(mempool): port admission and resource protections`
+10. `adapt(txscript): preserve and reconcile qaspa script extensions`
+11. `adapt(pq): integrate ML-DSA validation and signer contracts`
+12. `adapt(mass): reconcile transaction and storage mass`
+13. `sync(storage): migrate pruning and database compatibility`
+14. `sync(wallet): adapt upstream wallet and UTXO APIs`
+15. `sync(rpc): adapt protocol and service consumers`
+16. `sync(mining): integrate bridge and template fixes`
+17. `test(sync): add differential and multi-node monetary E2E`
+18. `docs(sync): record decisions and limitations`
+
+Это ориентир, а не требование создавать 18 пустых коммитов. Объединять соседние шаги допустимо, если они образуют один reviewable changeset и тесты локализуют регрессии. Не объединять consensus policy, PQ format и unrelated refactors в один большой коммит.
+
+## 57. Подробный playbook для разрешения конфликтов
+
+### 57.1. До редактирования
+
+Для каждого конфликтного файла:
+1. Открыть Qaspa baseline version.
+2. Открыть upstream baseline version.
+3. Открыть общий ancestor version.
+4. Прочитать полный commit context обеих сторон.
+5. Найти callers и trait implementations.
+6. Найти tests/fixtures.
+7. Определить, затрагивает ли код consensus, serialization, state, PQ или security.
+
+### 57.2. Во время разрешения
+
+- Не использовать массовое `accept theirs` для consensus/crypto.
+- Не использовать массовое `accept ours` для security fixes.
+- Не удалять failing tests, чтобы merge стал зелёным.
+- Не менять expected values без причины.
+- Не менять public API без поиска всех callers.
+- Не заменять checked arithmetic на saturating arithmetic автоматически.
+- Не увеличивать limits без анализа resource cost.
+- Не сохранять старую реализацию только потому, что она уже есть.
+- Не принимать upstream новую функцию только потому, что она новее.
+
+### 57.3. После разрешения
+
+- Просмотреть итоговый файл целиком, а не только conflict markers.
+- Проверить `git diff --check`.
+- Проверить отсутствие conflict markers.
+- Запустить targeted tests.
+- Запустить relevant downstream crate checks.
+- Сравнить behavior vectors.
+- Обновить decision ledger.
+
+### 57.4. Conflict acceptance record
+
+Для high-risk file сохранить:
+- before/after SHA;
+- upstream commit(s);
+- Qaspa commit(s);
+- выбранная реализация;
+- почему альтернативы отвергнуты;
+- tests;
+- независимый reviewer.
+
+## 58. Подробная миграция NetworkType, NetworkId и address Prefix
+
+Эта миграция должна быть отдельной до интеграции wallet/services, так как network identity влияет на большое число consumers.
+
+### 58.1. Сначала построить полный consumer graph
+
+Поискать usages:
+- `NetworkType`;
+- `NetworkId`;
+- `Prefix`;
+- `NetworkId::new`;
+- `NetworkId::with_suffix`;
+- `FromStr`;
+- `TryFrom<Prefix>`;
+- `default_rpc_port`;
+- `default_json_rpc_port`;
+- `NetworkType::iter`;
+- network serialization/deserialization;
+- network-specific address parsing.
+
+Consumer categories:
+- consensus;
+- CLI;
+- RPC;
+- gRPC/wRPC;
+- WASM;
+- wallet;
+- address crate;
+- bridge;
+- services;
+- explorer/indexer;
+- tests/fixtures;
+- config examples.
+
+### 58.2. Выбрать representation
+
+До кода сравнить минимум:
+- new explicit `QaspaMainnet`/network type;
+- unique chain/network identifier layered over upstream type;
+- explicit Qaspa prefix and network mapping while retaining generic network type.
+
+Оценивать:
+- serialization compatibility;
+- enum discriminants;
+- Borsh/WASM bindings;
+- RPC schema;
+- wallet database compatibility;
+- address prefix collision;
+- testnet/devnet behavior;
+- third-party SDK ergonomics.
+
+Не выбирать вариант только потому, что он требует меньше строк.
+
+### 58.3. Implementation order
+
+1. Define canonical network identity type.
+2. Define address prefix and encode/decode rules.
+3. Add explicit conversion tests.
+4. Add RPC/CLI parsing.
+5. Add WASM serialization tests.
+6. Update wallet network metadata.
+7. Update bridge network selection.
+8. Update service configuration.
+9. Add negative cross-network tests.
+10. Only then switch Qaspa mainnet configuration.
+
+### 58.4. Required tests
+
+- Qaspa mainnet address round-trip.
+- Qaspa testnet address round-trip.
+- Kaspa mainnet address rejected by Qaspa-specific parser where intended.
+- Qaspa address rejected by Kaspa-specific parser where intended.
+- network ID round-trip through Borsh/Serde/RPC/WASM.
+- wallet database retains network identity.
+- CLI default is explicit and never silently chooses Kaspa mainnet.
+- bridge cannot send a Qaspa payout to a Kaspa network node by accidental default.
+
+**Gate:** all consumers resolve the same chain identity and no serialization ambiguity remains.
+
+## 59. Подробная миграция Genesis и consensus parameters
+
+### 59.1. Inventory every consensus parameter
+
+Для каждой field в `Params`:
+- value;
+- source (upstream default / Qaspa override);
+- consensus-visible?;
+- activation-dependent?;
+- network-specific?;
+- used by wallet/miner?;
+- test vector;
+- decision owner.
+
+Не ограничиваться `MAINNET_PARAMS`: testnet/devnet/simnet overrides также влияют на тесты и возможные публичные сети.
+
+### 59.2. Build a parameter diff
+
+Сравнить:
+- max block mass;
+- max inputs/outputs;
+- max script public key length;
+- max signature script length;
+- coinbase payload limits;
+- mass coefficients;
+- storage mass parameter;
+- blockrate;
+- GHOSTDAG K;
+- DAA windows;
+- timestamp tolerance;
+- pruning depth;
+- finality depth;
+- merge depth;
+- coinbase maturity;
+- subsidy/emission fields;
+- activation flags;
+- PoW target limits.
+
+Каждое отличие должно быть объяснено. Не все отличия нужно сохранять навсегда: некоторые Qaspa изменения могут быть экспериментальными или некорректными. Но их нельзя удалять без проверки.
+
+### 59.3. Genesis creation workflow
+
+1. Freeze chosen network identity.
+2. Freeze emission/reward rules.
+3. Freeze PQ output/coinbase design.
+4. Freeze block/DAA parameters.
+5. Construct genesis transactions and payload.
+6. Compute merkle root.
+7. Compute UTXO commitment.
+8. Compute genesis header hash.
+9. Validate PoW target/nonce.
+10. Recompute using independent code path/tool.
+11. Add fixed expected vectors.
+12. Verify every supported node build returns the same genesis.
+13. Verify wallet/CLI/services display the same network and genesis hash.
+14. Publish a genesis manifest for review before mainnet.
+
+Не генерировать final genesis до решения coinbase PQ format. Не менять genesis после launch без отдельного protocol migration; в обычной модели genesis immutable.
+
+### 59.4. Genesis manifest
+
+Хранить:
+- network ID;
+- address prefix;
+- genesis hash;
+- merkle root;
+- UTXO commitment;
+- timestamp;
+- bits/target;
+- nonce;
+- DAA score;
+- initial payload;
+- emission/subsidy rule version;
+- activation map;
+- software commit;
+- generation tool commit;
+- independent recomputation result.
+
+**Gate:** Qaspa mainnet не использует случайно Kaspa genesis/defaults; параметры проверены независимым способом.
+
+## 60. Подробная миграция ML-DSA и PQ transaction format
+
+### 60.1. Algorithm/parameter decision
+
+Зафиксировать:
+- FIPS 204 implementation and version;
+- ML-DSA parameter set;
+- public key/signature exact lengths;
+- domain separation;
+- message prehash policy, если применяется;
+- serialization;
+- script version/opcode;
+- verification cost model;
+- wallet backup compatibility.
+
+Не смешивать parameter sets в одном неразмеченном byte format. Level должен быть явно связан с key/script representation.
+
+### 60.2. Script/output format
+
+Сравнить:
+- direct public key in script;
+- compact commitment/anchor;
+- separate key registration/authority output;
+- delegation/rotation design.
+
+Для каждого варианта проверить:
+- binding to spend authority;
+- replay/domain separation;
+- revocation and key rotation;
+- recovery if master key lost;
+- consensus verification complexity;
+- output size;
+- UTXO storage mass;
+- coinbase script limit;
+- wallet scanning;
+- upgrade path.
+
+Не внедрять master-anchor только ради уменьшения размера без доказательства, что spend authority невозможно подменить/отозвать неверно.
+
+### 60.3. Sighash and domain separation
+
+Проверить, что ML-DSA signature commits to:
+- correct transaction fields;
+- input index;
+- previous output/script context;
+- amount/value context where required by design;
+- network/chain domain if protocol specifies;
+- script version;
+- hash type;
+- signature algorithm and parameter set.
+
+Не переиспользовать Schnorr sighash assumptions без анализа. Изменение sighash меняет spend semantics и должно быть версионировано/протестировано.
+
+### 60.4. Script engine execution
+
+Проверить:
+- opcode cost;
+- maximum signature length;
+- maximum public key length;
+- stack element limits;
+- script length;
+- malformed pushdata;
+- sigop counter;
+- cache identity;
+- parallel verification;
+- failure/error mapping.
+
+ML-DSA verification cost нельзя приравнивать к одному дешёвому Schnorr sigop без benchmark. Если используется единый sigop abstraction, его weight должен быть обоснован измерениями и защищать от CPU DoS.
+
+### 60.5. Wallet signer routing
+
+Wallet должен выбирать signer по output/script type, не по эвристике наличия ключа:
+- PQ output -> ML-DSA signer only;
+- legacy output -> legacy signer only if policy permits;
+- unknown script -> explicit unsupported error;
+- invalid PQ metadata -> fail closed.
+
+Generic signer API не должен silently downgrade. Добавить тесты, где в wallet одновременно есть PQ и legacy keys, а input script однозначно выбирает нужный signer.
+
+### 60.6. Coinbase/PQ payout
+
+Рассмотреть отдельно:
+- miner script field size;
+- coinbase payload format;
+- direct PQ public key;
+- committed/registered payout key;
+- mining pool payout model;
+- reward maturity;
+- key rotation and recovery.
+
+Не разрешать production mining reward на адрес, который wallet не может обнаружить/расходовать PQ-safe способом.
+
+**Gate:** один реальный Qaspa mining reward проходит весь путь до PQ spend без legacy fallback.
+
+## 61. Подробная миграция Stealth и privacy
+
+### 61.1. Capability inventory
+
+Для каждой функции пометить:
+- implemented;
+- tested;
+- E2E verified;
+- PQ-safe?;
+- privacy property;
+- limitations.
+
+Не использовать слово «private» как единственную характеристику. Указать, что именно скрывается и от кого.
+
+### 61.2. Sender/receiver data flow
+
+Пройти:
+1. recipient key generation;
+2. public address encoding;
+3. ephemeral sender key;
+4. ECDH;
+5. shared secret derivation;
+6. view tag;
+7. one-time output;
+8. wallet scan;
+9. spend key derivation;
+10. transaction signing;
+11. recovery/import.
+
+Проверить domain separation и отсутствие повторного использования ephemeral secrets. Проверить malformed point/key handling.
+
+### 61.3. Quantum threat
+
+Если stealth discovery использует secp256k1 ECDH, не заявлять quantum resistance. Если spend использует Schnorr, такой spend не удовлетворяет обязательной PQ spend policy.
+
+Для MVP:
+- либо отключить stealth spend/outputs на PQ protected funds;
+- либо иметь отдельно специфицированный PQ-safe construction, прошедший independent cryptographic review.
+
+Не смешивать receiver privacy feature с spend authorization security.
+
+### 61.4. Privacy leakage tests
+
+Проверить:
+- публичные address reuse;
+- view tag collisions;
+- timing correlation;
+- change output patterns;
+- logs/metrics;
+- RPC/indexer metadata;
+- explorer address lookup;
+- wallet scan cache;
+- backup metadata.
+
+Не добавлять в explorer/indexer функции, раскрывающие stealth recipient identity без scan key. Не логировать ephemeral secrets, scan keys и derived spend keys.
+
+**Gate:** заявленные privacy properties подтверждены тестами и threat model; unsafe path недоступен в PQ protected MVP.
+
+## 62. Подробная миграция UTXO, mempool и pruning
+
+### 62.1. UTXO invariants
+
+Для каждого output:
+- создаётся один раз;
+- имеет canonical outpoint;
+- сохраняет amount/script/version/DAA/coinbase metadata;
+- расходуется не более одного раза;
+- удаляется из spendable set при принятом spend;
+- корректно восстанавливается при reorg;
+- одинаково интерпретируется после restart.
+
+### 62.2. Mempool invariants
+
+Проверить:
+- coinbase cannot enter mempool;
+- invalid PQ signature rejected before relay;
+- double spend rejected;
+- conflicting tx policy deterministic;
+- fee/mass bounds;
+- resource limits;
+- dependency handling;
+- eviction and replacement rules;
+- reorg reinsertion;
+- restart behavior, если mempool persistence exists.
+
+### 62.3. Pruning/UTXO commitment
+
+Сравнить upstream pruning changes по:
+- proof input/output;
+- UTXO commitment format;
+- multiset/hash algorithm;
+- proof verification order;
+- trusted/untrusted data;
+- pruning point;
+- historical state availability.
+
+Не переносить только proof verifier без связанных changes в producer/consumer и stored state. Для каждого pruning vector иметь valid and tampered variants.
+
+### 62.4. State consistency
+
+После одинакового блока на нескольких узлах сравнить:
+- UTXO count;
+- total supply;
+- per-outpoint data;
+- commitment/hash;
+- pruning metadata;
+- accepted/rejected transactions.
+
+Сумма UTXO должна согласовываться с emission/burn rules; не использовать только количество записей как проверку.
+
+**Gate:** UTXO/commitment одинаковы, double spend невозможен, pruning proof tampering отклоняется.
+
+## 63. Подробная миграция IBD и protocol v11/chunked sync
+
+### 63.1. Protocol negotiation
+
+Зафиксировать:
+- supported protocol versions;
+- minimum version;
+- chunk support capability;
+- request/response IDs;
+- maximum chunk size;
+- total object bounds;
+- timeout/retry policy;
+- compatibility behavior.
+
+Не считать backward compatibility доказанной только потому, что upstream пишет о v10/v11 compatibility. Проверить фактические Qaspa network identifiers и message semantics.
+
+### 63.2. Chunk lifecycle
+
+Проверить:
+1. request;
+2. peer authorization/selection;
+3. response metadata;
+4. chunk boundaries;
+5. checksum/hash;
+6. validation;
+7. persistence;
+8. acknowledgment/progress;
+9. retry;
+10. cancellation;
+11. resume after restart.
+
+Частично полученные данные не должны попадать в consensus state до полной проверки и атомарного commit.
+
+### 63.3. Adversarial sync
+
+- missing chunk;
+- duplicate chunk;
+- out-of-order chunk;
+- corrupted chunk;
+- oversized metadata;
+- peer disconnect;
+- conflicting peer responses;
+- disk full;
+- process kill;
+- stale sync token;
+- malicious trusted-data response.
+
+### 63.4. Performance
+
+Измерить:
+- initial sync duration;
+- throughput;
+- peak memory;
+- disk write amplification;
+- CPU validation;
+- retry rate;
+- peer bandwidth;
+- resume time.
+
+**Gate:** fresh sync and interrupted/resumed sync дают идентичный validated state на независимых узлах.
+
+## 64. Подробная миграция RPC, wallet API и service contracts
+
+### 64.1. API inventory
+
+Для каждого RPC/wRPC/gRPC method:
+- method name;
+- request type;
+- response type;
+- required/optional fields;
+- error semantics;
+- pagination;
+- network identity;
+- auth/permissions;
+- version availability;
+- callers.
+
+### 64.2. Contract migration
+
+1. Сохранить current Qaspa API snapshot.
+2. Сравнить upstream API changes.
+3. Определить additive vs breaking.
+4. Обновить server implementation.
+5. Обновить Rust client.
+6. Обновить CLI/wallet.
+7. Обновить WASM bindings.
+8. Обновить services/indexers.
+9. Добавить contract tests.
+10. Удалять старый API только при explicit versioning/deprecation policy.
+
+### 64.3. Service compatibility
+
+Для каждого восстановленного сервиса:
+- build;
+- config validation;
+- node endpoint;
+- network identity;
+- address prefix;
+- block/transaction IDs;
+- pagination;
+- websocket reconnect;
+- reindex/resync;
+- failure handling.
+
+Не проводить массовый refactor service repos в core sync. Исправлять только контрактные несовместимости.
+
+**Gate:** каждый MVP consumer обращается к правильной Qaspa сети и обрабатывает новые API responses.
+
+## 65. Подробная миграция Stratum Bridge и mining integration
+
+### 65.1. Job lifecycle
+
+Проверить:
+- new job;
+- job update;
+- clean jobs;
+- extranonce allocation;
+- target/difficulty;
+- share submission;
+- stale share;
+- duplicate share;
+- invalid nonce;
+- block candidate;
+- block submission;
+- accepted/rejected result.
+
+### 65.2. Resource/security behavior
+
+Проверить:
+- client count;
+- per-client memory;
+- idle timeout;
+- read/write timeout;
+- malformed JSON;
+- oversized line/frame;
+- reconnect flood;
+- metrics label cardinality;
+- close/half-close;
+- file/path handling;
+- logging of secrets and credentials.
+
+### 65.3. Network and payout safety
+
+- Bridge must bind to explicit Qaspa node endpoint.
+- Payout address must parse as Qaspa address.
+- Wrong-network prefix rejected.
+- Coinbase script size checked before job publication.
+- Reward destination must be spendable under Qaspa PQ policy.
+- Node and bridge must agree on template, target and block validity.
+
+### 65.4. Hardware qualification report
+
+Сохранить:
+- hardware/client model;
+- firmware;
+- bridge commit;
+- node commit;
+- network/genesis hash;
+- job protocol;
+- share acceptance;
+- block acceptance;
+- payout script;
+- reward maturity;
+- PQ spend tx ID;
+- second-node confirmation.
+
+**Gate:** подтверждён не только Stratum handshake, но и реальный принятый блок с последующим безопасным расходованием награды.
+
+## 66. Финальная migration execution checklist
+
+### Before first integration commit
+- [ ] Fresh Qaspa/upstream refs fetched.
+- [ ] Recovery bundles created and restored.
+- [ ] All branches/PRs/worktrees/stashes inventoried.
+- [ ] Baseline test results saved.
+- [ ] Full commit/file inventory generated.
+- [ ] All Qaspa-only changes mapped.
+- [ ] Consensus/PQ files have named reviewers.
+
+### Before consensus integration
+- [ ] Network identity decision documented.
+- [ ] Genesis and params diff understood.
+- [ ] Activation map complete.
+- [ ] Consensus corpus generated.
+- [ ] Transaction/script formats mapped.
+- [ ] PQ coinbase design decision prepared.
+
+### Before wallet/mining integration
+- [ ] UTXO/mempool semantics stable.
+- [ ] Mass/fee vectors pass.
+- [ ] Serialization stable.
+- [ ] RPC contracts updated.
+- [ ] PQ signer routing fail-closed.
+- [ ] Bridge uses Qaspa network explicitly.
+
+### Before final Draft PR is marked ready
+- [ ] All 12 migration gates pass.
+- [ ] Full CI required checks pass.
+- [ ] No queued/skipped required checks.
+- [ ] Multi-node monetary E2E passes.
+- [ ] Independent consensus/PQ review complete.
+- [ ] 30 plan review passes are not substituted for implementation review.
+- [ ] All unresolved decisions and limitations are explicit.
+- [ ] Mainnet launch is not implied by sync completion.
+
+## 67. Последний принцип практической реализации
+
+Каждая фаза должна заканчиваться не количеством перенесённых строк, а проверяемым состоянием:
+
+- понятен исходный код;
+- понятна цель upstream изменения;
+- сохранены необходимые Qaspa свойства;
+- известны последствия для downstream consumers;
+- тесты доказывают требуемое поведение;
+- recovery path существует;
+- следующий этап может начинаться без скрытого долга.
+
+Если upstream реализация лучше и полностью совместима — использовать её. Если Qaspa содержит уникальное необходимое поведение — сохранить и адаптировать. Если изменение меняет consensus или PQ trust model — не принимать автоматически. Если функция не нужна MVP — явно отложить, не создавая её альтернативную реализацию.
+
+Так достигается полная синхронизация без механического переноса всего подряд и без переписывания проекта ради самого процесса миграции.
