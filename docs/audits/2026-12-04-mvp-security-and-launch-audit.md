@@ -582,3 +582,29 @@ The Qaspa fork's latest tracked upstream sync is the 2026-04-10 merge commit `33
 
 **Launch gate:** no public mainnet release should be built from a fork that is roughly seven months behind upstream without a reviewed security/correctness delta. This does not mean blindly merging 172 commits; it means understanding and resolving the delta before exposing a public money network.
 
+
+
+
+## 20. Static contradiction in the ignored Rust ML-DSA transaction E2E
+
+A full read of `crypto/txscript/tests/mldsa_transactions_e2e.rs` reveals a more precise result than simply “ignored tests need running”:
+
+- `test_mldsa_transaction_creation_and_mining` is marked `#[ignore]`.
+- It returns successfully without exercising anything if `./target/release/kaspad` is absent.
+- If the binary exists, it calls `generate_blocks(&wallet.address_string(), 10)` where the wallet address is `Version::PubKeyMLDSA`.
+- `pay_to_pub_key_mldsa` creates a 1,316-byte script.
+- `CoinbaseManager::serialize_coinbase_payload` and `modify_coinbase_payload` reject any miner script larger than `coinbase_payload_script_public_key_max_len`; current DEVNET/TESTNET/MAINNET value is 150 bytes.
+- The Rust E2E helper uses the node's `generateBlock` RPC and `expect("Failed to generate blocks")`.
+
+Therefore, from static source analysis, the first funding step is expected to return `PayloadScriptPublicKeyLenAboveMax` and panic at the `expect` unless the test uses a compact script or the parameter is changed. It is not evidence of a passing coinbase-to-PQ-wallet path. This is a deterministic code-path contradiction, not a runtime reproduction; record it as **P0 static finding pending execution**.
+
+The same file's propagation test is also `#[ignore]`; if node 2/3 does not see the transaction it prints “(in mempool)” and continues without failing, so its “PASSED” message is not a strict propagation assertion.
+
+Required fixes to the test suite:
+1. Make missing `kaspad` a hard test failure in CI, not a successful early return.
+2. Resolve compact PQ coinbase payout before the test attempts to mine directly to a PubKeyMLDSA address.
+3. Assert coinbase script acceptance and actual UTXO discovery.
+4. Assert transaction is present on every peer; no “mempool” fallback that passes silently.
+5. Mine the transaction, assert its txid is in an accepted block, and verify recipient balance on a second node.
+6. Restore a fresh CLI wallet from backup and spend the received funds again; the current test uses a custom `MLDSAWallet` helper and does not exercise the CLI.
+7. Run the test from clean CI-built release artifacts with explicit test reports and no ignored/skipped status treated as PASS.
