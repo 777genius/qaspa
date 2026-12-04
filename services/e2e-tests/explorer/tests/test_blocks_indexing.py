@@ -174,19 +174,13 @@ async def test_daa_score_strictly_increases(
     daa1 = int(info1["virtualDaaScore"])
     block_count1 = int(info1["blockCount"])
 
-    # Wait for new blocks
-    await asyncio.sleep(15)
+    block_count2, daa2 = await _wait_for_new_block(api, block_count1)
 
-    info2 = await api.get_blockdag_info()
-    daa2 = int(info2["virtualDaaScore"])
-    block_count2 = int(info2["blockCount"])
-
-    # Only assert strict increase if blocks were actually mined
-    if block_count2 > block_count1:
-        assert daa2 > daa1, (
-            f"DAA score should strictly increase: {daa1} -> {daa2} "
-            f"(blocks: {block_count1} -> {block_count2})"
-        )
+    assert block_count2 > block_count1, "Expected at least one newly produced block"
+    assert daa2 > daa1, (
+        f"DAA score should strictly increase with a new block: {daa1} -> {daa2} "
+        f"(blocks: {block_count1} -> {block_count2})"
+    )
 
 
 @pytest.mark.e2e
