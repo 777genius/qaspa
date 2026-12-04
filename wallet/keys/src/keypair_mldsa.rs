@@ -46,7 +46,10 @@ use zeroize::Zeroize;
 /// - Level 3: Higher security (1952-byte pubkey, 3309-byte signature)
 /// - Level 5: Maximum security (2592-byte pubkey, 4627-byte signature)
 ///
-/// Level 2 provides 128-bit post-quantum security and is suitable for most applications.
+/// ML-DSA-44 is NIST Category 2 when the approved RBG provides at least 192-bit
+/// security strength. FIPS 204 requires at least 128 bits and recommends 192 bits;
+/// NIST IR 8547 reduces the category to 1 when the RBG is below 192 bits. The
+/// parameter-set name alone does not establish the deployment's security category.
 #[derive(Debug, Clone)]
 pub struct MlDsaKeypair {
     /// The underlying crypto keypair
