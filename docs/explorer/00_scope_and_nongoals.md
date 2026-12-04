@@ -146,22 +146,6 @@
 
 
 
----
-
-## Genesis v1 PQ one-time invoice contract
-
-The original view-tag / ephemeral-secp256k1 stealth scope below describes legacy script version 16 only. It is not the PQ mainnet design. Follow [PQ one-time receive invoice specification](../plans/PQ_STEALTH_RECEIVE_V1.md).
-
-For Genesis v1:
-- Add a dedicated PQ key-hash output type/version and suite ID.
-- Display its 32-byte key hash as an opaque one-time output; amount and transaction metadata remain public.
-- Do not show a recipient identity, invoice label or reusable address history.
-- Do not reuse the legacy ECDH scanner or view-tag endpoint for this output.
-- Do not ask for private keys or scan secrets.
-- A lookup by invoice hash can reveal wallet interest to the API operator; document this metadata leakage.
-- Keep legacy v16 parsing explicitly segregated and mark it classical/not PQ-safe.
-
-
 ## Genesis v1 PQ one-time invoice contract
 
 Follow [PQ one-time receive invoice specification](../plans/PQ_STEALTH_RECEIVE_V1.md). The proposed output uses a new address version `PubKeyMLDSAHash` (32-byte key hash) and the standard ScriptPublicKey version 0 with the exact 37-byte script:
