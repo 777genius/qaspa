@@ -24,7 +24,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
 - `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Nineteen high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD paths have source-level dispositions; the remaining 122 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
-- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 16 high-impact upstream commits and 5 Qaspa PQ/privacy/E2E history commits now have explicit review status/disposition/evidence notes; 335 of 369 rows remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
+- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 16 high-impact upstream commits and 5 Qaspa PQ/privacy/E2E history commits now have explicit review status/disposition/evidence notes; 327 of 369 rows remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
 
@@ -40,7 +40,7 @@ These manifests correct the earlier capped Compare API view. GitHub Compare retu
 
 ## Semantic review progress
 
-The reconciliation addendum records three bounded source-inspected upstream batches (21 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
+The reconciliation addendum records four bounded source-inspected upstream batches (29 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
 
 
 The first overlap review batch is recorded in the reconciliation addendum §17. It preserves the Qaspa-specific network identity and mass model, and explicitly rejects a blind copy of upstream Toccata script/mempool limits.
@@ -54,3 +54,5 @@ Related service security work: [PR #20 — secure API rate limiting and update M
 The service-restoration commits `c29980a4` and `d32b0316` are now dispositioned as the preserved post-restore baseline; see reconciliation addendum §21.
 
 The fourth overlap batch found a hard gRPC protobuf wire collision: Qaspa and upstream reuse field numbers 1114/1116/1118/1120/1122 for different request types. Reconcile field numbering or version the service before merging generated bindings; see reconciliation addendum §22.
+
+The fifth source-review batch also identifies the upstream covenant/SeqCommit opcode reassignments at `0xc0` and the `0xc4` OpTxPayloadLen collision; see reconciliation addendum §§18 and 23.
