@@ -199,6 +199,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn borsh_script_class_discriminants_are_stable() {
+        let cases = [
+            (ScriptClass::NonStandard, 0u8),
+            (ScriptClass::PubKey, 1),
+            (ScriptClass::PubKeyECDSA, 2),
+            (ScriptClass::PubKeyMLDSA, 3),
+            (ScriptClass::ScriptHash, 4),
+            (ScriptClass::Stealth, 5),
+        ];
+
+        for (script_class, expected) in cases {
+            assert_eq!(
+                borsh::to_vec(&script_class).expect("serialize ScriptClass"),
+                vec![expected],
+                "unexpected Borsh discriminant for {script_class:?}"
+            );
+        }
+    }
+
+    #[test]
     fn test_script_class_from_script() {
         struct Test {
             name: &'static str,
