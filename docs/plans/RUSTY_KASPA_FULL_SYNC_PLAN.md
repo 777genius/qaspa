@@ -5751,3 +5751,83 @@ The following are still work products for the implementation campaign, not impli
 - semantic decision and regression evidence for each change.
 
 Do not describe the 141-path overlap list as "141 merge conflicts"; it is the complete same-path reconciliation queue. Conversely, do not assume the other 528 upstream paths outside that overlap are independent: cross-path type, API, serialization, activation and dependency changes still require review.
+
+
+## 116. Deep review of the two highest-risk UTXO-index path divergences
+
+The complete overlap manifest exposed two paths that upstream deletes while Qaspa modifies. A direct source comparison shows this is a real module/API/storage evolution, not a cosmetic rename.
+
+### 116.1. `indexes/utxoindex/src/core/api/mod.rs` → upstream `indexes/utxoindex/src/core/api.rs`
+
+Qaspa at `d32b0316` exposes:
+- `get_utxos_by_script_public_keys`;
+- `get_balance_by_script_public_keys`;
+- `get_all_outpoints`;
+- `get_utxos_by_script_version(version, cursor_key, limit)`;
+- `get_utxo_index_tips`;
+- `is_synced`, `update`, `resync`.
+
+Upstream at `68cf8a51` reorganizes the module and exposes, in addition:
+- `get_utxos_from_script_public_keys_by_daa_score_page(...)`;
+- `get_utxos_by_covenant_ids_page(...)`;
+- `UtxoPageCursor`;
+- `CovenantUtxoPageCursor`;
+- `OrderedUtxoEntriesPage`;
+- `OrderedCovenantUtxoEntriesPage`.
+
+It no longer exposes Qaspa's `get_utxos_by_script_version` API in this trait. This matters because Qaspa uses script-version-based scanning for PQ wallet/stealth discovery. The upstream pagination APIs are not drop-in replacements: DAA-score range/cursor and covenant ID filtering have different semantics.
+
+**Required ADAPT design:**
+1. Keep the upstream paginated DAA-score API for scalable wallet UTXO discovery.
+2. Preserve a Qaspa-compatible script-version scan API if the PQ wallet still depends on it; alternatively adapt its caller to a proven DAA-paged query with explicit script-version filtering and bounded work.
+3. Do not remove script-version scanning until the ML-DSA wallet scanner, stealth-deferred behavior and restored service consumers are migrated.
+4. Keep covenant ID pagination only if the Toccata/covenant bundle is adopted; do not expose a partial covenant API against a pre-Toccata consensus.
+5. Add RPC/SDK compatibility tests for page ordering, cursor resume, duplicate-free continuation, empty filters and limit/budget semantics.
+
+### 116.2. `indexes/utxoindex/src/stores/indexed_utxos.rs` → upstream `indexes/utxoindex/src/stores.rs` + store modules
+
+Qaspa has a monolithic `indexed_utxos.rs` implementation with:
+- script-public-key buckets;
+- transaction-outpoint keys;
+- full-access keys;
+- reader/writer traits;
+- `DbUtxoSetByScriptPublicKeyStore`;
+- persisted index state and key serialization.
+
+Upstream has split the storage implementation into separate modules, including:
+- `stores/covenant_ids.rs`;
+- `stores/db_metadata.rs`;
+- `stores/script_public_keys.rs`;
+- `stores/store_manager.rs`;
+- `stores/supply.rs`;
+- `stores/tips.rs`.
+
+Upstream `UtxoIndex::new` also adds a `covenant_index` feature flag and conditionally calls `migrate_covenant_index()`. This means the new store structure introduces an explicit index migration path, not merely a source-file move.
+
+### 116.3. Required storage compatibility analysis
+
+Before adopting the upstream UTXO index:
+- compare every persisted key prefix and encoded key layout;
+- compare value serialization, version markers and metadata;
+- compare script bucket encoding and outpoint ordering;
+- identify whether existing Qaspa DBs can be opened without rewrite;
+- identify whether a one-time resync is required and whether it is safe/acceptable;
+- preserve Qaspa script-version query semantics needed by ML-DSA wallets;
+- gate covenant index creation on the selected consensus mode;
+- prove interrupted migration can resume or fail closed without corrupting the existing DB;
+- prove rollback behavior: new DB writes must not make an old binary silently misread the store.
+
+### 116.4. Required regression/E2E cases
+
+1. Open an existing Qaspa UTXO index database created before the sync.
+2. Verify circulating supply, tips and script-public-key balances.
+3. Query all UTXOs for a Qaspa ML-DSA script version and compare against the pre-sync result.
+4. Query the same set using DAA-score pagination; verify no omission/duplication across cursor boundaries.
+5. Restart during or after resync and verify deterministic recovery.
+6. Apply add/remove UTXO diffs across a reorg and verify all indexes agree.
+7. If covenant support is enabled, migrate covenant index from a legacy DB and verify all covenant-ID pages.
+8. If covenant support is deferred, ensure no partially initialized covenant index or new covenant RPC leaks into the MVP.
+9. Verify restored services/indexer consumers still receive the expected UTXO update notifications.
+10. Verify a PQ wallet can discover a matured coinbase output and spend it after the index migration.
+
+**Disposition:** `ADAPT`, not blind file replacement. These two paths are P0/P1 depending on whether the UTXO index is enabled for the CLI MVP, but the PQ wallet's UTXO discovery makes the script-version behavior a P0 dependency.
