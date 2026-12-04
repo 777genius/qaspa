@@ -3,7 +3,7 @@
 use crate::{error::*, params::MlDsaLevel};
 use serde::{Deserialize, Serialize};
 use std::fmt;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 /// ML-DSA public key
 ///
@@ -223,12 +223,11 @@ impl MlDsaKeypair {
 /// assert_eq!(keypair.secret_key.len(), 2560);
 /// ```
 pub fn try_generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
-    // Generate 32 bytes of randomness using getrandom
-    let mut seed = [0u8; 32];
-    getrandom::getrandom(&mut seed).map_err(|e| MlDsaError::KeyGenerationFailed(format!("getrandom failed: {e}")))?;
-    let keypair = keypair_from_seed_bytes(&seed, level);
-    seed.zeroize();
-    Ok(keypair)
+    // Keep the seed in a zeroizing guard so partial RNG output is wiped on error
+    // and the seed is wiped on every return path.
+    let mut seed = Zeroizing::new([0u8; 32]);
+    getrandom::getrandom(&mut *seed).map_err(|e| MlDsaError::KeyGenerationFailed(format!("getrandom failed: {e}")))?;
+    Ok(keypair_from_seed_bytes(&seed, level))
 }
 
 pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
