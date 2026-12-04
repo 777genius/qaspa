@@ -732,9 +732,9 @@ Qaspa's `RpcTransaction` JSON model uses `mass` as the serialized field and defa
 - 310 rows remain unreviewed.
 
 
-## 32. ScriptClass discriminants are a storage compatibility boundary
+## 32. Qaspa-only ScriptClass divergence is a storage compatibility boundary
 
-The overlap review of `crypto/txscript/src/script_class.rs` confirms that Qaspa's ScriptClass contains direct ML-DSA and stealth classes, while upstream Toccata adds covenant/authorization classes. ScriptClass is serialized and participates in index/API behavior; its variant discriminants are therefore not cosmetic enum ordering.
+`crypto/txscript/src/script_class.rs` is **not one of the 141 same-path overlap entries**: at the pinned common base `3be6630f` and upstream HEAD `68cf8a51`, its blob is still `9d9b84b7`; Qaspa HEAD `d32b0316` has changed it to blob `ddd8c425`. This is a Qaspa-only divergence, discovered during the wider compatibility review, not an additional overlap path. Qaspa's ScriptClass contains direct ML-DSA and stealth classes, while upstream Toccata adds covenant/authorization classes. ScriptClass is serialized and participates in index/API behavior; its variant discriminants are therefore not cosmetic enum ordering.
 
 Required reconciliation:
 - preserve all existing Qaspa discriminants and their historical decoding;
@@ -745,5 +745,5 @@ Required reconciliation:
 
 ### Updated overlap progress
 
-- 26 of 141 overlap paths now have source-level review status and explicit dispositions.
-- 115 overlap paths remain `NOT_REVIEWED`.
+- The overlap manifest remains at 25 of 141 source-reviewed paths; 116 remain `NOT_REVIEWED`.
+- ScriptClass is separately tracked as a Qaspa-only divergence outside the 141-path overlap set; do not inflate overlap-review progress with this additional review.
