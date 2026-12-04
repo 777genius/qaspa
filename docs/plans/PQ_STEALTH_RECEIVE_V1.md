@@ -187,7 +187,18 @@ Semantics:
 5. `OP_EQUALVERIFY` requires equality and removes the compared values.
 6. `OP_CHECKSIGMLDSA` verifies the signature using the remaining public key.
 
-The exact stack order must be locked by a unit test and a transaction-level integration test. The current opcode implementation pops the signature and public key in the order used by the existing `OP_CHECKSIGMLDSA` path; verify this explicitly rather than relying on comments.
+The current stack implementation's `pop_raw` returns the final N stack elements in their existing bottom-to-top order, and `OP_CHECKSIGMLDSA` destructures those as `[sig, key]`. Thus the intended signature-script push order is **signature first, public key second**. The stack trace is:
+
+```text
+[sig, pubkey]
+OP_DUP             -> [sig, pubkey, pubkey]
+OP_BLAKE2B         -> [sig, pubkey, hash(pubkey)]
+OP_DATA32 key_hash -> [sig, pubkey, hash(pubkey), key_hash]
+OP_EQUALVERIFY     -> [sig, pubkey]
+OP_CHECKSIGMLDSA   -> pop [sig, pubkey], verify
+```
+
+This order is source-verified from [`data_stack.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/txscript/src/data_stack.rs) and [`opcodes/mod.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/txscript/src/opcodes/mod.rs), but still must be locked by a unit test and a transaction-level integration test.
 
 Output script size: **37 bytes**. Transaction output value remains transparent.
 
