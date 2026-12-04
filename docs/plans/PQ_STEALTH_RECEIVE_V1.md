@@ -1,7 +1,7 @@
 # Qaspa Genesis v1: PQ one-time receive invoices and receiver unlinkability
 
 **Status:** Protocol proposal for implementation and independent cryptographic review. Not implemented, frozen or audited.  
-**Working product proposal for owner review:** receiver unlinkability with transparent amounts.  
+**Owner-accepted product direction (2026-12-04):** option A — PQ receiver unlinkability with transparent amounts, using a fresh private one-time invoice per payment in Genesis v1. Reusable/static payment codes are deferred and may be added later only after separate key-privacy/recovery research. This acceptance does not freeze the detailed consensus, cryptographic or network-identity choices below.  
 **Canonical repository:** `qaspa-org/qaspa`.  
 **Reviewed baseline:** `master` at monorepo commit `d32b0316c63b20b87f9bd3341f498c777317cc72`, plus restored ecosystem source.  
 **Scope:** Rust address/script/consensus/wallet/CLI, Explorer, Go API, Python indexer, socket, mining pool, faucet and E2E.
@@ -955,12 +955,26 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
 
 ### Standard PQ transaction input count — policy/performance decision
 
-The new signature script is approximately 3,739 bytes per input, plus 52 bytes of transaction input framing. The current transient-mass factor is 4 and the standard transaction mass cap is 100,000. This puts the practical maximum at roughly six PQ inputs per standard transaction; seven exceed the cap before other transaction overhead.
+The new signature script is exactly 3,739 bytes in the VM PoC: 2,421-byte signature+sighash-type plus its 3-byte push prefix, and a 1,312-byte public key plus its 3-byte push prefix. The transaction input framing used by the consensus mass estimator adds 52 bytes (36-byte outpoint + 8-byte signature-script length + 8-byte sequence). The current transient-mass factor is 4 and the standard transaction mass cap is 100,000.
 
-- **A. Keep current 100,000 cap (recommended initially):** smaller mempool/DoS surface, but wallets must consolidate no more than six PQ inputs per transaction and batch operations need chunking.
+I verified the actual `consensus/core/src/mass/mod.rs` formula and added `test_mldsa_key_hash_invoice_transient_mass_boundary` on this PR branch. With one ordinary 34-byte output, empty payload and one sigop per input, the consensus mass calculator gives:
+
+| PQ inputs | Estimated serialized size | Compute mass | Transient mass |
+|---:|---:|---:|---:|
+| 1 | 3,937 | 4,809 | 15,748 |
+| 2 | 7,728 | 9,400 | 30,912 |
+| 3 | 11,519 | 13,991 | 46,076 |
+| 4 | 15,310 | 18,582 | 61,240 |
+| 5 | 19,101 | 23,173 | 76,404 |
+| 6 | 22,892 | 27,764 | 91,568 |
+| 7 | 26,683 | 32,355 | 106,732 |
+
+This confirms that six inputs fit under the current 100,000 standard transient-mass cap in this minimal shape, while seven exceed it. Additional outputs, payload or larger scripts reduce the practical input count. The 37-byte previous-output script also occupies exactly one UTXO plurality unit (63 fixed bytes + 37 script bytes = 100 bytes), which is a substantial improvement over the 1,316-byte direct ML-DSA output.
+
+- **A. Keep current 100,000 cap (recommended initially):** smaller mempool/DoS surface, but wallets must consolidate no more than six PQ inputs in this minimal transaction shape and batch operations need chunking. The wallet must calculate actual transaction mass rather than hard-code six as a universal maximum.
 - **B. Raise standard transaction mass (e.g. 200,000) after benchmarks:** allows more PQ inputs per transaction but increases per-transaction transient memory and validation work; requires load tests, fee review and explicit anti-DoS analysis.
 
-Do not raise the consensus block mass or standard transaction cap simply to hide the 3.7 KB signature-script cost. Measure first.
+Do not raise the consensus block mass or standard transaction cap simply to hide the 3.7 KB signature-script cost. Measure first. The added unit test validates the mass formula and rough boundary only; it does not establish mempool relay, contextual storage mass, wallet fees or live block inclusion.
 
 ### Independent Qaspa chain identity — critical Genesis blocker
 The current `GENESIS` constant in the inspected source is inherited from Kaspa mainnet. The launch plan must decide whether Qaspa starts from a new genesis state or imports a snapshot of an existing chain state. This affects the PQ policy: an imported state may contain outputs created under Schnorr/ECDSA or generic scripts, so a strict PQ-only spend rule needs a defined transition or migration treatment for those outputs.
