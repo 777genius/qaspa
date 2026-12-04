@@ -821,6 +821,10 @@ Consequently, a Qaspa HRP alias is not proof of a separate network. Before any i
 
 **Do not launch with only the current `qaspa` string alias.** This decision is independent of the PQ invoice script and is a prerequisite for an independently operated Qaspa mainnet.
 
+**Owner decision — chain lineage**
+- **A. New independent Genesis:** clean supply/emission start, no inherited legacy outputs, and a simpler path to strict PQ-only policy.
+- **B. Import an existing Kaspa state snapshot:** preserves existing history/distribution, but requires an explicit transition policy for legacy Schnorr/ECDSA outputs before strict PQ-only spending can be enforced.
+
 ### Mainnet-wide PQ policy — critical owner decision
 
 The invoice output itself is PQ-only, but the current Qaspa script engine still supports classical Schnorr/ECDSA outputs and generic ScriptHash scripts. If mainnet continues to accept and spend those paths, Qaspa cannot honestly claim that **all spendable funds on the network** are post-quantum protected. It can only claim that the new `PubKeyMLDSAHash` outputs are PQ-protected.
