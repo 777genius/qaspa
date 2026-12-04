@@ -29,7 +29,9 @@ async def test_blockdag_info(api: QaspaAPIClient, wait_for_blocks: int):
     """GET /info/blockdag returns network info."""
     info = await api.get_blockdag_info()
 
-    assert "networkName" in info
+    assert info["networkName"] == "qaspa-devnet", (
+        f"Devnet API must not advertise a mainnet label: {info['networkName']}"
+    )
     assert "blockCount" in info
     assert int(info["blockCount"]) > 0
     assert "virtualDaaScore" in info
