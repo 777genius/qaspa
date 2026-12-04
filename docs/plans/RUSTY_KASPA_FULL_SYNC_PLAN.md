@@ -6505,3 +6505,10 @@ At the latest refresh the PR head is `5de24323690fe70e314a4bdc2932f55cbdd062f3`;
 The current Qaspa script-version UTXO cursor deserializer reads an untrusted `u32 key_len` and allocates `vec![0; key_len]` before validating the length. The wRPC server's 128 MiB frame limit does not prevent a short frame from declaring a multi-gigabyte cursor allocation. The UTXO index key format bounds a valid cursor to 46–10,046 bytes: 46 bytes of fixed fields plus a script public key of 0–10,000 bytes.
 
 Before exposing `GetUtxosByScriptVersion` to untrusted clients, reject cursor lengths below 46 or above 10,046 bytes before allocation and add maximum/over-limit/truncated/`u32::MAX` deserialization tests plus a wRPC integration test proving bounded failure. See reconciliation addendum §25 for source evidence and acceptance criteria.
+
+
+### 86.5. Pool adapter is not mainnet/PQ qualified
+
+The restored pool's Qaspa adapter still maps generic network names to Kaspa HRPs (`kaspa:`, `kaspatest:`, `kaspadev:`), checks node readiness using only `getServerInfo().isSynced`, and performs only prefix/length validation for regular addresses. Its payout path conditionally starts the legacy stealth payout processor. It does not yet prove unique Qaspa chain identity, strict network-bound address validation or ML-DSA invoice spending.
+
+Keep pooled payouts disabled/deferred for the independent Qaspa PQ mainnet until the adapter verifies immutable chain identity/genesis, fully decodes network-specific addresses and completes the approved ML-DSA invoice → payout → maturity → spend → reorg/restore E2E. If MVP uses solo mining through Stratum Bridge, keep the pool out of MVP scope and make no pool-payout claim. See reconciliation addendum §26.
