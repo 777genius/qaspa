@@ -39,6 +39,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: services-explorer-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   explorer-e2e:
     name: Devnet → indexer → PostgreSQL → API → Explorer browser
