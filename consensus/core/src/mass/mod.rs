@@ -794,6 +794,9 @@ mod tests {
         const EXPECTED_SERIALIZED_SIZES: [u64; 7] = [
             3_937, 7_728, 11_519, 15_310, 19_101, 22_892, 26_683,
         ];
+        const EXPECTED_COMPUTE_MASSES: [u64; 7] = [
+            4_809, 9_400, 13_991, 18_582, 23_173, 27_764, 32_355,
+        ];
 
         let mc = MassCalculator::new(
             MAINNET_PARAMS.mass_per_tx_byte,
@@ -840,6 +843,11 @@ mod tests {
                 masses.transient_mass,
                 serialized_size * TRANSIENT_BYTE_TO_MASS_FACTOR,
                 "transient mass for {input_count} PQ inputs"
+            );
+            assert_eq!(
+                masses.compute_mass,
+                EXPECTED_COMPUTE_MASSES[input_count - 1],
+                "compute mass for {input_count} PQ inputs"
             );
             assert!(
                 masses.compute_mass <= STANDARD_MASS_LIMIT,
