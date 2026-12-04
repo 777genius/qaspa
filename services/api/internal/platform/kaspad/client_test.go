@@ -9,6 +9,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
+
+	"github.com/qaspa-org/qaspa/services/api/internal/platform/kaspad/protowire"
 )
 
 func TestWaitForReadyAcceptsEstablishedTransport(t *testing.T) {
@@ -55,5 +57,58 @@ func TestWaitForReadyRejectsUnavailableTransport(t *testing.T) {
 	defer cancel()
 	if err := waitForReady(ctx, conn); err == nil {
 		t.Fatal("waitForReady() unexpectedly succeeded for unavailable transport")
+	}
+}
+
+func TestResetStreamAfterFailedCallCancelsPoisonedStream(t *testing.T) {
+	clientCtx, clientCancel := context.WithCancel(context.Background())
+	t.Cleanup(clientCancel)
+
+	streamCtx, streamCancel := context.WithCancel(clientCtx)
+	response := make(chan *protowire.KaspadMessage, 1)
+	client := &Client{
+		ctx:          clientCtx,
+		connected:   true,
+		respChan:    response,
+		streamCancel: streamCancel,
+	}
+
+	client.resetStreamAfterFailedCall(response)
+
+	if client.IsConnected() {
+		t.Fatal("client remained connected after a failed request poisoned its stream")
+	}
+	if client.respChan != nil {
+		t.Fatal("failed request response channel was not cleared")
+	}
+	if client.streamCancel != nil {
+		t.Fatal("poisoned stream cancel function was not cleared")
+	}
+	select {
+	case <-streamCtx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("poisoned stream context was not cancelled")
+	}
+}
+
+func TestResetStreamAfterFailedCallDoesNotClearNewerRequest(t *testing.T) {
+	clientCtx, clientCancel := context.WithCancel(context.Background())
+	t.Cleanup(clientCancel)
+
+	oldResponse := make(chan *protowire.KaspadMessage, 1)
+	newResponse := make(chan *protowire.KaspadMessage, 1)
+	client := &Client{
+		ctx:       clientCtx,
+		connected: true,
+		respChan:  newResponse,
+	}
+
+	client.resetStreamAfterFailedCall(oldResponse)
+
+	if !client.IsConnected() {
+		t.Fatal("stale request reset disconnected a newer request")
+	}
+	if client.respChan != newResponse {
+		t.Fatal("stale request reset replaced the newer response channel")
 	}
 }
