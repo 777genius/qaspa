@@ -1,8 +1,9 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { BlockOutput } from "../utils/block";
 import { useSocketRoom } from "./useSocketRoom";
-import { getOutputAmount, type BlockOutput } from "../utils/block";
+
 export { getOutputAmount } from "../utils/block";
 export type { BlockOutput } from "../utils/block";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export interface Block {
   block_hash: string;
