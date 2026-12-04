@@ -795,6 +795,8 @@ The new witness is approximately 3,739 bytes per input, plus 52 bytes of transac
 Do not raise the consensus block mass or standard transaction cap simply to hide the 3.7 KB witness cost. Measure first.
 
 ### Independent Qaspa chain identity — critical Genesis blocker
+The current `GENESIS` constant in the inspected source is inherited from Kaspa mainnet. The launch plan must decide whether Qaspa starts from a new genesis state or imports a snapshot of an existing chain state. This affects the PQ policy: an imported state may contain outputs created under Schnorr/ECDSA or generic scripts, so a strict PQ-only spend rule needs a defined transition or migration treatment for those outputs.
+
 
 The inspected canonical source currently configures:
 - `MAINNET_PARAMS.net = NetworkId::new(NetworkType::Mainnet)`;
