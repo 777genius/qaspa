@@ -59,6 +59,10 @@ make testnet-down
 | `make status` | Статус сервисов |
 | `make health` | Проверка здоровья сервисов |
 
+## CI
+
+Изменения в этом harness, REST API, indexer, socket, testnet, consensus/mining и txscript запускают отдельный GitHub Actions workflow `Services Explorer Full-Stack E2E`. Он собирает miner-agent, поднимает devnet/controller/miners, запускает db-filler и REST API, выполняет pytest и очищает контейнеры. Workflow имеет увеличенный timeout, поскольку собирает Rust node и testnet images с нуля. Этот suite проверяет devnet → indexer → PostgreSQL → REST API; он пока не является browser-level UI или PQ invoice/coinbase-spend E2E.
+
 ## Архитектура
 
 ```
