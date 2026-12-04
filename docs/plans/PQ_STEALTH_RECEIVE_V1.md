@@ -501,6 +501,14 @@ A watch-only wallet may store public invoice hashes and monitor payments, but ca
 
 ### 6.4 Backup and restore
 
+The current `crypto/mldsa/src/keypair.rs` wrapper implements `Drop::zeroize` for its `SecretKey` byte vector, but `SecretKey` and `MlDsaKeypair` also implement `Serialize`, and `MlDsaKeypair::clone` copies the secret bytes. These APIs are not automatically unsafe, but they make accidental plaintext serialization and extra in-memory copies possible.
+
+Requirements:
+- serialize invoice key material only inside the wallet's authenticated encrypted storage envelope; never write raw serde JSON/Borsh snapshots to logs, debug files, RPC or backups without encryption;
+- minimize cloning of invoice keypairs and explicitly zeroize temporary secret buffers;
+- ensure encrypted backup exports are authenticated and versioned, and test wrong-password/tampered-backup rejection;
+- consider removing generic `Serialize` from secret-key types or replacing it with an explicitly named encrypted-storage adapter in a separate hardening change.
+
 Backup must preserve:
 - all one-time ML-DSA private keys or secure seed material;
 - invoice IDs and key hashes;
