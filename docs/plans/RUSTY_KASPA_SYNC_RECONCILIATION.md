@@ -702,3 +702,31 @@ The Qaspa source defines a `DashMap` keyed by every `(txid, output_index)` and e
 
 - 25 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 116 overlap paths remain `NOT_REVIEWED`.
+
+
+## 30. Seventh bounded upstream review batch: WASM/API compatibility and build tooling
+
+Seven more upstream commits were inspected and assigned dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `580fa8b5` — WASM mempool entry args | Makes WASM mempool entry args required for address-filtered requests | Treat as a client API contract change; inventory Qaspa consumers and preserve compatibility or version the method |
+| `cfafeb4c` — WASM transaction JSON | Adds `storageMass` alias for legacy `mass` and object serialization helpers | Port the alias with old/new JSON round-trip vectors; Qaspa's `mass` defaults to zero and currently lacks this alias, so upstream JSON could silently deserialize as zero |
+| `2d7d5ec0` — build metadata isolation | Moves Git-version build logic into a dedicated crate to reduce Cargo rebuild invalidation | Adapt only if Qaspa clean-build measurements show a benefit without changing version metadata |
+| `d5205cc7` — Alpine Rust 1.91 | Bumps Docker Alpine toolchain | Defer until Qaspa MSRV, native/WASM targets, linker and service Docker builds are verified |
+| `f1d1a1ae` — Risc0 dependency cleanup | Removes Risc0 crates and test dependencies from upstream workspace | Skip if Qaspa has no Risc0 consumer; otherwise map exact consumer before removal |
+| `da2a3d13` — fixed-point math fixture | Changes a test-only numeric fixture | No runtime port; align vectors only if Qaspa has the same failing test |
+| `b2d8759c` — Rothschild lane/gas mempool policy | Introduces lane-specific mempool fee and compute-budget behavior | Defer with multidimensional mass, transaction v1 and activation bundle |
+
+### Storage mass JSON compatibility detail
+
+Qaspa's `RpcTransaction` JSON model uses `mass` as the serialized field and defaults missing values to zero. Upstream's updated WASM transaction model uses `storageMass` while retaining `mass` as an alias. During client/API synchronization, accept both spellings deliberately and prove that:
+- legacy `mass` input still round-trips;
+- upstream `storageMass` input populates the intended storage-mass field;
+- output does not silently zero a nonzero value;
+- Qaspa compute/transient mass remains separate and is not overwritten by storage mass.
+
+### Updated ledger progress
+
+- 59 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 310 rows remain unreviewed.
