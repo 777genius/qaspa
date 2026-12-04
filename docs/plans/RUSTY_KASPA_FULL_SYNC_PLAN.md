@@ -6526,3 +6526,10 @@ Disposition: port this bounded fix with regression tests for identical keys, dif
 The Qaspa wallet mass calculator still assumes a 66-byte Schnorr signature and a 148-byte P2PK spend input for dust estimation; these values do not model an ML-DSA-44 witness or its verification cost. The upstream calculator adds multidimensional compute/transient/storage mass but still retains a generic 66-byte signature estimate, so it is not a drop-in PQ solution. PSKT conversion remains sigop-count-only and the upstream v1 compute-budget PSKT path is explicitly TODO. Qaspa's generic signer adds partial stealth signing but still uses \`sign_with_multiple_v2\` (Schnorr); the ML-DSA master account/delegation flow is not a normal PQ transaction spend account.
 
 Before Genesis v1 wallet qualification, require a typed script-class-aware ML-DSA signer with no Schnorr fallback, UTXO discovery for the compact key-hash class, script-class-specific mass/dust/fee parity with consensus, PSKT v0/v1 round-trip where supported, and coinbase/test-funding → maturity → spend → peer confirmation → restore/reorg E2E. Exact source evidence is in reconciliation addendum §33 and \`sync-inventory/non-overlap-source-review.tsv\`.
+
+
+### 86.8. wRPC server bind/listen failure must propagate into readiness
+
+Qaspa's \`rpc/wrpc/server/src/service.rs\` starts the listener in a detached task. Bind/listen errors are logged, but the \`AsyncService::start\` future continues waiting for shutdown and does not receive the listener failure. The supervisor can therefore treat wRPC as running while no socket is bound. Upstream currently panics on these errors, which exposes failure but is not a suitable typed lifecycle contract.
+
+Before production use, return or publish a typed serve result, propagate bind/listen failure into service readiness and shutdown, and test port-in-use, invalid bind address, unexpected listener termination and graceful shutdown. Keep this separate from the P1 unbounded RPC cursor allocation bound in §86.4.
