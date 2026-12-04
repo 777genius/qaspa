@@ -17,6 +17,7 @@ on:
       - 'rpc/**'
       - 'app/**'
       - '.github/workflows/services-explorer-e2e.yml'
+      - 'docs/monorepo.md'
   pull_request:
     branches: [master]
     paths:
