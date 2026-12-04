@@ -417,8 +417,8 @@ Five more overlapping paths were inspected at both Qaspa and upstream baseline r
 
 This is a concrete cross-branch conflict, not a hypothetical naming issue:
 
-- Qaspa baseline `d32b0316`, `crypto/txscript/src/opcodes/mod.rs` blob `f50920c465100ef9c8f9358b5043b5983e1a9e55`: `0xa7` is `OpCheckSigMLDSA`; `0xc4` is `OpUnknown196`.
-- Rusty Kaspa upstream baseline `68cf8a51`, same file blob `60d420565ace453c2674ffd06bfa52464438e451`: `0xc4` is `OpTxPayloadLen`.
+- Qaspa baseline `d32b0316`, `crypto/txscript/src/opcodes/mod.rs` blob `f50920c465100ef9c8f9358b5043b5983e1a9e55`: `0xa7` is `OpCheckSigMLDSA`; `0xc0` is reserved under the legacy `OpTxInputBlockDaaScore` name; `0xc4` is `OpUnknown196`.
+- Rusty Kaspa upstream baseline `68cf8a51`, same file blob `60d420565ace453c2674ffd06bfa52464438e451`: `0xc0` is activated as covenant-gated `OpTxInputDaaScore`; `0xc4` is `OpTxPayloadLen`.
 - PR #19 currently describes `0xc4` as a candidate for a new context-aware Qaspa ML-DSA opcode.
 
 If the Toccata opcode map is brought across, assigning `0xc4` to Qaspa ML-DSA would reinterpret the same byte differently on the two protocol lines. The plan must therefore require a complete opcode-map diff and a collision-free allocation/versioned script semantics before freezing the invoice script. Do not assume the one-byte encoding can be retained at the expense of protocol compatibility.
@@ -529,3 +529,32 @@ The upstream flow adds independent SMT-stability tracking (with the invariant th
 
 - 19 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 122 overlap paths remain `NOT_REVIEWED`.
+
+
+## 23. Fifth bounded upstream review batch: covenant, SeqCommit and PSKT policy
+
+Eight additional upstream commits were inspected at patch level and assigned ledger dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `26b2c65e` — temporary opcode limit 2010 | Raises `MAX_OPS_PER_SCRIPT` from 201 to 2010 with explicit TODOs for activation/regulation and test correction | Skip this temporary value; keep Qaspa's existing bound until a measured, versioned policy is designed |
+| `93b641be` — covenant authorization opcodes | Renames/reworks covenant output-index/count opcodes and related error/context semantics | Defer with the coherent covenant/SeqCommit bundle |
+| `66c91ce1` — covenant genesis hashing | Changes covenant ID from outpoint-only to outpoint plus authorized output index/value/script | Defer as a consensus identity change; require Qaspa vectors and activation/migration plan |
+| `d0c5196a` — ChainSeqCommitment digest | Adds domain-separated transaction digest over txid and version and threads it into accepted transaction commitments | Defer with transaction v1, chain identity and SeqCommit protocol |
+| `16526b41` — SeqCommit pruning chain segment | Adds header-only selected-chain segment transfer and pruning retention | Defer with IBD/trusted-data/pruning changes; test memory, interruption, resume, reorg and activation |
+| `a692d578` — TX_INPUT_DAA_SCORE opcode | Activates opcode `0xc0` for covenant-gated input DAA score | Resolve Qaspa's reserved legacy `0xc0` semantics and full opcode map before reusing |
+| `596f37c2` — covenant RPC serialization / tx v1 | Adds covenant fields to RPC output conversion and a new transaction version in tooling | Defer until gRPC field-number collisions and txid/serialization versioning are resolved |
+| `12db0f35` — PSKT non-SIGHASH_ALL flag | Adds explicit CLI flag for non-SIGHASH_ALL PSKT signing and displays selected sighash type | Not a default MVP need; require explicit opt-in UX, signer authorization rules, malicious PSKT vectors and independent wallet review |
+
+### Additional opcode collision at 0xc0
+
+The opcode map has a second Toccata collision, separate from the `0xc4` candidate:
+- Qaspa baseline `d32b0316` reserves `0xc0` as `OpTxInputBlockDaaScore`.
+- Upstream Toccata activates `0xc0` as covenant-gated `OpTxInputDaaScore`.
+
+Do not assume that the shared byte is semantically compatible because Qaspa currently reserves it. A script containing `0xc0` has different behavior across the two maps once upstream activates it. The protocol plan must allocate/activate opcode meanings by an explicit script version or chain activation and include legacy script replay vectors.
+
+### Updated ledger progress
+
+- 42 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 327 rows remain unreviewed.
