@@ -105,9 +105,6 @@ async def test_transaction_by_id(
     sample_transaction: dict | None,
 ):
     """GET /transactions/{tx_id} returns transaction details."""
-    if sample_transaction is None:
-        pytest.skip("No sample transaction available")
-
     tx_id = sample_transaction["transaction_id"]
     tx = await api.get_transaction(tx_id)
 
