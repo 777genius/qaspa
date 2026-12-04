@@ -2,6 +2,11 @@
 //!
 //! These tests exercise the existing script VM only. They do not add an address version,
 //! standardness policy, wallet signer, or claim that the output is relayable today.
+//!
+//! IMPORTANT: the harness signs with the current legacy `kaspa_mldsa::try_sign` wrapper,
+//! which currently uses deterministic ML-DSA signing and the empty context. This is only
+//! a VM opcode/stack proof-of-concept; it is not the proposed Genesis signing contract.
+//! Genesis requires hedged signing, a fixed ML-DSA context and a chain-bound sighash.
 
 use blake2b_simd::Params;
 use kaspa_consensus_core::{
