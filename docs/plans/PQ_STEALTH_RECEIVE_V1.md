@@ -459,8 +459,8 @@ The current UTXO plurality function uses a 63-byte fixed UTXO overhead and 100-b
 
 The current mainnet `mass_per_sig_op` is 800 (the source comment says it was reduced from 1,000 while adding ML-DSA support). Do not assume one ML-DSA verification has the same CPU cost as one Schnorr verification merely because both count as one sigop. Benchmark ML-DSA-44 verification on minimum supported hardware, then calibrate a class-specific or global sigop mass so an attacker cannot submit many cheap-to-fee but expensive-to-verify PQ spends. Include worst-case block and mempool CPU budgets, not only byte/mass arithmetic.
 
-- The standard script parser must count `OP_CHECKSIGMLDSA` as one sigop (the current upper-bound counter already recognizes it).
-- Runtime sigop accounting must also consume one sigop.
+- The standard script parser must count the new `OP_CHECKSIGMLDSA_QASPA_V1` opcode as one sigop; the current upper-bound counter recognizes only the legacy `OP_CHECKSIGMLDSA`, so update it and add exact-count/upper-bound tests.
+- Runtime sigop accounting for the new opcode must also consume exactly one sigop through the shared runtime counter.
 - Transaction mass must account for actual signature-script bytes.
 - Dust calculation must use a PQ spend-size estimate, not the current generic 148-byte Schnorr/P2PK input assumption.
 - Wallet fee estimator must match consensus mass exactly.
@@ -537,7 +537,7 @@ Minimum CLI MVP signer contract:
 The initial implementation can remain CLI-only; do not expand into Flutter UI. Offline signing can follow after the online CLI signer and restore flow pass E2E, but the transaction sighash and witness serialization must be stable from Genesis.
 
 - Build signature script with ML-DSA signature and public key in the exact required order.
-- Append the consensus sighash-type byte exactly as `OP_CHECKSIGMLDSA` expects.
+- Append the consensus sighash-type byte exactly as `OP_CHECKSIGMLDSA_QASPA_V1` expects; freeze the new signature-script encoding in cross-language vectors.
 - Verify fee/mass before broadcast.
 - Do not use the generic Schnorr signer for this address version.
 - Do not mix PQ and legacy inputs unless the wallet and consensus behavior are explicitly tested; do not silently downgrade a PQ input.
