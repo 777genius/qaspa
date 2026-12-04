@@ -58,3 +58,8 @@ The proposed 37-byte output is not yet spendable through current standard relay 
 ## Independent chain identity is a separate Genesis blocker
 
 The current source still uses Kaspa `MAINNET_PARAMS`, the Kaspa mainnet `GENESIS`, Kaspa DNS seeders and maps the `qaspa` address prefix alias to the same `Prefix::Mainnet` enum as `kaspa`. A different HRP alone does not create an independent network or protect against transaction replay. Genesis launch planning must include a unique Qaspa network identity, genesis, P2P/RPC configuration, address prefix and transaction-signature chain domain. See the detailed decision in [PQ one-time receive invoice protocol](plans/PQ_STEALTH_RECEIVE_V1.md).
+
+
+## Genesis lineage and strict-PQ compatibility
+
+The current source's Genesis constant is inherited from Kaspa mainnet. If Qaspa imports an existing chain snapshot, the inherited UTXO state may contain classical Schnorr/ECDSA outputs; a strict PQ-only policy then needs a reviewed transition rule. A new independent Genesis avoids inheriting those outputs but requires a fresh supply/emission plan. This is a separate owner decision, not solved by changing the address HRP.
