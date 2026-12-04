@@ -608,3 +608,26 @@ Required fixes to the test suite:
 5. Mine the transaction, assert its txid is in an accepted block, and verify recipient balance on a second node.
 6. Restore a fresh CLI wallet from backup and spend the received funds again; the current test uses a custom `MLDSAWallet` helper and does not exercise the CLI.
 7. Run the test from clean CI-built release artifacts with explicit test reports and no ignored/skipped status treated as PASS.
+
+
+
+## 21. Revised LOC confidence after the new P0 findings
+
+The earlier `4,050–9,300 LOC` (rounded as 4–9k) is **not a reliable complete-mainnet estimate** now that the independent network identity, coinbase size contradiction, ignored local pool/explorer sources and upstream divergence have been examined in more detail.
+
+Keep that earlier range only as a provisional implementation estimate for a narrow scenario where:
+- the existing PQ spend/consensus work can be completed without redesign;
+- a compact, consensus-safe PQ coinbase payout already exists or is a small extension;
+- the Qaspa NetworkId/prefix changes are contained;
+- the ignored local pool/explorer repositories are recovered and reusable;
+- upstream maintenance can be handled as a small selective patch set.
+
+Those assumptions are not yet proven. The current mainnet task breakdown is:
+1. Qaspa network identity + new genesis + wallet/RPC/bridge/seed integration.
+2. Compact PQ miner payout + ML-DSA spendable account + CLI send/recovery.
+3. Selective upstream security/correctness sync.
+4. Production qualification of Stratum Bridge and (only if source recovered) pool.
+5. Minimal explorer recovery/adaptation.
+6. Real no-skip multi-node coinbase-to-CLI-spend E2E, fuzzing and benchmarks.
+
+Do **not** set a hard LOC target or tell contributors the MVP is definitely 4–9k LOC. Confidence in that range falls to **2/10 for full mainnet scope**. Re-estimate after (a) recovering `repos/`, (b) deciding the compact coinbase script design, and (c) scoping the exact NetworkId/prefix change. Counting lines is secondary to proving the P0 money path.
