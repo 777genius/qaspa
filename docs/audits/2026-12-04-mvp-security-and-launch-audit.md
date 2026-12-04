@@ -708,7 +708,7 @@ These are useful build/unit/parser checks. They do **not** prove the end-to-end 
 
 A closer source read of `services/e2e-tests/explorer/` shows it is more useful than a README-only plan, but it must not be described as a qualified PQ payment E2E:
 - The Compose overlay expects an already-running devnet and an external Docker network with hard-coded node/database IPs. It sets `ENABLE_STEALTH_INDEXING=true` and uses development database credentials; it is not an independent Qaspa-mainnet rehearsal.
-- The Makefile's `up` target runs `make seed || echo "Warning: seed data could not be applied"` and still prints that the E2E environment is ready. Seed failure is therefore non-fatal and can leave tests running against incomplete fixtures.
+- The Makefile's `up` target runs `make seed || echo "Warning: seed data could not be applied"` and still prints that the E2E environment is ready. More importantly, the current `seed` target is only `echo "All seed data applied!"` — it does not insert or verify any fixture data. The setup therefore claims seeding without doing it; the fallback warning is redundant.
 - The fixture's `wait_for_blocks` waits for at least 10 indexed blocks, but it does not itself mine blocks or prove the expected network identity.
 - Several tests skip when sample transactions/blocks are absent. The block-count and DAA-score progression tests assert only `current >= initial`, not that progress occurred. Coinbase-index tests skip when no suitable transaction is found.
 - The Python tests are marked legacy and point to Go unit/integration tests as replacements. The Go tests are not substitutes for node→indexer→DB→API→Explorer E2E.
