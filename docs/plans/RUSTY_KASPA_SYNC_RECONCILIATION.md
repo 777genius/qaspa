@@ -490,3 +490,42 @@ Disposition: preserve the restoration and provenance artifacts; do not repeat th
 
 - 34 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 335 rows remain unreviewed.
+
+
+## 22. Fourth source-level overlap batch: RPC wire contracts and IBD
+
+Four more paths were inspected at both exact baseline refs and assigned explicit dispositions:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `rpc/grpc/core/proto/messages.proto` | Qaspa and upstream assign different RPC request/response meanings to the same protobuf field numbers 1114, 1116, 1118, 1120 and 1122 | **Hard wire-compatibility gate:** reallocate Qaspa-only messages to unused field numbers or use a versioned package/service; regenerate and test every Go/JS client. Never merge these proto definitions unchanged |
+| `rpc/core/src/model/message.rs` | Qaspa adds script-version UTXO scan, stealth view-tag, ML-DSA anchor/delegation messages; upstream adds UTXO-by-address-v2 and covenant UTXO queries | Preserve Qaspa wallet/privacy/PQ RPCs and adapt upstream covenant/DAA filtering; test binary serializer versions and RPC/GRPC/WRPC parity |
+| `rpc/service/src/converter/consensus.rs` | Qaspa retains Result-based conversion errors and stealth-output notifications; upstream adds covenant, storage-mass and compute-budget fields but uses unwrap/expect in conversion paths | Merge the fields without regressing fallible error handling or dropping Qaspa privacy metadata |
+| `protocol/flows/src/ibd/flow.rs` | Qaspa uses `HeaderFormat` negotiation and body-only IBD; upstream adds chunked header transfer, separate SMT-stability gating, relay-block version guard and saturating arithmetic | Reconcile protocol formats, resume/reorg behavior, old/new peer compatibility, resource bounds and overflow handling; preserve body-only IBD if compatible |
+
+### Concrete gRPC field-number collision
+
+This is an exact schema collision, not a hypothetical API concern. In the `messages.proto` oneof:
+
+| Field number | Qaspa baseline meaning | Upstream baseline meaning |
+|---:|---|---|
+| 1114 | `GetUtxosByScriptVersionRequest` | `GetVirtualChainFromBlockV2Request` |
+| 1116 | `GetBlockViewTagsRequest` | `GetBlockRewardInfoRequest` |
+| 1118 | `RegisterMldsaAnchorRequest` | `GetSeqCommitLaneProofRequest` |
+| 1120 | `ListMldsaDelegationsRequest` | `GetUtxosByAddressesV2Request` |
+| 1122 | `GetVirtualChainFromBlockV2Request` | `GetUtxosByCovenantIdsRequest` |
+
+The response oneof has the corresponding 1115/1117/1119/1121/1123 collisions. A protobuf wire message using one of these tags would be decoded as a different request/response by the other schema. Before merging or releasing the combined schema:
+1. establish whether any Qaspa clients or deployed nodes have already used these field numbers;
+2. if they are not externally committed, assign the Qaspa-only extensions a non-overlapping field-number range;
+3. if any are already deployed, do not reuse or reinterpret them—use a new versioned service/package or an explicit compatibility bridge;
+4. regenerate Rust/Go/JS bindings and add golden wire-encoding/decoding tests for both legacy and new clients.
+
+### IBD source deltas that must not be lost
+
+The upstream flow adds independent SMT-stability tracking (with the invariant that UTXO stability implies SMT stability), chunked header transfer, a relay-block version check before downloading pruning proof, and saturating arithmetic around pruning/finality comparisons. Qaspa has a distinct header-format parameter and body-only IBD path. The implementation must combine these deliberately: test interrupted SMT and UTXO downloads independently, restart/resume, old/new peer negotiation, wrong-version relay rejection, malformed chunk sizes, memory ceilings, reorg and rollback. Do not replace Qaspa's body-only behavior or wire format with upstream defaults without compatibility proof.
+
+### Updated overlap progress
+
+- 19 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 122 overlap paths remain `NOT_REVIEWED`.
