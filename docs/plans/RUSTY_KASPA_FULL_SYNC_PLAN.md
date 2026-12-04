@@ -2319,3 +2319,109 @@ Review разделить на:
 - Добавлен PR review protocol для документа и будущей реализации.
 - Проверено, что дополнительные шаги не требуют отдельного migration framework или множества PR.
 
+
+
+## 49. Source-level migration map: concrete paths to inspect
+
+The following path map was checked against the recursive Git trees for Qaspa master `d32b0316` and upstream `68cf8a51`. It is an inspection map, not a statement that every listed file changed in the compared commit range. During implementation, regenerate it from the then-current trees.
+
+### 49.1. Consensus and transaction core
+
+| Qaspa path / area | Upstream comparison | Migration focus |
+|---|---|---|
+| `consensus/core/src/config/params.rs` | Same path | Qaspa network/economics/activation/mass values vs upstream structure |
+| `consensus/core/src/config/genesis.rs` | Same path | Qaspa genesis must be independently frozen |
+| `consensus/core/src/network.rs` | Same path | NetworkType/NetworkId/Prefix and serialized consumers |
+| `consensus/core/src/constants.rs` | Same path | block/tx/script limits and constants |
+| `consensus/core/src/mass/mod.rs` | Same path; upstream also has `mass/units.rs` | Mass algorithm and unit abstractions; preserve PQ costs |
+| `consensus/core/src/sign.rs` | Same path | Legacy helpers vs ML-DSA script enforcement |
+| `consensus/core/src/hashing/sighash.rs` | Same path | Sighash compatibility and PQ domain separation |
+| `consensus/core/src/tx.rs` | Same path | Transaction/UTXO model and bounds |
+| `consensus/client/src/transaction.rs` | Same path | Client serialization/transaction compatibility |
+| `consensus/client/src/utxo.rs` | Same path | UTXO client representation |
+| `consensus/client/src/sign.rs` | Same path | Client signing helpers and signer routing |
+| `consensus/client/src/signing.rs` | Qaspa path present; compare upstream tree | Signing abstraction and caller compatibility |
+| `consensus/src/pipeline/*` | Same subsystem | Validation pipeline ordering and consensus context |
+| `consensus/src/processes/transaction_validator/*` | Same subsystem | Isolated/header/UTXO-context validation |
+| `consensus/src/processes/pruning_proof/*` | Same subsystem | Proof build/apply/validate |
+| `consensus/src/model/stores/*` | Same subsystem | Persistent consensus state and migration |
+
+### 49.2. Qaspa-specific cryptography and wallet paths
+
+Qaspa tree includes these unique or Qaspa-specific areas that must be explicitly inventoried and preserved where required:
+
+- `crypto/mldsa/` — ML-DSA implementation wrapper, parameters, keypair, master derivation, signing and verification.
+- `crypto/mldsa-ffi/` — C/Go FFI surface and header/example.
+- `crypto/stealth/` — ECDH, key derivation, sender/receiver, fuzz targets, property tests and benchmarks.
+- `crypto/txscript/tests/integration_mldsa.rs`.
+- `crypto/txscript/tests/mldsa_transactions_e2e.rs`.
+- `crypto/txscript/tests/stealth_transactions.rs`.
+- `wallet/keys/src/keypair_mldsa.rs`.
+- `wallet/core/src/account/variants/mldsa_master.rs`.
+- `wallet/core/src/account/variants/stealth.rs`.
+- `wallet/core/src/tx/generator/stealth_signer.rs`.
+- `wallet/core/src/tx/generator/stealth_change.rs`.
+- `wallet/core/src/utxo/stealth_handler.rs`.
+- `wallet/core/src/tests/account_mldsa_master.rs`.
+- `wallet/core/src/tests/mldsa_master_payload.rs`.
+- `wallet/core/src/tests/stealth_payload_migration.rs`.
+- `wallet/core/src/tests/stealth_unlock_address.rs`.
+- ML-DSA/stealth wallet fuzz targets and corpus.
+
+These files are not disposable merely because upstream lacks an equivalent path. They must be mapped to their upstream insertion points and downstream callers. Some may be retained as-is; others may need adaptation to changed upstream wallet signer/UTXO APIs.
+
+### 49.3. Upstream-only additions requiring explicit review
+
+The recursive tree comparison shows examples of paths present upstream but not in the Qaspa tree baseline:
+
+- `consensus/client/src/covenant.rs`;
+- `consensus/core/src/hashing/covenant_id.rs`;
+- `consensus/core/src/mass/units.rs`;
+- `consensus/core/src/utxo/pre_toccata.rs`;
+- `consensus/core/src/utxo/utxo_entry.rs`;
+- `crypto/txscript/src/covenants.rs`;
+- `indexes/utxoindex/src/stores/covenant_ids.rs`;
+- `indexes/utxoindex/src/stores/db_metadata.rs`;
+- `indexes/utxoindex/src/stores/script_public_keys.rs`;
+- `mining/src/mempool/check_transaction_limits.rs`;
+- `protocol/flows/src/ibd/proof.rs`;
+- `protocol/flows/src/ibd/trusted_data.rs`;
+- `protocol/flows/src/v10/*` IBD/pruning request modules;
+- `rpc/core/src/model/utxo_cursor.rs`;
+- `rpc/grpc/core/src/convert/utxo_cursor.rs`;
+- upstream wallet transaction storage and UTXO sync modules.
+
+These are examples from the tree, not a complete list of the 172-commit diff. Each must be inspected for intent and dependency. In particular:
+- covenant files must be evaluated as a coherent feature set, not copied piecemeal;
+- UTXO storage additions may affect DB schema and wallet/indexer assumptions;
+- IBD proof/flow additions may depend on protocol version negotiation and pruning invariants;
+- UTXO cursor APIs may require synchronized RPC, gRPC, wallet and service updates;
+- mempool transaction limit modules may contain relevant security fixes even if their API differs.
+
+### 49.4. Bridge paths
+
+Qaspa and upstream both contain the bridge tree, including:
+- `bridge/src/client_handler.rs`;
+- `bridge/src/stratum_context.rs`;
+- `bridge/src/stratum_listener.rs`;
+- `bridge/src/stratum_server.rs`;
+- `bridge/src/share_handler.rs`;
+- `bridge/src/prom.rs`;
+- `bridge/src/net_utils.rs`;
+- `bridge/src/kaspaapi.rs`;
+- configuration and static dashboard assets.
+
+Because the bridge is inherited and also a Qaspa mining integration point, compare the complete upstream bridge diff. Preserve Qaspa payout/network changes while porting relevant security fixes. Test bridge/node API compatibility after both sides are integrated.
+
+### 49.5. How to use this map
+
+For each path:
+1. Confirm it exists in current HEAD(s).
+2. Determine whether it changed in the selected upstream range.
+3. Identify Qaspa-only additions/deletions.
+4. Trace direct callers and public API consumers.
+5. Identify tests and fixtures.
+6. Record the decision and evidence.
+7. Re-run the map after upstream HEAD changes.
+
+Do not hard-code this snapshot as the permanent migration checklist. The full Git inventory is the source of truth.
