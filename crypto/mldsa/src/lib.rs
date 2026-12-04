@@ -8,13 +8,18 @@
 //!
 //! ## Security Levels
 //!
-//! ML-DSA supports three security levels:
-//! - **Level 2** (dilithium2): 128-bit security, smallest signatures (~2.4 KB)
-//! - **Level 3** (dilithium3): 192-bit security, medium signatures (~3.3 KB)
-//! - **Level 5** (dilithium5): 256-bit security, largest signatures (~4.6 KB)
+//! ML-DSA supports three FIPS 204 parameter sets:
+//! - **Level 2 / ML-DSA-44**: NIST security Category 2, smallest signatures (~2.4 KB)
+//! - **Level 3 / ML-DSA-65**: NIST security Category 3, medium signatures (~3.3 KB)
+//! - **Level 5 / ML-DSA-87**: NIST security Category 5, largest signatures (~4.6 KB)
 //!
-//! For blockchain use, **Level 2** provides sufficient post-quantum security
-//! while minimizing transaction size.
+//! These categories assume the required approved random bit generator strength.
+//! In particular, NIST IR 8547 notes ML-DSA-44 is reduced to Category 1 when the
+//! approved RBG provides less than 192-bit security strength; FIPS 204 requires
+//! at least 128 bits and recommends 192 bits for ML-DSA-44. A parameter-set name
+//! alone does not establish the security strength of the complete deployment.
+//!
+//! The current Qaspa consensus opcode supports only Level 2 / ML-DSA-44.
 //!
 //! ## Example
 //!
