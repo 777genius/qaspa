@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: 'html',
 
   use: {
-    baseURL: process.env.TEST_BASE_URL || 'http://localhost:5174',
+    baseURL: process.env.TEST_BASE_URL || 'http://127.0.0.1:5173',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -21,11 +21,11 @@ export default defineConfig({
     },
   ],
 
-  // Run local dev server before tests if not in CI
-  webServer: process.env.CI ? undefined : {
-    command: 'npm run dev',
-    url: 'http://localhost:5174',
-    reuseExistingServer: true,
+  // Start the frontend in both local and CI runs. CI never reuses an unrelated process.
+  webServer: {
+    command: 'npm run dev -- --host 127.0.0.1 --port 5173',
+    url: 'http://127.0.0.1:5173',
+    reuseExistingServer: !process.env.CI,
     timeout: 120000,
   },
 });
