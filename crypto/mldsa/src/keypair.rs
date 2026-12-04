@@ -182,15 +182,6 @@ impl<'de> Deserialize<'de> for MlDsaKeypair {
     }
 }
 
-impl Clone for MlDsaKeypair {
-    fn clone(&self) -> Self {
-        // Manual clone implementation to allow cloning even though SecretKey doesn't derive Clone
-        Self {
-            public_key: self.public_key.clone(),
-            secret_key: SecretKey { bytes: self.secret_key.bytes.clone(), level: self.secret_key.level },
-        }
-    }
-}
 
 impl fmt::Debug for MlDsaKeypair {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
