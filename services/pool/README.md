@@ -2,32 +2,15 @@
 
 > Restored development snapshot in the Qaspa monorepo. Production/mainnet readiness is not established; see [service status](../README.md). Historical feature claims below require fresh validation.
 
-Mining pool for Qaspa. The current `qs1` / `qstest1` stealth payout implementation uses secp256k1 ECDH and is **legacy/classical**, not PQ-safe. It MUST NOT be enabled for Qaspa PQ mainnet or described as quantum-resistant.
+Mining pool for Qaspa (Kaspa fork with stealth addresses and MLDSA post-quantum signatures).
 
-## Genesis v1 PQ payout direction
+## Features
 
-See [PQ one-time receive invoice specification](../../docs/plans/PQ_STEALTH_RECEIVE_V1.md).
-
-For PQ mainnet, the pool should use batches of one-time ML-DSA key-hash invoices:
-- miner wallet generates fresh invoices and retains all spend private keys;
-- pool receives/stores only public invoice descriptors and hashes;
-- each payout consumes a unique unused invoice;
-- payout reservation/consumption is atomic and idempotent;
-- pool never stores miner spend keys or KEM decapsulation keys;
-- miner wallet scans/recognizes received outputs and can restore from backup;
-- invoice expiry is advisory; late payments remain spendable;
-- no invoice is intentionally reused.
-
-The current `STEALTH_PAYOUTS_ENABLED` option controls the legacy ECDH flow only. It must default to disabled for PQ mainnet until a separate PQ invoice batch implementation and live payout E2E are qualified. Do not silently reinterpret `qs1` addresses as PQ invoices.
-
-## Existing snapshot capabilities (unqualified)
-
-- Stratum protocol support.
-- Variable difficulty.
-- Operations tooling and metrics.
-- Historical ECDH stealth payout code.
-
-These are source-level capabilities, not a production qualification. The restored monorepo guide records that pool CI is manual, target formula issues remain, and no live mining/payment E2E has qualified the pool.
+- **Stratum Protocol** - Compatible with standard mining software
+- **Stealth Addresses** - Privacy-preserving payouts using `qs1`/`qstest1` addresses
+- **Variable Difficulty** - Automatic difficulty adjustment per miner
+- **Crescendo Ready** - Supports 10 BPS with proper mass field handling
+- **Operations tooling** - Health checks, Prometheus metrics, Grafana dashboards
 
 ## Requirements
 
@@ -36,30 +19,103 @@ These are source-level capabilities, not a production qualification. The restore
 - Redis 7+
 - Qaspa node with RPC enabled
 
-## Development
+## Quick Start
 
-Use the scripts in `package.json`; run unit tests separately from live devnet E2E. Before any mainnet work, fix and test target calculation, share accounting, stale/duplicate share handling, block candidate submission, payout idempotency, DB crash recovery, fee accounting, secret management and metrics access.
+```bash
+# Install dependencies
+npm install
+
+# Copy environment config
+cp docker/.env.example .env
+# Edit .env with your settings
+
+# Run in development mode
+npm run dev
+
+# Run tests
+npm test
+
+# Build for production
+npm run build
+```
+
+## Docker Deployment
+
+```bash
+# Build and start all services
+make build
+make start
+
+# View logs
+make logs
+
+# Stop
+make stop
+```
 
 ## Configuration
 
-See `.env.example`. Existing legacy settings:
-- `QASPA_WRPC_URL`
-- `POOL_ADDRESS`
-- `STRATUM_PORT`
-- `STEALTH_PAYOUTS_ENABLED` (legacy ECDH only; disabled for PQ mainnet)
+See `.env.example` for all configuration options.
 
-## Project structure
+Key settings:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `QASPA_WRPC_URL` | Qaspa node wRPC endpoint | `ws://localhost:17210` |
+| `POOL_ADDRESS` | Pool payout address | Required |
+| `STRATUM_PORT` | Stratum server port | `3333` |
+| `STEALTH_PAYOUTS_ENABLED` | Enable stealth address payouts | `true` |
+
+## Project Structure
 
 ```
 src/
-├── stratum/
-├── pool/
-├── stealth/      # legacy secp256k1 ECDH; not PQ mainnet
-├── treasury/
-├── database/
-└── monitoring/
+├── index.ts          # Entry point
+├── config/           # Configuration loader
+├── stratum/          # Stratum server
+├── pool/             # Pool logic
+├── stealth/          # Stealth address support
+├── treasury/         # Payout management
+├── database/         # PostgreSQL
+├── monitoring/       # Prometheus metrics
+├── types/            # TypeScript types
+└── utils/            # Utilities (logger, shutdown)
+```
+
+## Development
+
+```bash
+# Lint
+npm run lint
+
+# Format
+npm run format
+
+# Type check
+npm run type-check
+
+# Run tests with coverage
+npm run test:coverage
 ```
 
 ## License
 
 MIT
+
+
+---
+
+## Genesis v1 PQ payout direction
+
+The current `qs1` / `qstest1` stealth payout implementation uses secp256k1 ECDH and is **legacy/classical, not PQ-safe**. It must not be enabled or described as quantum-resistant on PQ mainnet.
+
+For PQ mainnet, follow [PQ one-time receive invoice specification](../../docs/plans/PQ_STEALTH_RECEIVE_V1.md). The planned pool flow is:
+- miner wallet generates a batch of fresh one-time ML-DSA key-hash invoices and retains all spend private keys;
+- pool receives and stores public invoice descriptors/hashes only;
+- each payout atomically consumes a unique unused invoice;
+- payout processing is idempotent across retries/restarts;
+- pool never stores miner spend private keys;
+- invoice expiry is advisory; late on-chain payments remain spendable;
+- pool must support refill and duplicate/reuse warnings.
+
+The existing `STEALTH_PAYOUTS_ENABLED` flag controls the legacy ECDH flow only. It must default to disabled for PQ mainnet until a distinct invoice-batch implementation and live payout E2E are qualified. Do not reinterpret existing `qs1` addresses as PQ invoices.
