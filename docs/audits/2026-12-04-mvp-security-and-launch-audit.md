@@ -858,3 +858,17 @@ A fresh end-to-end source trace found a mismatch that was not visible from the R
 **Protocol distinction:** the Python Socket.IO service used by the Explorer E2E is separate from the Go API's optional Socket.IO handler. The Go handler was also corrected to pass structured payloads into go-socket.io instead of JSON-encoding them into a string first. Do not treat a passing REST test as proof of either Socket.IO path; the browser E2E is the required evidence for the Python live feed, while the Go service build compiles its handler; no dedicated Go Socket.IO behavioral integration test is claimed yet.
 
 **Verification state:** implementation and tests are committed; the current PR #20 CI and full-stack E2E must complete on the final HEAD before this integration can be marked PASS.
+
+
+## 28. Testnet controller contract and E2E miner bootstrap
+
+A deeper trace of the full-stack harness found two test-fixture contract mismatches:
+
+- `TestnetClient.add_miner()` sent `{threads, node}`, while the controller requires `{target_node: <container id>, payout_address, threads}`. The controller's `/api/v1/cluster` response already exposes the network-correct `default_address`; the client now resolves node name/ID and uses that configured address.
+- `TestnetClient.get_block()` used the human-readable node name in a route that looks up the controller's node ID. It now resolves the ID first.
+- The controller router had no root `/health` endpoint although the Makefile health command and test client expected one. Added a lightweight liveness response and a unit test.
+- `make up-dag` hardcoded a Kaspa-devnet payout address. It now reads `default_address` from the controller's cluster endpoint, preventing the E2E harness from silently depending on a legacy network prefix.
+
+Added isolated HTTP contract tests for miner creation, node-ID resolution and the controller health endpoint. The full-stack workflow runs these tests before building/starting the devnet, so failures are reported without waiting for Docker image builds.
+
+**Verification state:** changes are committed; the latest Rust, Python, Explorer, API and full-stack E2E workflows must complete on the final HEAD. No PASS is claimed yet.
