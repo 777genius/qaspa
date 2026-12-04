@@ -106,4 +106,28 @@ test.describe('Home Page', () => {
     await expect.poll(() => receivedBlockHash, { timeout: 60000 }).toBeTruthy();
     await expect(page.locator(`a[href="/blocks/${receivedBlockHash}"]`)).toBeVisible();
   });
+
+
+  test('navigates from an indexed block to its coinbase transaction and payout address', async ({ page }) => {
+    const response = await page.request.get('http://localhost:8080/blocks?limit=1');
+    expect(response.ok()).toBeTruthy();
+    const blocks = await response.json();
+    const blockHash = blocks[0]?.hash as string | undefined;
+    expect(blockHash).toBeTruthy();
+
+    await page.goto(`/blocks/${blockHash}`);
+    await expect(page.getByText('Blocks details', { exact: true })).toBeVisible();
+
+    const transactionLink = page.locator('a[href^="/transactions/"]').first();
+    await expect(transactionLink).toBeVisible({ timeout: 30000 });
+    await transactionLink.click();
+    await expect(page.getByText('Transaction details', { exact: true })).toBeVisible();
+
+    const payoutAddressLink = page.locator('a[href^="/addresses/"]').first();
+    await expect(payoutAddressLink).toBeVisible({ timeout: 30000 });
+    await payoutAddressLink.click();
+    await expect(page.getByText('Address details', { exact: true })).toBeVisible();
+    await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+    await expect(page.getByText('UTXOs', { exact: true })).toBeVisible();
+  });
 });
