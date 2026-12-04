@@ -730,3 +730,20 @@ Qaspa's `RpcTransaction` JSON model uses `mass` as the serialized field and defa
 
 - 59 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 310 rows remain unreviewed.
+
+
+## 32. ScriptClass discriminants are a storage compatibility boundary
+
+The overlap review of `crypto/txscript/src/script_class.rs` confirms that Qaspa's ScriptClass contains direct ML-DSA and stealth classes, while upstream Toccata adds covenant/authorization classes. ScriptClass is serialized and participates in index/API behavior; its variant discriminants are therefore not cosmetic enum ordering.
+
+Required reconciliation:
+- preserve all existing Qaspa discriminants and their historical decoding;
+- append the new compact ML-DSA key-hash class and any approved Toccata covenant classes without inserting/reordering existing variants;
+- add Borsh/serialization round-trip vectors for every old and new variant;
+- test reading existing index/database records after the enum extension;
+- ensure `ScriptClass::from_script`, mempool standardness, wallet selection, indexer and RPC converters agree on the same class.
+
+### Updated overlap progress
+
+- 26 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 115 overlap paths remain `NOT_REVIEWED`.
