@@ -3350,3 +3350,515 @@ Generic signer API не должен silently downgrade. Добавить тес
 - Добавлены concrete gates перед первым integration commit, consensus integration, wallet/mining integration и ready-for-review.
 - Никаких runtime changes и consensus policy changes не внесено.
 
+
+
+# Часть IV. Детальная операционная карта реализации, контроль переходов и проверка готовности
+
+## 69. Общая модель состояний миграции
+
+Миграция должна иметь конечный автомат состояний, но не отдельный orchestration service. Состояния фиксируются в PR description и коротком migration ledger.
+
+| State | Смысл | Допустимые действия | Запрещённый переход |
+|---|---|---|---|
+| S0 Baseline unknown | исходники ещё не зафиксированы | только чтение, recovery, inventory | merge/integration |
+| S1 Baseline protected | refs и recovery подтверждены | аудит, тесты baseline | destructive history operations |
+| S2 Inventory complete | commits/files классифицированы | выбрать integration method | принимать неизвестный diff |
+| S3 Integration prepared | disposable merge/patch strategy проверена | начать изменения по фазам | менять master |
+| S4 Infrastructure integrated | workspace/deps/common contracts согласованы | P2P и независимые subsystem work | принимать consensus изменения без gate |
+| S5 Network layer qualified | P2P/protocol проверены | DAG/consensus integration | public testnet с несовместимыми узлами |
+| S6 Consensus qualified | DAG/DAA/UTXO core доказаны | tx/mempool/mass integration | включать неизвестные activation rules |
+| S7 Monetary path qualified | tx/script/PQ/mass/coinbase согласованы | wallet/mining/service E2E | считать mainnet-ready без reward spend |
+| S8 Full integration qualified | IBD/storage/RPC/mining/services E2E | независимый review | merge при открытых critical findings |
+| S9 Merge-ready | required checks PASS, independent review APPROVED | owner approval и merge по protection rules | обход branch protection |
+| S10 Post-merge verified | main HEAD и post-merge checks подтверждены | release qualification | объявлять mainnet launch без отдельного release gate |
+
+Состояние Sx присваивается только по evidence. Нельзя повышать state по проценту LOC, числу закрытых задач или факту успешной сборки.
+
+### 69.1. Transition record
+
+Для каждого перехода сохранять:
+- previous state;
+- target state;
+- integration SHA;
+- checks/evidence links;
+- unresolved findings;
+- reviewer;
+- date;
+- decision.
+
+## 70. Планировщик миграции: work packages и их зависимости
+
+Каждый work package имеет владельца, входы, результат, тесты и критерии выхода. Один package не должен дублировать соседний.
+
+| WP | Work package | Prerequisites | Output | Gate |
+|---|---|---|---|---|
+| WP-00 | Protect baseline | none | refs, bundles, manifest | restore verified |
+| WP-01 | Full source inventory | WP-00 | commit/file/overlap ledger | 100% changes classified |
+| WP-02 | Workspace/dependencies | WP-01 | buildable integrated workspace | build + metadata |
+| WP-03 | Network identity | WP-01, WP-02 | explicit Qaspa network contract | cross-network tests |
+| WP-04 | P2P/protocol | WP-02, WP-03 | bounded transport | malformed/resource tests |
+| WP-05 | Consensus DAG/DAA | WP-02, WP-03 | deterministic DAG core | differential corpus |
+| WP-06 | Transaction/scripts | WP-05 | agreed transaction/script contract | script/tx vectors |
+| WP-07 | UTXO/mempool | WP-05, WP-06 | correct spend/state lifecycle | double-spend/reorg tests |
+| WP-08 | Mass/fees | WP-06, WP-07 | PQ-aware mass and fee rules | golden mass vectors |
+| WP-09 | Pruning/storage/IBD | WP-04, WP-05, WP-07 | recoverable sync/storage | fresh/resume/restart |
+| WP-10 | Wallet/RPC/SDK | WP-03, WP-06, WP-08, WP-09 | compatible clients | receive/send/restore |
+| WP-11 | Mining/bridge | WP-03, WP-06, WP-07, WP-08 | working miner path | accepted block + payout |
+| WP-12 | Services | WP-03, WP-09, WP-10 | compatible restored services | service E2E |
+| WP-13 | Full network qualification | WP-04..WP-12 | full testnet evidence | all critical gates |
+| WP-14 | Independent review/release candidate | WP-13 | merge-ready evidence | APPROVED + checks |
+
+Parallelizable:
+- WP-01 audit can run with baseline test investigation after WP-00.
+- WP-03 network identity analysis can run with WP-02 dependency work.
+- WP-11 bridge review can start before consensus implementation, but final hardware test waits for WP-07/08.
+- WP-10 wallet call graph audit can start during WP-05, but final spend E2E waits for WP-08/09.
+- WP-12 service inventory can start early, but contract integration waits for RPC/IBD decisions.
+
+## 71. Standard work package template
+
+Every implementation work package must contain exactly the information needed to review and verify it:
+
+### 71.1. Input
+- source Qaspa SHA;
+- source upstream SHA(s);
+- paths/commits included;
+- dependency package(s);
+- baseline test status.
+
+### 71.2. Change
+- intended upstream behavior;
+- Qaspa behavior that must remain;
+- exact files/API/contracts affected;
+- decision type;
+- explicit non-changes.
+
+### 71.3. Risk
+- consensus impact;
+- funds/security impact;
+- PQ/privacy impact;
+- wire/storage/API impact;
+- performance/resource impact.
+
+### 71.4. Verification
+- targeted test command;
+- expected result;
+- differential fixture;
+- fuzz/benchmark where relevant;
+- downstream consumers tested;
+- evidence link.
+
+### 71.5. Exit
+- code committed;
+- no unexplained diff;
+- targeted tests PASS;
+- required independent review complete;
+- ledger updated;
+- next dependency unlocked.
+
+Do not create separate ADRs for trivial changes. Use this template in PR/commit notes or the ledger for meaningful changes.
+
+## 72. Build and test command catalogue
+
+Exact crate names and feature flags must be verified against the current workspace and workflows. Commands below are standard starting points, not guaranteed exact for every checkout.
+
+### 72.1. Repository integrity
+```bash
+git status --short --branch
+git diff --check
+git diff --name-status <BASE>...HEAD
+git diff --stat <BASE>...HEAD
+git grep -n -E '^(<<<<<<<|=======|>>>>>>>)' -- ':!*.lock'
+```
+
+Expected:
+- clean tree after commits;
+- no whitespace errors;
+- no unresolved conflict markers;
+- diff paths match the approved ledger.
+
+### 72.2. Cargo metadata and lockfile
+```bash
+cargo metadata --locked --format-version 1 > /tmp/qaspa-metadata.json
+cargo tree --locked -e normal
+cargo tree --locked -d
+```
+
+Expected:
+- metadata resolves with committed lockfile;
+- duplicate dependencies are understood, not automatically eliminated;
+- unexpected dependency source/version changes are explained.
+
+### 72.3. Workspace checks
+```bash
+cargo check --workspace --locked
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+```
+
+Run only if these are supported by current workspace features and existing CI conventions. If upstream CI uses narrower package groups, preserve the canonical CI command set rather than introducing an expensive duplicate.
+
+### 72.4. Targeted crate checks
+
+Examples, after verifying package names:
+```bash
+cargo test -p kaspa-consensus-core --locked
+cargo test -p kaspa-txscript --locked
+cargo test -p kaspa-mldsa --locked
+cargo test -p kaspa-stealth --locked
+cargo test -p kaspa-wallet-core --locked
+cargo test -p kaspa-bridge --locked
+```
+
+If package names differ, use `cargo metadata` to identify exact names. Do not silently skip a suite because the sample package name is wrong.
+
+### 72.5. Cross-target checks
+
+Use the exact supported target list from CI. Typical checks:
+```bash
+rustup target list --installed
+cargo check --target wasm32-unknown-unknown --locked
+```
+
+Do not assume WASM support for native-only crypto/FFI modules. Use existing feature gates and CI jobs.
+
+### 72.6. Test evidence capture
+
+For each command record:
+- exact command;
+- exit code;
+- start/end time;
+- commit SHA;
+- OS/architecture;
+- toolchain;
+- test counts;
+- log/artifact link.
+
+A copied terminal excerpt without command/SHA is not sufficient evidence for a gate.
+
+## 73. Phase-by-phase exact exit criteria
+
+### 73.1. WP-00 baseline exit
+- Both repos cloned from canonical remotes.
+- Baseline SHAs recorded.
+- Recovery bundles verified and restored.
+- PRs/branches/worktrees/stashes inspected.
+- No source-only ignored files left unaccounted.
+- Baseline build/test failures recorded.
+
+### 73.2. WP-01 inventory exit
+- Full commit graph generated.
+- All upstream commits classified.
+- All Qaspa-only commits classified.
+- Full file changes generated locally.
+- Renames/deletions/binaries/submodules reviewed.
+- Same-path overlaps reviewed semantically.
+- New upstream-only paths assigned decisions.
+- Qaspa-only paths assigned preservation/replacement decisions.
+
+### 73.3. WP-02 workspace exit
+- All required crates present.
+- Cargo.lock consistent.
+- MSRV/toolchain decision explicit.
+- Native/WASM/FFI target matrix known.
+- No unexpected dependency replacement.
+- Baseline-supported targets build.
+
+### 73.4. WP-03 network identity exit
+- Canonical Qaspa network identity decision documented.
+- Address prefixes round-trip.
+- Network serialization round-trip.
+- CLI/RPC/WASM/wallet/services consume same identity.
+- Wrong-network negative tests pass.
+- Genesis remains intentionally Qaspa-specific.
+
+### 73.5. WP-04 P2P exit
+- Message bounds validated before expensive allocation.
+- Decompression bounds enforced.
+- Peer lifecycle resource limits enforced.
+- Protocol negotiation tested.
+- Malformed/oversized messages rejected.
+- Valid Qaspa blocks/transactions relay.
+
+### 73.6. WP-05 consensus exit
+- DAA/GHOSTDAG deterministic corpus passes.
+- Genesis and params are explicitly Qaspa.
+- Activation table reviewed.
+- Pruning/virtual state invariants reviewed.
+- No unexplained state divergence.
+- Arithmetic boundaries covered.
+
+### 73.7. WP-06 transaction/script exit
+- Serialization and transaction IDs validated.
+- Script version/opcode mapping documented.
+- Signature hash and domain separation validated.
+- ML-DSA valid/invalid/wrong-level vectors pass.
+- Legacy path cannot spend PQ-protected output.
+- Resource limits cover real payload sizes.
+
+### 73.8. WP-07 UTXO/mempool exit
+- Coinbase rejected from mempool.
+- Double-spend and duplicate inputs rejected.
+- UTXO lifecycle deterministic.
+- Reorg restores/removes entries correctly.
+- Invalid PQ spends rejected before acceptance/relay.
+- Node state equality passes.
+
+### 73.9. WP-08 mass/fees exit
+- Formula and parameters reconciled.
+- Real ML-DSA signed tx corpus measured.
+- Storage mass and compute mass covered.
+- Fee estimate and consensus admission agree.
+- Max-size boundary and resource tests pass.
+
+### 73.10. WP-09 storage/IBD exit
+- Fresh sync passes.
+- Interrupted/resumed sync passes.
+- Chunk corruption/reordering rejected.
+- Pruning proof valid/tampered cases pass.
+- Restart and recovery pass.
+- UTXO/commitment equality across nodes.
+
+### 73.11. WP-10 wallet/RPC exit
+- Qaspa network selected explicitly.
+- Address derivation and parsing pass.
+- PQ signer routing is fail-closed.
+- Fee/mass matches consensus.
+- Receive/send/restore passes.
+- RPC/SDK/services use current contract.
+
+### 73.12. WP-11 mining exit
+- Bridge connects to explicit Qaspa network.
+- ASIC job/share flow passes.
+- Block submission accepted.
+- Qaspa coinbase reward is correct.
+- Maturity enforced.
+- Reward can be discovered and spent through PQ path.
+
+### 73.13. WP-12 services exit
+- Restored services still build.
+- Indexer catches up from clean node.
+- API/socket reconnect works.
+- Address/network formats match Qaspa.
+- No cross-network mixing.
+- No secret/stealth scan key leakage.
+
+### 73.14. WP-13 full network exit
+- Multi-node testnet stable.
+- All nodes agree on consensus state.
+- Monetary and mining flows pass.
+- Restart/IBD/pruning passes.
+- Load/resource tests pass.
+- All P0/P1 findings closed or explicitly accepted by owner if non-blocking.
+
+### 73.15. WP-14 final exit
+- Independent review APPROVED.
+- Required checks PASS.
+- No queued/skipped required checks.
+- Draft is marked ready only after gates.
+- Branch protection satisfied.
+- Owner approves merge.
+- Post-merge main verification passes.
+
+## 74. Migration test case format
+
+Use a consistent case format so tests can be mapped to requirements:
+
+```text
+Test ID:
+Requirement:
+Source Qaspa SHA:
+Upstream commit(s):
+Test fixture:
+Setup:
+Action:
+Expected result:
+Observed result:
+Evidence/log:
+Consensus-sensitive: yes/no
+Funds-sensitive: yes/no
+PQ-sensitive: yes/no
+Regression owner:
+```
+
+A test case should prove one primary property. Avoid giant tests that perform ten unrelated assertions and provide no useful failure localization.
+
+## 75. Required negative test scenarios
+
+### 75.1. Network identity
+- Wrong network address supplied to wallet.
+- Kaspa peer connects to Qaspa seed endpoint.
+- Wrong genesis hash peer.
+- RPC reports different network from consensus params.
+- WASM serializes enum to a different network than Rust.
+- Wallet DB reopened under different network config.
+
+Expected: explicit rejection or isolated network context; never silent aliasing.
+
+### 75.2. PQ authorization
+- PQ UTXO spent with Schnorr.
+- PQ UTXO spent with missing signature.
+- Wrong ML-DSA level.
+- Truncated signature/key.
+- Modified sighash field.
+- Signature reused for another input/transaction.
+- Legacy wallet signer selected for PQ output.
+- PQ script interpreted as unknown legacy script and accepted.
+
+Expected: deterministic rejection.
+
+### 75.3. Resource limits
+- Oversized message before allocation.
+- Huge collection count with tiny payload.
+- Decompression bomb.
+- Excessive parents.
+- Huge signature script.
+- Excessive parallel ML-DSA verifications.
+- Mempool flood with invalid expensive transactions.
+- Prometheus high-cardinality labels.
+
+Expected: bounded CPU/memory and clean rejection/backpressure.
+
+### 75.4. State integrity
+- Duplicate outpoint.
+- Double-spend in same block.
+- Reorg after mempool admission.
+- Interrupted DB write.
+- Interrupted IBD chunk.
+- Pruning proof tampered.
+- Restart after partial migration.
+- Reindex from raw validated data.
+
+Expected: no accepted invalid state and deterministic recovery.
+
+## 76. Observability and diagnostics requirements
+
+Migration must preserve enough diagnostics to debug network integration without leaking secrets.
+
+Required operational metrics/logs:
+- node version and source SHA;
+- network ID and genesis hash;
+- peer protocol version;
+- peer disconnect/reject reason category;
+- IBD phase/progress;
+- block validation failure category;
+- pruning proof status;
+- UTXO state/commitment diagnostics;
+- mempool rejection category;
+- transaction mass and fee;
+- ML-DSA verification result category (not key/signature bytes);
+- bridge connection/share/job status;
+- storage recovery/migration status.
+
+Never log:
+- private keys;
+- ML-DSA secret key bytes;
+- stealth scan keys;
+- ECDH shared secrets;
+- wallet seed;
+- raw authorization tokens;
+- sensitive user metadata.
+
+Metrics labels must be bounded. Do not label metrics by arbitrary peer address, transaction ID, wallet address or untrusted string if that creates unbounded cardinality.
+
+## 77. Security review of arithmetic and resource accounting
+
+For every arithmetic change from upstream, classify the operation:
+- money amount;
+- subsidy/reward;
+- fee;
+- mass;
+- difficulty/target;
+- timestamp/DAA;
+- count/length;
+- allocation size;
+- storage index.
+
+For each operation:
+1. Determine valid input range.
+2. Determine maximum reachable value.
+3. Identify integer type and conversion path.
+4. Check overflow/underflow.
+5. Check division and rounding.
+6. Check signed/unsigned conversion.
+7. Check whether saturation is consensus-correct.
+8. Add boundary vectors.
+9. Fuzz malformed external inputs.
+10. Compare result across supported architectures.
+
+For resource accounting:
+- validate lengths before allocating;
+- use checked conversions for external lengths;
+- enforce per-peer and global caps;
+- avoid unbounded queues;
+- avoid unbounded metric labels;
+- ensure cancellation releases resources;
+- ensure errors close/recycle resources correctly.
+
+Do not treat a Clippy lint change as proof that all arithmetic is safe. Review the actual critical paths.
+
+## 78. Change ownership and parallel integration rules
+
+To prevent agents from overwriting each other's work, define ownership by subsystem and file set.
+
+| Area | Primary editor | Independent checker |
+|---|---|---|
+| Workspace/dependencies | Integrator | Build auditor |
+| Network identity | Network implementer | Consensus/API auditor |
+| P2P | Network implementer | Security auditor |
+| DAG/DAA | Consensus implementer | Independent consensus reviewer |
+| Script/ML-DSA | PQ implementer | PQ reviewer |
+| UTXO/mempool/mass | Consensus implementer | Funds/security reviewer |
+| Storage/IBD | Sync implementer | Data integrity reviewer |
+| Wallet/RPC | Wallet implementer | PQ + API reviewer |
+| Mining/bridge | Mining implementer | Hardware/E2E reviewer |
+| Services | Service adapter owner | Integration reviewer |
+
+Rules:
+- A primary editor owns the active patch for a file set.
+- Other agents submit findings/patch suggestions, not simultaneous writes.
+- Integrator rebases/merges completed subsystem commits.
+- If two areas need the same file, agree an interface/change boundary first.
+- No agent approves its own critical consensus/PQ change as the only reviewer.
+- No automatic reviewer assignment.
+
+## 79. Definition of migration completion versus release completion
+
+These are distinct:
+
+### Migration complete
+- upstream technical base synchronized;
+- Qaspa-specific features preserved/adapted;
+- all relevant changes classified;
+- tests and differential checks pass;
+- no unexplained consensus divergence;
+- implementation PR merged under branch protection;
+- post-merge checks pass.
+
+### Mainnet release ready
+In addition to migration complete:
+- genesis/network identity frozen;
+- economics/emission/reward reviewed;
+- PQ spending path independently audited;
+- coinbase payout can be safely spent;
+- hashpower/51% risk addressed;
+- ASIC/pool qualification complete;
+- release builds reproducible;
+- upgrade and incident procedures ready;
+- independent security review findings closed;
+- owner explicitly approves launch.
+
+A green sync PR is not a mainnet launch approval.
+
+## 80. Итоговый практический принцип
+
+Полная миграция должна быть воспроизводимой и проверяемой. Любой инженер должен иметь возможность по документу понять:
+- какой исходный код используется;
+- почему переносится конкретное upstream изменение;
+- какие Qaspa изменения затрагиваются;
+- какие контракты должны остаться неизменными;
+- какой тест доказывает сохранение поведения;
+- как восстановиться при ошибке;
+- почему следующий этап безопасно начинать.
+
+План не требует переносить каждый upstream feature в MVP. Он требует учесть каждый upstream change, сохранить каждое необходимое Qaspa изменение и иметь доказательства корректности выбранного решения.
