@@ -156,7 +156,8 @@ fn compact_mldsa_key_hash_script_rejects_wrong_public_key() {
         900,
         ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
     );
-    let unsigned_tx = Transaction::new(TX_VERSION,
+    let unsigned_tx = Transaction::new(
+        TX_VERSION,
         vec![unsigned_input],
         vec![unsigned_output],
         0,
@@ -200,7 +201,8 @@ fn compact_mldsa_key_hash_script_rejects_invalid_signature() {
         900,
         ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
     );
-    let unsigned_tx = Transaction::new(TX_VERSION,
+    let unsigned_tx = Transaction::new(
+        TX_VERSION,
         vec![unsigned_input],
         vec![unsigned_output],
         0,
