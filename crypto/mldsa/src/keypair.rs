@@ -140,7 +140,9 @@ impl<'de> Deserialize<'de> for SecretKey {
         }
 
         let decoded = SecretKeySerde::deserialize(deserializer)?;
-        SecretKey::from_bytes(&decoded.bytes, decoded.level).map_err(serde::de::Error::custom)
+        // Wipe the owned temporary secret buffer after copying into SecretKey.
+        let secret_bytes = Zeroizing::new(decoded.bytes);
+        SecretKey::from_bytes(secret_bytes.as_slice(), decoded.level).map_err(serde::de::Error::custom)
     }
 }
 
