@@ -47,6 +47,7 @@ async def db() -> asyncpg.Pool:
 async def wait_for_services(api: QaspaAPIClient):
     """Wait for all services to be ready before running tests."""
     max_retries = 60
+    last_error: Exception | None = None
     for attempt in range(max_retries):
         try:
             health = await api.health()
@@ -57,10 +58,12 @@ async def wait_for_services(api: QaspaAPIClient):
             ):
                 print(f"\nREST API, PostgreSQL and Kaspad ready after {attempt + 1} attempts")
                 return
-        except Exception as e:
-            if attempt == max_retries - 1:
-                pytest.fail(f"REST API not ready after {max_retries} seconds: {e}")
-            await asyncio.sleep(1)
+            last_error = RuntimeError(f"dependencies are not ready: {health}")
+        except Exception as error:
+            last_error = error
+        await asyncio.sleep(1)
+
+    pytest.fail(f"REST API, PostgreSQL and Kaspad not ready after {max_retries} attempts: {last_error}")
 
 
 @pytest.fixture
