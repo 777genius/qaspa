@@ -22,7 +22,7 @@ async def test_add_miner_uses_controller_node_id_and_default_payout_address():
             return httpx.Response(200, json={"id": "miner-container-id", "name": "e2e-miner"})
         return httpx.Response(404)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+    async with httpx.AsyncClient(base_url="http://controller.test", transport=httpx.MockTransport(handler)) as http:
         client = TestnetClient("http://controller.test")
         client._client = http
 
@@ -50,7 +50,7 @@ async def test_get_block_resolves_node_name_to_controller_id():
             return httpx.Response(200, json={"hash": "block-123"})
         return httpx.Response(404)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+    async with httpx.AsyncClient(base_url="http://controller.test", transport=httpx.MockTransport(handler)) as http:
         client = TestnetClient("http://controller.test")
         client._client = http
 
@@ -66,7 +66,7 @@ async def test_health_uses_controller_root_health_route():
         assert request.url.path == "/health"
         return httpx.Response(200, json={"status": "ok"})
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+    async with httpx.AsyncClient(base_url="http://controller.test", transport=httpx.MockTransport(handler)) as http:
         client = TestnetClient("http://controller.test")
         client._client = http
 
