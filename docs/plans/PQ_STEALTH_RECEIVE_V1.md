@@ -543,14 +543,25 @@ The restored pool currently has a secp256k1 ECDH stealth payout implementation a
 
 Genesis v1 pool payout direction:
 - miner wallet generates a batch of fresh one-time ML-DSA-hash invoices;
-- miner retains all private keys;
-- pool stores only public invoice descriptors/addresses;
-- each payout atomically reserves and consumes one unique unused invoice;
-- retries/restarts are idempotent;
+- miner retains all private keys; pool receives only invoice ID, network, suite, address/key hash and optional advisory expiry;
+- pool does not need the ML-DSA public key or private key to construct the output;
+- each payout atomically reserves one unique unused invoice and binds it to exactly one payout record;
+- retries/restarts reuse the same invoice and deterministic payout intent; uncertain broadcasts are reconciled by txid/outpoint before any retry;
 - pool never stores miner spend private keys;
-- expiry is advisory; late payouts remain spendable;
+- expiry is advisory; late on-chain payments remain spendable;
 - refill is supported before invoice batch exhaustion;
 - payout E2E verifies actual accepted Qaspa transaction and miner wallet receipt.
+
+**Keep the PQ invoice inventory separate from the legacy `StealthPayout` model.** The current `services/pool/prisma/schema.prisma` `StealthPayout` row stores `ephemeralPubkey`, `viewTag` and `destinationPubkey`; the domain entity/mapper are coupled to those secp256k1 ECDH fields. Do not overload those columns with ML-DSA key hashes.
+
+Proposed minimal persistence boundary:
+- `MinerPqInvoice`: `id`, `minerId`, `networkId`, `suiteId`, `keyHash` (32 bytes for Level 2), `status` (AVAILABLE/RESERVED/USED/RETIRED), optional advisory expiry, created/reserved/used timestamps;
+- `PqPayout`: payout ID, miner ID, unique invoice ID, amount, status, txid, output index, block/DAA confirmation metadata, retry count and idempotency key;
+- unique constraint on `(networkId, suiteId, keyHash)` and unique `invoiceId` on payout to prevent accidental reuse;
+- one DB transaction or compare-and-set operation reserves an AVAILABLE invoice and creates its payout record atomically;
+- after an uncertain broadcast, reconcile the existing transaction before retrying; never allocate a second invoice for the same logical payout until the first intent is conclusively abandoned.
+
+The pool stores no invoice secret material. A duplicate on-chain payment to a miner invoice remains valid and spendable, but the pool must never intentionally reuse that invoice.
 
 Do not reinterpret `qs1` / `qstest1` legacy addresses as the new address type. Keep legacy payout disabled for PQ mainnet. The pool remains unqualified until target formula, share accounting, stale/duplicate shares, block submission, DB recovery, fee handling, metrics and live ASIC/payout E2E pass.
 
