@@ -6512,3 +6512,10 @@ Before exposing `GetUtxosByScriptVersion` to untrusted clients, reject cursor le
 The restored pool's Qaspa adapter still maps generic network names to Kaspa HRPs (`kaspa:`, `kaspatest:`, `kaspadev:`), checks node readiness using only `getServerInfo().isSynced`, and performs only prefix/length validation for regular addresses. Its payout path conditionally starts the legacy stealth payout processor. It does not yet prove unique Qaspa chain identity, strict network-bound address validation or ML-DSA invoice spending.
 
 Keep pooled payouts disabled/deferred for the independent Qaspa PQ mainnet until the adapter verifies immutable chain identity/genesis, fully decodes network-specific addresses and completes the approved ML-DSA invoice → payout → maturity → spend → reorg/restore E2E. If MVP uses solo mining through Stratum Bridge, keep the pool out of MVP scope and make no pool-payout claim. See reconciliation addendum §26.
+
+
+### 86.6. Confirmed BIP32 extended-private-key equality defect
+
+Qaspa master `d32b0316` has a concrete correctness bug in `wallet/bip32/src/xprivate_key.rs:142–150`: `ct_eq(&self, other)` initializes both temporary key byte buffers from `self.to_bytes()`, so the private-key byte comparison always compares `self` to itself. Upstream commit `c7d73f25` corrects the second buffer to `other.to_bytes()`.
+
+Disposition: port this bounded fix with regression tests for identical keys, different private keys with matching derivation metadata, metadata differences and zeroization. This does not depend on Toccata activation and should be fixed independently during implementation. See reconciliation addendum §27.
