@@ -6538,3 +6538,12 @@ Before production use, return or publish a typed serve result, propagate bind/li
 ### 86.9. ML-DSA secret-lifetime hardening is partial
 
 PR #20 removes implicit Clone from crypto/wallet ML-DSA keypairs and MasterSeed, uses \`Zeroizing\` for key-generation seed buffers and enables the ML-DSA crate's \`zeroize\` feature. Keep this hardening, but do not claim secret storage is qualified: \`SecretKey\`, \`MlDsaKeypair\` and \`MasterSeed\` still expose generic Serde (and optional Borsh) serialization. Trace every serialization call site and prove an authenticated encrypted storage envelope, tamper rejection, backup/restore and no plaintext logging/export path before mainnet. See reconciliation addendum §35.
+
+
+### 86.10. Genesis pruning-point guard and UTXO/SMT sync distinctions
+
+Qaspa's \`get_pruning_point_anticone_and_trusted_data()\` lacks the upstream early rejection when the local pruning point is genesis. Port the explicit guard before anticone/depth calculation and test genesis, insufficient-depth and normal non-genesis paths.
+
+The upstream UTXO \`ScriptPublicKeyBucket\` preallocation commit only reserves the existing 8-byte script-length prefix in the Vec capacity; Qaspa already stores that prefix. It is a small allocation optimization, not a fix for the unbounded \`RpcScriptVersionCursor\` allocation in §86.4.
+
+The upstream SMT IBD blue-score correction and bounded pruning work belong to the future KIP21/SeqCommit SMT-store package; Qaspa does not currently contain that streaming-import subsystem. The DAA-paginated UTXO API is a separate feature and must not be adopted until its 1120/1121 protobuf collision with Qaspa's ML-DSA delegation messages is resolved.
