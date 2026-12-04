@@ -52,4 +52,22 @@ test.describe('Home Page', () => {
 
     expect(failedRequests).toEqual([]);
   });
+
+  test('renders live indexed blocks from the REST API', async ({ page }) => {
+    const blocksResponse = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/blocks') && url.searchParams.get('limit') === '20';
+    });
+
+    await page.goto('/blocks');
+
+    const response = await blocksResponse;
+    expect(response.ok()).toBeTruthy();
+    const blocks = await response.json();
+    expect(Array.isArray(blocks)).toBeTruthy();
+    expect(blocks.length).toBeGreaterThan(0);
+
+    // The page must render at least one navigable row from the live indexed data.
+    await expect(page.locator('tbody a[href^="/blocks/"]').first()).toBeVisible();
+  });
 });
