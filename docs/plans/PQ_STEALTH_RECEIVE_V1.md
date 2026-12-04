@@ -368,6 +368,19 @@ Benchmark signature verification CPU and mempool memory. Do not assume the curre
 
 
 
+
+### 5.5 Coinbase and miner rewards
+
+- Use the same 37-byte PQ key-hash script for solo-miner and pool reward addresses.
+- Miner wallet creates a one-time invoice/keypair and retains the private key.
+- Coinbase output uses the key hash; public key is revealed only when reward is spent.
+- Verify coinbase script limit, serialized coinbase payload, reward maturity and actual spend.
+- No classical Schnorr fallback for the PQ reward.
+- If the current coinbase code accepts any script <=150 bytes, ensure the new script is parsed and spent under the same ML-DSA rules as normal transactions.
+
+---
+
+
 ### 5.6 Mempool standardness and dust — required consensus-adjacent change
 
 Source review of `mining/src/mempool/check_transaction_standard.rs` found:
@@ -384,17 +397,6 @@ Required implementation:
 6. Keep consensus `max_signature_script_len=10,000`, `MAX_SCRIPTS_SIZE=10,000`, and `MAX_SCRIPT_ELEMENT_SIZE=2,500` unless measurements reveal another justified change. The two pushed elements are 2,421 and 1,312 bytes respectively.
 
 This is a newly discovered **must-fix** for the proposed output, not optional tuning. Without it, the wallet can create a valid witness that normal peers will not relay.
-
-### 5.5 Coinbase and miner rewards
-
-- Use the same 37-byte PQ key-hash script for solo-miner and pool reward addresses.
-- Miner wallet creates a one-time invoice/keypair and retains the private key.
-- Coinbase output uses the key hash; public key is revealed only when reward is spent.
-- Verify coinbase script limit, serialized coinbase payload, reward maturity and actual spend.
-- No classical Schnorr fallback for the PQ reward.
-- If the current coinbase code accepts any script <=150 bytes, ensure the new script is parsed and spent under the same ML-DSA rules as normal transactions.
-
----
 
 ## 6. Wallet and CLI requirements
 
