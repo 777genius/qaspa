@@ -480,10 +480,10 @@ PR #20 was therefore updated to:
 
 At the latest live refresh (2026-12-04):
 - PR #16 is closed unmerged at final HEAD `a535d40038549b3af47c46744119a5cceae037d8`; it is historical evidence, not the current audit branch.
-- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `456afd907ac4195eefbc9bd80d5271759a40f916`, with 42 changed files.
-- Its five relevant CI workflows have been re-triggered on this head and remain queued; no PASS is claimed.
+- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `c0594a87298a3c8a078f3bf5749311220b4846bf`, with 68 changed files.
+- Current runs are all queued: Services Python `47447262578`, Services API `47447262672`, Services explorer `47447262602`, Services Explorer Full-Stack E2E `47447262653`, and root Tests `47447262650`. No PASS is claimed.
 - PR #20 has no independent review or review threads at this check.
-- The full-stack harness now waits for healthy seed/peer nodes and controller, starts and verifies three miner containers, requires connected PostgreSQL/Kaspad readiness, and asserts fresh block-count/DAA progress. Browser coverage remains homepage smoke; no transaction-detail, socket-update or PQ payment flow is claimed.
+- The full-stack harness waits for healthy seed/peer nodes and controller, starts and verifies three miner containers, requires connected PostgreSQL/Kaspad readiness, and asserts fresh node block/DAA plus indexed/API progress. Playwright covers live Socket.IO block delivery and block → coinbase transaction → payout address navigation with balance/UTXO panels. PQ invoice creation, coinbase maturity/spend, cross-node reorg recovery and production Qaspa chain identity remain unproven.
 
 **Migration-plan disposition:** preserve this as a separate P1 services-security/E2E work package and require the security fix before public API exposure. It does not change Qaspa consensus/Genesis and does not make the API production-ready: TLS/private-network gRPC, CORS, immutable chain identity, PQ money path, deep browser workflows and reorg recovery remain separate gates.
 
