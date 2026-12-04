@@ -126,11 +126,11 @@ NIST FIPS 204 currently lists an errata/potential-updates spreadsheet (planning 
 
 The repository's own [`crypto/mldsa/src/params.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/mldsa/src/params.rs) records the exact parameter sizes:
 
-| Suite | NIST category | Public key | Signature | Key-hash signature-script size (incl. sighash + push prefixes) | Current 2,500-byte element cap |
-|---|---:|---:|---:|---:|---|
-| ML-DSA-44 | 2 | 1,312 B | 2,420 B | 3,739 B | Fits both elements |
-| ML-DSA-65 | 3 | 1,952 B | 3,309 B | 5,268 B | Signature element does not fit |
-| ML-DSA-87 | 5 | 2,592 B | 4,627 B | 7,226 B | Both elements exceed cap |
+| Suite | NIST category | Public key | Signature | Key-hash signature-script size (incl. sighash + push prefixes) | Current 2,500-byte element cap | Rough max PQ inputs at current transient cap |
+|---|---:|---:|---:|---:|---|---:|
+| ML-DSA-44 | 2 | 1,312 B | 2,420 B | 3,739 B | Fits both elements | 6 |
+| ML-DSA-65 | 3 | 1,952 B | 3,309 B | 5,268 B | Signature element does not fit | 4 |
+| ML-DSA-87 | 5 | 2,592 B | 4,627 B | 7,226 B | Both elements exceed cap | 3 |
 
 For Level 3, the per-element limit must be raised to at least 3,310 bytes and the standard scriptSig cap to at least 5,268 bytes. For Level 5, those minimums become 4,628 bytes and 7,226 bytes. Both still fit the 10,000-byte script limits, but require broader consensus/mempool policy changes and increase per-input transient mass.
 
