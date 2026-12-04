@@ -901,6 +901,8 @@ The invoice output itself is PQ-only, but the current Qaspa script engine still 
 
 Two policy choices:
 
+**Consensus enforcement finding:** the inspected `validate_tx_in_isolation` path currently checks output count and maximum ScriptPublicKey length, but does not reject classical/non-standard output classes. The mempool's standardness check is not a consensus rule and can be bypassed by block producers. Therefore strict PQ-only must add an activation-gated **consensus output policy** (including coinbase miner reward outputs), not merely change wallet defaults or mempool policy. It must reject classical Schnorr/ECDSA, generic ScriptHash, legacy stealth and arbitrary spend scripts at consensus validation. Test block acceptance/rejection across the activation boundary and ensure no miner can create an output that wallets cannot spend with ML-DSA.
+
 **A. Strict PQ-only mainnet (recommended if “quantum resistance is mandatory” means every coin)**
 - Mainnet consensus permits only approved ML-DSA spend templates.
 - Direct `PubKeyMLDSA` and `PubKeyMLDSAHash` are allowed.
