@@ -558,3 +558,21 @@ Do not assume that the shared byte is semantically compatible because Qaspa curr
 
 - 42 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 327 rows remain unreviewed.
+
+
+## 24. RPC handler and generated-converter follow-through
+
+Three more gRPC overlap paths were inspected to ensure the protobuf collision is not treated as a schema-only concern:
+
+| Overlap path | Confirmed difference | Required reconciliation |
+|---|---|---|
+| `rpc/grpc/server/src/request_handler/factory.rs` | Qaspa dispatches script-version UTXOs, view tags and ML-DSA anchor/delegation methods; upstream dispatches address-v2/covenant UTXOs, block reward info and SeqCommit proof | Keep both handler sets after field-number reconciliation; test every oneof request reaches the correct handler |
+| `rpc/grpc/core/src/convert/message.rs` | Qaspa converters validate and encode view-tag/script-version/ML-DSA messages; upstream converters encode covenant/address-v2/reward/SeqCommit fields | Preserve Qaspa payload validation and privacy/PQ messages; add upstream fields with round-trip and malformed-input vectors |
+| `rpc/grpc/core/src/convert/kaspad.rs` | Qaspa registers its ML-DSA/stealth request/response conversion macros; upstream registers Toccata covenant/SeqCommit methods | Register both complete method sets after proto tags are fixed; assert every request/response has a conversion and handler |
+
+This makes the RPC migration dependency explicit: proto field-number allocation, generated message variants, request/response conversion, server dispatch and client registration are one atomic API compatibility package. Updating only `messages.proto` would leave clients or server dispatch inconsistent.
+
+### Updated overlap progress
+
+- 22 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 119 overlap paths remain `NOT_REVIEWED`.
