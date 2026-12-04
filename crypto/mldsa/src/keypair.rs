@@ -227,7 +227,7 @@ pub fn try_generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
     // and the seed is wiped on every return path.
     let mut seed = Zeroizing::new([0u8; 32]);
     getrandom::getrandom(&mut *seed).map_err(|e| MlDsaError::KeyGenerationFailed(format!("getrandom failed: {e}")))?;
-    Ok(keypair_from_seed_bytes(&seed, level))
+    Ok(keypair_from_seed_bytes(&*seed, level))
 }
 
 pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
