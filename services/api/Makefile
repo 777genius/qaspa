@@ -1,4 +1,4 @@
-.PHONY: build run test lint clean migrate migrate-down dev sqlc sqlc-verify
+.PHONY: build run test test-unit test-e2e lint clean migrate migrate-down dev sqlc sqlc-verify
 
 # Build
 build:
@@ -21,6 +21,10 @@ test-short:
 
 test-unit:
 	go test -v -short -race ./...
+
+# Run database-backed HTTP -> use case -> repository -> PostgreSQL E2E tests.
+test-e2e:
+	go test -v -race -run '_E2E$' ./...
 
 test-integration:
 	go test -v -run Integration ./...
