@@ -492,6 +492,18 @@ A watch-only wallet may store public invoice hashes and monitor payments, but ca
 
 ### 6.3 Spend
 
+The existing `SignerT` path is not a small toggle: `wallet/core/src/tx/generator/signer.rs` builds an address → `[u8; 32]` secp256k1 key map and calls `sign_with_multiple_v2`. The PQ signer must be a separate implementation or a deliberately refactored signer abstraction that does not reinterpret ML-DSA private bytes as secp256k1 keys.
+
+Minimum CLI MVP signer contract:
+1. Read the populated previous UTXO entry for each input and classify its ScriptPublicKey.
+2. For `PubKeyMLDSAHash`, find the exact invoice keypair by the 32-byte key hash (verify the public key hashes to the committed value before signing).
+3. Compute the same transaction sighash used by consensus for that input and selected sighash type.
+4. Sign with the ML-DSA-44 secret key; serialize `signature || sighash_type` as one push, then the canonical public key as the second push.
+5. Set/retain one sigop for that input and return a fully signed transaction only when every input has a valid signer.
+6. Reject unknown PQ suite, wrong network, missing key, malformed script or mixed classical inputs under strict-PQ policy; never fall back to Schnorr.
+
+The initial implementation can remain CLI-only; do not expand into Flutter UI. Offline signing can follow after the online CLI signer and restore flow pass E2E, but the transaction sighash and witness serialization must be stable from Genesis.
+
 - Build signature script with ML-DSA signature and public key in the exact required order.
 - Append the consensus sighash-type byte exactly as `OP_CHECKSIGMLDSA` expects.
 - Verify fee/mass before broadcast.
