@@ -210,3 +210,22 @@ At this refresh:
 - PR #18 had no independent review or review threads.
 
 These are point-in-time observations only. Re-fetch both PR heads, reviews and checks before any readiness or merge decision.
+
+
+## 10. Two distinct readiness levels
+
+Avoid using the phrase “plan ready” ambiguously:
+
+**Ready to start the controlled review campaign (Phase 0/1):**
+- The pinned baselines and reproducible path/commit inventories exist.
+- Recovery, review, classification, evidence capture and rollback procedures are specified.
+- The campaign can begin by refreshing refs and reviewing commits/overlaps without making consensus or Genesis choices.
+- This is the level the current documentation is intended to enable.
+
+**Ready to implement a specific work package:**
+- Every upstream commit/merge parent and affected overlap relevant to that package has a documented PORT / ADAPT / SKIP / DEFER disposition.
+- Its consumers, API/serialization dependencies, source evidence, tests, compatibility and rollback are reviewed.
+- Any owner decision or independent cryptographic/protocol approval required by that package is recorded.
+- The exact package gate is satisfied; no unresolved P0 dependency is guessed.
+
+Therefore the 369-row ledger being NOT_REVIEWED does not prevent starting Phase 0/1; it prevents declaring the migration's patch selection complete or starting broad porting based on commit titles alone. Likewise, the 141 overlap inventory is a complete locator list, not completed semantic reconciliation.
