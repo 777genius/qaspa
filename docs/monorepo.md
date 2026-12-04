@@ -109,11 +109,7 @@ Nested component `.github/workflows/` files are preserved historical source;
 GitHub only executes workflows under the repository-root `.github/workflows/`.
 A dedicated `Services Explorer Full-Stack E2E` workflow now starts the local
 devnet and miners, runs the pytest harness across indexer → PostgreSQL → REST
-API, then runs Playwright browser smoke tests against the live API. This is
-separate from the API's Testcontainers handler-level tests. It does not yet
-exercise full block/transaction/address workflows in the browser, PQ invoice
-creation/receipt/spend, coinbase maturity, or multi-node reorg recovery. Passing
-these workflows is not mainnet release qualification.
+API, then runs Playwright browser smoke tests against the live API. Startup waits for healthy seed/peer nodes and the controller, creates three miner agents and verifies their containers are running; pytest then requires fresh block-count and DAA progress rather than accepting a stale indexed database. This is separate from the API's Testcontainers handler-level tests. It does not yet exercise full block/transaction/address workflows in the browser, PQ invoice creation/receipt/spend, coinbase maturity, or multi-node reorg recovery. Passing these workflows is not mainnet release qualification.
 
 ## Source preservation and provenance
 
