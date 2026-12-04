@@ -5171,3 +5171,233 @@ Qaspa-side 197 commits — это достижимая история Qaspa от
 - [ ] Every Qaspa-only feature has a preserved, adapted, replaced or intentionally deferred decision.
 - [ ] Commit-to-file mapping generated from full local Git diff and checked against this list.
 - [ ] No implementation begins with unclassified consensus/PQ/security commits.
+
+
+## 105. P0 consensus decision: upstream Toccata is a coherent protocol migration, not an optional folder
+
+### 105.1. Why this needs a separate decision track
+
+Patch-level review of upstream commits confirms that the newer upstream is not just the same Kaspa consensus with small security fixes. It includes a large Toccata/covenant/SeqCommit/SMT protocol evolution. Selected evidence:
+- `af1b97244a98fc95583b8cbfc67df365ed6d93cd` — Toccata integration changes workspace, consensus, scripts, IBD, wallet/PSKT and RPC/WASM.
+- `b8deb638dab0b60806e1c32b3b9d53f1b07a78a1` — sets upstream mainnet Toccata activation to DAA score `474_165_565`.
+- `3d33ae16d413fef929f989e886a7df0fc3ff15c3` — covenant ID scheme and SeqCommit opcode.
+- `65121fb058a6696786c9e7de152431773dbe4f84` — covenant fields in transactions, UTXOs, PSKT, RPC and JS bindings.
+- `690cf0a94603280d650f7daf9a46be55d9c5040c` — multidimensional mass.
+- `285fe070109d6e3ccd05046135bf401bb7cf5d64` — new txid calculation for transaction version 1.
+- `fd6b386aa41e591c0d00e639e5f66ec00274fa24` — KIP-21 implementation.
+- `d1e3761328c76efc63e25cd532c72914aae567e4` — lane/gas limits and mempool policies.
+- `4e8f3135828d9c77146469424ba5a0801ea626e3` — unknown script version execution semantics.
+- `f94053a097981276318663949be83fe9d32933de` — P2P protocol bump and Toccata IBD guard.
+
+At the inspected Qaspa baseline, `Params` contains Qaspa's ML-DSA activation and Crescendo fields but does not expose the upstream Toccata activation model. Therefore, blindly copying current upstream params or selected Toccata files would be unsafe.
+
+### 105.2. Required strategy
+
+Create two linked but distinct tracks:
+
+**Track A — generic maintenance/security**
+- arithmetic safety;
+- malformed input and resource bounds;
+- coinbase rejection from mempool;
+- Stratum input buffer hardening;
+- bridge metrics cardinality;
+- connection shutdown panic fix;
+- wallet UTF-8 safety;
+- dependency advisories;
+- safe IBD transport improvements that do not change consensus semantics.
+
+These should be ported/adapted unless Qaspa already has equivalent behavior.
+
+**Track B — Toccata/consensus evolution**
+- covenant IDs and bindings;
+- SeqCommit;
+- SMT state and UTXO commitments;
+- transaction v1 and new txid semantics;
+- multidimensional compute/transient/storage mass;
+- versioned script resource meters;
+- new script opcodes and covenant introspection;
+- mempool lane/gas policy;
+- IBD proof and protocol negotiation changes;
+- pruning and DB metadata migrations;
+- Toccata activation rules.
+
+Track B must be treated as one coherent consensus migration study. Do not take isolated files from it and assume the result is valid.
+
+### 105.3. Explicit options to compare
+
+1. **Keep Qaspa on its current pre-Toccata consensus semantics**, porting generic security/correctness fixes only. This is the narrowest MVP route, but requires proving that upstream security fixes do not depend on Toccata types/flows and accepting a documented consensus divergence from upstream.
+2. **Adapt the complete Toccata technical/consensus bundle to Qaspa**, with Qaspa-specific genesis/activation, ML-DSA integration, privacy restrictions and transaction mass. This is the closest full upstream sync but materially increases protocol scope and testing.
+3. **Adopt only a compatible subset of Toccata infrastructure**, while keeping Toccata consensus rules disabled. This is allowed only where the code is genuinely behavior-neutral before activation and the old path remains tested.
+
+Do not choose between these based on LOC. Compare exact code dependencies, consensus semantics, future maintenance cost and MVP safety. Prepare an owner decision brief after the dependency graph and tests are available.
+
+### 105.4. Toccata feature dependency matrix
+
+| Feature family | Related components | Risk | Required action |
+|---|---|---|---|
+| Covenant data model | tx, UTXO, PSKT, RPC, WASM | consensus + serialization | Review as a single bundle |
+| Covenant ID / genesis binding | hashing, output population, wallet | funds authorization | Independent vectors and adversarial tests |
+| SeqCommit | consensus, pruning, transaction validation | consensus/state | Do not port partially |
+| SMT / UTXO state | stores, pruning, IBD, UTXO index | persisted state | DB and proof migration study |
+| Tx v1 / txid v1 | hashing, RPC, wallet, signing | txid and sighash | Versioned vectors |
+| Multidimensional mass | compute/transient/storage, mempool, wallet fees | PQ cost accounting | Reconcile with ML-DSA sizes and verification CPU |
+| Versioned resource meters | script engine, activation params | script validity / DoS | Qaspa opcode/version mapping |
+| Lane/gas mempool policy | mining/mempool | relay/admission behavior | Do not assume consensus validity == relay policy |
+| IBD v10/chunking | protocol, proofs, pruning | network interoperability | Compatibility matrix and resume tests |
+| Unknown script versions | txscript | consensus validity | Explicit Qaspa future-version policy |
+| Activation | Params/network | chain split | Never copy upstream activation score |
+
+### 105.5. Gate before choosing Track B
+
+- [ ] Full Toccata commit dependency map generated.
+- [ ] Qaspa script/opcode allocation compared.
+- [ ] ML-DSA opcode and cost model mapped into versioned resource meters.
+- [ ] Existing Qaspa mass formula mapped into compute/transient/storage dimensions.
+- [ ] Qaspa txid/sighash vectors mapped to tx v0/v1 semantics.
+- [ ] UTXO/coinbase fields and storage schema mapped.
+- [ ] Qaspa network activation design documented.
+- [ ] Fresh testnet vectors prove old/new activation boundary.
+- [ ] Independent consensus reviewer signs off on the proposed path.
+
+Until then, Track B remains REVIEW-REQUIRED. It is not silently skipped and not automatically activated.
+
+## 106. Patch-level review register: selected upstream changes already inspected
+
+The following selected patches have been opened and reviewed at patch level while expanding this plan. Their initial decisions are provisional and must be verified against current Qaspa code during implementation.
+
+| Upstream commit | Observed patch behavior | Initial disposition |
+|---|---|---|
+| `2a47b2496b93160e91a064ad0cb1a9f40c8b12f2` | Arithmetic side-effect lint; checked conversions/subtractions in bridge and FD budgets; safer timestamp arithmetic; checked division in target conversion | PORT/ADAPT correctness; review every allow annotation |
+| `eb0a856d4e1ef9d884c5997bc43408091f5a5632` | Explicit coinbase rejection in mempool | PORT/ADAPT P0 |
+| `f2f87ff69af66403c35d56ad1492bb99bb6db3e2` | IBD headers split into 20 MiB chunks | ADAPT after Qaspa bounds/protocol review |
+| `bb738ee0d789344234666e4497864a2086f0f4a2` | Removes stale spent-outpoint bookkeeping from mempool UTXO set | REVIEW/PORT; do not overstate as exploit |
+| `7de0d4ac4013b2081f3c3c924109a8f2e7824432` | Bridge dashboard/load and bounded metrics cardinality | PORT/ADAPT |
+| `3cef6adaf2c79cfa34704070a49fe10d712b5729` | Stratum unbounded input buffer memory exhaustion fix | P0 PORT/ADAPT |
+| `f94053a097981276318663949be83fe9d32933de` | P2P version bump and Toccata IBD guards | Split generic protocol safety from Toccata consensus guards |
+| `4e8f3135828d9c77146469424ba5a0801ea626e3` | Unknown script versions return a distinct accepted-without-execution result | REVIEW consensus-critical; do not port without Qaspa policy |
+| `44ffdd25b86950b44540ffd5fef0d825dbf08586` | Consensus DB metadata version bump and workspace package version update | ADAPT only after comparing Qaspa DB version |
+| `2ea8e9d171ef614c20568c8730993656d24818f2` | Low-I/O RocksDB preset with 1 GiB cache/memory-budget controls | SKIP-MVP unless benchmark justifies RAM cost |
+| `b8deb638dab0b60806e1c32b3b9d53f1b07a78a1` | Mainnet Toccata activation at DAA 474,165,565 | DO NOT COPY; consensus policy decision |
+| `285fe070109d6e3ccd05046135bf401bb7cf5d64` | Transaction v1 uses new txid preimage/hash scheme | REVIEW/ADAPT as a versioned consensus change |
+| `690cf0a94603280d650f7daf9a46be55d9c5040c` | Introduces multidimensional mass model | REVIEW/ADAPT with Qaspa PQ costs |
+| `fd6b386aa41e591c0d00e639e5f66ec00274fa24` | KIP-21/SMT implementation | REVIEW as a consensus/state bundle |
+| `d6333234c67362cf719184106167dbf8cd021cdb` | Refactors pruning proof validation | PORT/ADAPT only with producer/consumer vectors |
+| `8c10e8ad2b9c9597ab0637c3c7023745a0f08131` | UTXO index resync after UTXO download | PORT/ADAPT with index rebuild/restart tests |
+| `3d33ae16d413fef929f989e886a7df0fc3ff15c3` | Covenant ID and SeqCommit opcode family | REVIEW as Toccata consensus bundle |
+| `b32d832b555594a339e3f9da6385a033464e90e4` | Finalizes txscript limits and benchmark tuning; changes script limits in Toccata context | Do not copy limits without Qaspa PQ/resource analysis |
+
+The commit title is not the evidence. The table records what was visible in the selected patch and what remains to be proven in Qaspa.
+
+## 107. Qaspa-side preservation map: features that must not be lost
+
+The full 197-commit Qaspa history contains several logical feature families. These are the minimum preservation buckets; the exact commit inventory is in section 104.
+
+### 107.1. ML-DSA core and FFI
+- `crypto/mldsa/**`;
+- `crypto/mldsa-ffi/**`;
+- `wallet/keys/src/keypair_mldsa.rs`;
+- ML-DSA KAT/unit tests;
+- FFI header and examples;
+- parameter set and master derivation logic.
+
+Decision: preserve primitive and FFI history. Reconcile with upstream crypto/dependency changes. Do not automatically preserve every experimental master/delegation UX path in MVP.
+
+### 107.2. Txscript and consensus integration
+- ML-DSA opcode and verification;
+- signature operation accounting;
+- script element size change;
+- transaction mass changes;
+- integration and E2E test fixtures.
+
+Decision: preserve intended PQ spend semantics. Rework mass/cost limits if upstream Toccata multidimensional mass is adopted. Do not blindly keep old constants if they create DoS or throughput issues.
+
+### 107.3. Stealth and wallet extensions
+- stealth crypto crate;
+- sender/receiver/ECDH/view tags;
+- stealth account and UTXO handler;
+- wallet scanning and progress;
+- stealth transaction tests.
+
+Decision: preserve source and history, but disable Schnorr-based stealth spend for PQ-protected first mainnet unless a separate PQ-safe construction passes independent review.
+
+### 107.4. Wallet master/delegation
+- ML-DSA master account;
+- delegation metadata and signing;
+- restore/fuzz corpus;
+- wallet state migration tests.
+
+Decision: preserve code. Determine whether it is needed for the simple PQ spend account. Do not confuse master anchor metadata with a spendable ML-DSA UTXO.
+
+### 107.5. Network and testnet
+- address alias/prefix experiments;
+- devnet parameter overrides;
+- miner agent;
+- controller and Compose;
+- network scripts.
+
+Decision: preserve test tooling but ensure it cannot masquerade as mainnet qualification. Remove hard-coded test keys and public deployment assumptions.
+
+### 107.6. Stratum and bridge
+- bridge integration;
+- miner agent Stratum support;
+- Qaspa config/address adaptations.
+
+Decision: preserve bridge work; separate test miner from production candidate. Port upstream bridge security fixes and qualify real hardware.
+
+### 107.7. Services restored by PR #17
+- explorer/API/indexer/socket/pool/faucet source snapshots;
+- original upstream provenance bundles;
+- component licenses and workflows.
+
+Decision: preserve exact source/provenance. Audit actual service contracts after core RPC/network changes. Do not copy source from old local repos over the restored monorepo without diff/recovery review.
+
+## 108. Exact upstream feature dependency questions that must be answered
+
+For every upstream changeset with multiple related commits, answer:
+1. Is this a bug fix or a new protocol feature?
+2. Does it change consensus acceptance?
+3. Does it alter transaction ID or sighash?
+4. Does it add persisted fields or DB schema?
+5. Does it require a new network protocol version?
+6. Does it depend on Toccata activation?
+7. Does it alter script resource pricing?
+8. Does it alter wallet construction or only serialization?
+9. Does it introduce a new RPC consumer?
+10. Can it be safely ported before/without its related feature bundle?
+11. What is the old Qaspa behavior?
+12. What exact test proves the chosen behavior?
+
+If any answer is unknown for a consensus/PQ/state change, decision remains REVIEW-REQUIRED.
+
+## 109. Corrected migration scope: "full sync" versus "full feature activation"
+
+The term **full sync** in this plan means:
+- every one of the 172 upstream commits is accounted for;
+- every upstream file change is reviewed;
+- every necessary security/correctness/maintenance change is ported or adapted;
+- every feature that is intentionally not adopted has a recorded rationale and future compatibility note;
+- all 197 Qaspa-side commits are accounted for and necessary Qaspa behavior preserved.
+
+It does **not** mean:
+- activating all 172 commits' features;
+- importing Toccata mainnet activation;
+- enabling all covenant opcodes;
+- adopting every experimental SDK/lowio/no_std feature;
+- discarding Qaspa-only protocol changes;
+- claiming parity merely because histories merge.
+
+A commit marked SKIP-MVP still counts as reviewed and resolved. No commit may be silently ignored.
+
+## 110. Additional ten adversarial checks after commit and patch review
+
+1. **Ancestry check:** 172/197 compare counts are not subtracted to infer fork-only changes; merge parents are accounted separately.
+2. **File cap check:** 300 returned file entries are not treated as complete; local Git diff remains mandatory.
+3. **Toccata check:** no mainnet activation score is copied automatically.
+4. **Covenant bundle check:** transaction, UTXO, PSKT, RPC, WASM and storage fields are treated coherently.
+5. **Txid check:** transaction v1 hashing is versioned and cannot silently alter existing Qaspa transaction IDs.
+6. **Mass check:** multidimensional compute/transient/storage accounting is reconciled with ML-DSA signature/key sizes and verify CPU.
+7. **Script-version check:** unknown-version behavior is a consensus policy, not a generic parser cleanup.
+8. **DB check:** metadata version changes are adapted to Qaspa schema and recovery.
+9. **Qaspa preservation check:** ML-DSA, stealth, bridge, wallet, testnet and restored services have explicit decisions.
+10. **MVP boundary check:** defer unsafe or nonessential product features without deleting their history or allowing them to bypass PQ policy.
+
