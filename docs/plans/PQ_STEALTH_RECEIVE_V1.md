@@ -343,9 +343,9 @@ The minimal invoice contains:
 - optional requested amount;
 - optional expiry;
 - optional invoice ID/label;
-- checksum.
+- the address's Bech32 checksum (protects address transcription only; no separate authenticated envelope checksum is defined in v1).
 
-Amount and expiry are wallet/payer policy, not consensus fields. A late payment to an expired invoice remains valid and spendable.
+Amount and expiry are wallet/payer policy, not consensus fields. A late payment to an expired invoice remains valid and spendable. Optional URI metadata is not cryptographically authenticated in v1; wallets must display it for explicit payer confirmation and must not treat it as a signed merchant request.
 
 The invoice should be compact enough for ordinary QR scanners. Generate QR test vectors for desktop and mobile scanners before freezing the URI format.
 
