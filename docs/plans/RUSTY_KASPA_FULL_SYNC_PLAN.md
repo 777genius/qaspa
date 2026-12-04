@@ -5697,3 +5697,57 @@ The path inventory is now complete for tracked blobs at the specified refs. Rema
 - current-source revalidation if either branch advances.
 
 This materially increases confidence in the *scope inventory*, but it does not yet prove that a migration implementation is conflict-free or consensus-safe.
+
+
+### 115.8. Qaspa-side change distribution
+
+The 2,475 Qaspa changed paths are not all core Rust changes. The tree delta is heavily affected by restored and retained product work:
+
+| Top-level path | Changed tracked files |
+|---|---:|
+| services | 1,447 |
+| wallet | 465 |
+| testnet | 304 |
+| docs | 54 |
+| crypto | 45 |
+| rpc | 38 |
+| consensus | 19 |
+| cli | 17 |
+| testing | 12 |
+| indexes | 10 |
+| notify | 10 |
+| wasm | 9 |
+| .github | 8 |
+| mining | 5 |
+| docker | 4 |
+| tests | 2 |
+| components | 2 |
+| kaspad | 2 |
+| rothschild | 2 |
+| remaining root/tooling paths | 20 |
+
+This distribution matters for scope:
+- The 1,447 `services/**` files include the service restoration from PR #17 and must not be accidentally replaced by a core upstream sync.
+- The 465 `wallet/**` paths include Flutter and Rust wallet work; the MVP can defer Flutter runtime work but must preserve its source/history and isolate its API compatibility.
+- The 304 `testnet/**` paths include orchestration and devnet tooling; these are not proof of production network readiness.
+- The 45 `crypto/**` and 19 `consensus/**` paths are small by count but high-risk by semantics. File count is not a proxy for consensus importance.
+
+The complete Qaspa path set is in `qaspa-changed-paths.tsv`; do not reduce preservation review to the top-level counts.
+
+### 115.9. Inventory completeness versus semantic completion
+
+The three recursive tree responses are complete for the stated refs and were not truncated. Therefore the following are now complete:
+- tracked blob counts at base/upstream/Qaspa heads;
+- added/modified/deleted path sets on both sides;
+- exact same-path overlap set;
+- old/new blob SHA for each path.
+
+The following are still work products for the implementation campaign, not implied by tree inventory:
+- textual unified diffs for every path;
+- rename/copy detection;
+- mapping every path to every introducing commit (including merge parents);
+- classification of generated, vendored, fixture and build artifacts;
+- API/behavioral dependency graph across different paths;
+- semantic decision and regression evidence for each change.
+
+Do not describe the 141-path overlap list as "141 merge conflicts"; it is the complete same-path reconciliation queue. Conversely, do not assume the other 528 upstream paths outside that overlap are independent: cross-path type, API, serialization, activation and dependency changes still require review.
