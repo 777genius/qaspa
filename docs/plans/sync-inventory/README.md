@@ -58,3 +58,5 @@ The fourth overlap batch found a hard gRPC protobuf wire collision: Qaspa and up
 The fifth source-review batch also identifies the upstream covenant/SeqCommit opcode reassignments at `0xc0` and the `0xc4` OpTxPayloadLen collision; see reconciliation addendum §§18 and 23.
 
 The RPC review now follows the gRPC schema through server dispatch, generated message converters and Kaspad request/response registration; all must be reconciled together with the field-number fix (§24 of the reconciliation addendum).
+
+The RPC review also found a P1 unbounded-allocation pattern in `RpcScriptVersionCursor::deserialize`: an untrusted u32 length is allocated before bounds checking. The valid UTXO index key is bounded to 10,046 bytes; reject larger values before allocation and add a wRPC malformed-frame E2E. See reconciliation addendum §25.
