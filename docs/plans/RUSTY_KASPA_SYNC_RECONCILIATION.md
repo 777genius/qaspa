@@ -470,8 +470,8 @@ PR #20 was therefore updated to:
 
 At the latest live refresh (2026-12-04):
 - PR #16 is closed unmerged at final HEAD `a535d40038549b3af47c46744119a5cceae037d8`; it is historical evidence, not the current audit branch.
-- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `8c301bfeba5462bffde90e22c621cd6f843d88b3`, with 33 changed files.
-- Current PR #20 runs are all queued: root Tests `47420355253`, Services API `47420355074`, Services Python `47420355286`, Services explorer `47420355207`, and Services Explorer Full-Stack E2E `47420355090`. No PASS is claimed.
+- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `7772ac3aa2d7b77e65a8e8dfca168d9b2d8b7fb6`, with 33 changed files.
+- Current PR #20 runs are all queued: Services API `47422197413`, root Tests `47422197442`, Services explorer `47422197411`, Services Explorer Full-Stack E2E `47422197459`, and Services Python `47422197460`. No PASS is claimed.
 - PR #20 has no independent review or review threads at this check.
 - The full-stack harness now waits for healthy seed/peer nodes and controller, starts and verifies three miner containers, requires connected PostgreSQL/Kaspad readiness, and asserts fresh block-count/DAA progress. Browser coverage remains homepage smoke; no transaction-detail, socket-update or PQ payment flow is claimed.
 
