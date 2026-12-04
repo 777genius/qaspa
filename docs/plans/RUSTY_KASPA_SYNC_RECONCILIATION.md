@@ -863,6 +863,7 @@ Five more upstream commits were inspected and assigned explicit dispositions:
 | `08d41eb5` — SMT pruning work bound | Bounds per-block SMT pruning work by maximum touched tree depth and changes structural score-index semantics | Defer with the same SMT/SeqCommit store bundle; require adversarial touched-lane sets, pruning time/memory ceilings and restart/reorg tests |
 | `d2901794` — genesis pruning-point anticone guard | Returns an explicit error when local pruning point is genesis before calculating anticone/trusted data | Qaspa has the same method without the guard at `consensus/src/processes/pruning_proof/mod.rs:356–375`. Port this bounded correctness guard and test genesis, insufficient-depth and normal non-genesis cases |
 | `7cc22fea` — DAA-paginated UTXO API | Adds a DAA-score-keyed UTXO index and paginated/cursor API across Rust/gRPC/wRPC/WASM/CLI | Defer as a coherent index/API feature. Its gRPC oneof tags 1120/1121 collide with Qaspa's `ListMldsaDelegations` request/response; renumber/version protobuf first and add stable pagination/reorg/cross-client vectors |
+| `530402be` — daemon UTXO notification stabilization | Starts multi-listener clients before maturity mining, waits for final BlockAdded/DAA notifications on both nodes and drains stale notifications before fresh UTXO assertions | Qaspa had the same late-subscription race. PR #20 ports the readiness barrier and DAA drain to the root daemon integration test; this is test reliability hardening, not a production consensus change |
 
 ### Distinguish three different UTXO resource issues
 
@@ -877,4 +878,4 @@ At Qaspa master `d32b0316`, `get_pruning_point_anticone_and_trusted_data()` read
 
 ### Updated ledger progress
 
-- 64 of 369 commit rows now have explicit reviewed status/disposition/evidence (51 upstream, 13 Qaspa); 305 remain unreviewed.
+- 65 of 369 commit rows now have explicit reviewed status/disposition/evidence (52 upstream, 13 Qaspa); 304 remain unreviewed.
