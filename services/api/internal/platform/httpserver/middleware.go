@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
 	"go.uber.org/zap"
+	"github.com/go-chi/chi/v5/middleware"
 	"golang.org/x/time/rate"
 )
 
@@ -182,35 +182,16 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// TrustProxy controls whether to trust X-Forwarded-For and X-Real-IP headers.
-// WARNING: Only set to true if the application is behind a trusted reverse proxy.
-// If false (default), only RemoteAddr is used for rate limiting to prevent spoofing.
-var TrustProxy = false
-
 func getIP(r *http.Request) string {
-	// Only trust proxy headers if explicitly configured
-	// This prevents rate limit bypass via header spoofing
-	if TrustProxy {
-		// Check X-Forwarded-For first (for reverse proxy)
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			ips := strings.Split(xff, ",")
-			if len(ips) > 0 {
-				if ip := strings.TrimSpace(ips[0]); ip != "" {
-					return ip
-				}
-			}
-		}
-
-		// Check X-Real-IP
-		if xri := r.Header.Get("X-Real-IP"); xri != "" {
-			return xri
-		}
+	// ClientIPFromRemoteAddr / ClientIPFromXFF populate the normalized address
+	// in request context without mutating RemoteAddr.
+	if ip := middleware.GetClientIP(r.Context()); ip != "" {
+		return ip
 	}
 
-	// Use RemoteAddr (secure default)
+	// Defensive fallback for handlers invoked without the client-IP middleware.
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		// RemoteAddr may not contain a port (e.g., Unix sockets)
 		return r.RemoteAddr
 	}
 	return ip
