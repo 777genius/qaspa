@@ -544,3 +544,30 @@ The simple one-time invoice deliberately avoids KEM because the payer already re
 - Do not enable pool/faucet mainnet payouts before their own live E2E and security review.
 
 **Final recommendation:** Freeze the compact one-time ML-DSA key-hash invoice as the Genesis v1 receiver-unlinkability primitive, subject to independent cryptographic review. It is simpler than the earlier ML-KEM-per-invoice draft, fits the existing coinbase size constraint in principle, integrates naturally with solo mining and pool batch payouts, and leaves room for future wallet-level payment codes. A future fully non-interactive KEM stealth protocol or confidential amounts may still require a new consensus output version and hard fork; do not promise otherwise.
+
+
+
+## 13. Research references and interpretation
+
+- **NIST FIPS 204 — ML-DSA:** https://csrc.nist.gov/pubs/fips/204/final  
+  Defines the standardized signature primitive used for spend authorization. NIST posted an errata note on 2026-07-31; the implementation must review the current errata before freezing the v1 suite.
+- **NIST FIPS 203 — ML-KEM:** https://csrc.nist.gov/pubs/fips/203/final  
+  Defines ML-KEM as a KEM for establishing a shared secret over a public channel. It is not needed in an interactive one-time invoice where the payer already receives the exact one-time key-hash payment instruction and there is no encrypted discovery note to deliver.
+- **NIST SP 800-227 — Recommendations for Key-Encapsulation Mechanisms:** https://csrc.nist.gov/pubs/sp/800/227/final  
+  Relevant if a future static/non-interactive payment code adopts ML-KEM. Review its recommendations rather than composing KEM + KDF + AEAD ad hoc.
+- **RFC 9936 — Use of ML-KEM in CMS:** https://www.rfc-editor.org/rfc/rfc9936.html  
+  Emphasizes RNG quality, protection of private/ephemeral keys, side-channel considerations, and not using ML-KEM intermediate values directly. It also recommends using a given ML-KEM key pair in only one scheme.
+- **RFC 9958 — Post-Quantum Cryptography for Engineers:** https://www.rfc-editor.org/rfc/rfc9958.html  
+  Explains that KEMs do not inherently authenticate parties, provide freshness or prevent replay; protocol context binding and a KDF are needed when KEM is used.
+- **ERC-8441 — Hybrid post-quantum stealth address scheme:** https://ercs.ethereum.org/ERCS/erc-8441  
+  A useful comparison for PQ announcement/receiver-discovery privacy. Its scheme uses ML-KEM-768 combined with secp256k1 ECDH, but spending remains ECDSA on secp256k1. It is therefore not a drop-in Qaspa construction and does not satisfy Qaspa's PQ-spend requirement.
+- **BIP-352 — Silent Payments:** https://bips.dev/352/  
+  Demonstrates reusable static payment codes and no-notification scanning, but relies on secp256k1 ECDH and additive elliptic-curve key tweaks. ML-DSA does not provide the same simple public-key tweak operation.
+- **BIP-47 — Reusable Payment Codes:** https://bips.dev/47/  
+  Useful UX/notification trade-off reference, not a PQ stealth protocol.
+
+### Research conclusion
+
+The v1 key-hash invoice is intentionally less ambitious than BIP-352/ERC-8441: it requires the payer to receive a fresh invoice. In exchange it avoids inventing a post-quantum key-tweak construction and avoids adding a KEM ciphertext to every transaction. This is a design trade-off, not a claim that one-time invoices provide the same UX as a reusable static payment code.
+
+The key-hash output itself is a proposed Qaspa consensus construction and has not been standardized or independently cryptographically reviewed. Its hiding/binding assumptions, domain separation, suite binding, transaction sighash interaction and script execution must be reviewed before implementation is enabled on mainnet.
