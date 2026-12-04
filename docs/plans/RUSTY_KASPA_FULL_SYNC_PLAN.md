@@ -857,7 +857,7 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 
 Эта часть превращает архитектурный план в исполнимую последовательность миграции. Она намеренно отделяет уже подтверждённые свойства текущего исходного кода от решений, которые должны быть приняты только после полного анализа upstream diff.
 
-## 19. Подтверждённые исходные особенности Qaspa, влияющие на миграцию
+## 20. Подтверждённые исходные особенности Qaspa, влияющие на миграцию
 
 Следующие наблюдения получены чтением исходников Qaspa master `d32b0316` при расширении плана. Они являются **снимком baseline**, а не утверждением о том, что эти особенности останутся после реализации.
 
@@ -930,7 +930,7 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 
 **Миграционное следствие:** план синхронизации не должен превращать документированную будущую архитектуру в утверждение о фактически работающей и PQ-safe функции. Каждая privacy/PQ claim должна ссылаться на code path и тест.
 
-## 20. Migration dependency graph: правильный порядок изменений
+## 21. Migration dependency graph: правильный порядок изменений
 
 Не все подсистемы независимы. Следующая последовательность задаёт реальные зависимости и запрещает опасное смешение.
 
@@ -1004,7 +1004,7 @@ Baseline + recovery + complete inventory
 
 Для каждого contract указать: unchanged, additive-compatible, breaking-but-migrated, или consensus-changing. Не начинать адаптацию downstream callers до того, как upstream API change понятен и зафиксирован.
 
-## 21. Фаза A — подготовка рабочей интеграционной среды
+## 22. Фаза A — подготовка рабочей интеграционной среды
 
 ### A1. Синхронизировать refs
 
@@ -1055,7 +1055,7 @@ Baseline tests запускать на исходном Qaspa commit до изм
 
 **Gate A:** интеграционная среда и recovery воспроизводимы; baseline сохранён; master не менялся.
 
-## 22. Фаза B — полный inventory и выбор стратегии merge
+## 23. Фаза B — полный inventory и выбор стратегии merge
 
 ### B1. Построить commit graph
 
@@ -1132,7 +1132,7 @@ Baseline tests запускать на исходном Qaspa commit до изм
 
 **Gate B:** inventory закрыт; все изменения имеют решение; неизвестных удалений и неучтённых Qaspa-only функций нет.
 
-## 23. Фаза C — workspace, dependency graph и общие типы
+## 24. Фаза C — workspace, dependency graph и общие типы
 
 ### C1. Workspace migration
 
@@ -1196,7 +1196,7 @@ Baseline tests запускать на исходном Qaspa commit до изм
 
 **Gate C:** workspace graph целостен; Qaspa crates сохранены; общие types согласованы; build targets проходят.
 
-## 24. Фаза D — сетевой слой и P2P
+## 25. Фаза D — сетевой слой и P2P
 
 ### D1. Transport layer
 
@@ -1268,7 +1268,7 @@ Baseline tests запускать на исходном Qaspa commit до изм
 
 **Gate D:** внешние сообщения ограничены до опасной аллокации; P2P security tests проходят; допустимый Qaspa traffic работает.
 
-## 25. Фаза E — consensus, DAG и state transition
+## 26. Фаза E — consensus, DAG и state transition
 
 Это самый рискованный участок миграции. Изменения здесь объединять только небольшими логическими блоками.
 
@@ -1359,7 +1359,7 @@ Baseline tests запускать на исходном Qaspa commit до изм
 
 **Gate E:** DAG/DAA/state transitions детерминированы; Qaspa consensus parameters сохранены; нет необъяснённого divergence.
 
-## 26. Фаза F — transaction, scripts, signatures и UTXO
+## 27. Фаза F — transaction, scripts, signatures и UTXO
 
 ### F1. Transaction model
 
@@ -1460,7 +1460,7 @@ Baseline tests запускать на исходном Qaspa commit до изм
 
 **Gate F:** transaction lifecycle корректен; coinbase/reward можно реально получить и PQ-spend; downgrade невозможен; UTXO совпадает на узлах.
 
-## 27. Фаза G — mass, fee и ресурсная экономика
+## 28. Фаза G — mass, fee и ресурсная экономика
 
 ### G1. Согласовать все mass dimensions
 
@@ -1524,7 +1524,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 **Gate G:** mass/fees детерминированы, PQ overhead корректно учитывается, resource bounds подтверждены benchmarks/tests.
 
-## 28. Фаза H — serialization, protocol, database и IBD
+## 29. Фаза H — serialization, protocol, database и IBD
 
 ### H1. Serialization inventory
 
@@ -1602,7 +1602,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 **Gate H:** формат/IDs стабильны там, где должны; DB recovery and fresh IBD pass; все nodes приходят к одному state.
 
-## 29. Фаза I — wallet, CLI, RPC и сервисы
+## 30. Фаза I — wallet, CLI, RPC и сервисы
 
 ### I1. Wallet API audit
 
@@ -1672,7 +1672,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 **Gate I:** CLI/wallet/service users используют правильную Qaspa network и выполняют реальные сценарии; PQ receive/send/restore E2E проходит.
 
-## 30. Фаза J — mining, Stratum и reward qualification
+## 31. Фаза J — mining, Stratum и reward qualification
 
 ### J1. Разделить компоненты
 
@@ -1722,7 +1722,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 Если coinbase payout пока не может быть безопасно представлен PQ output, этот gate не пройден и mainnet release не квалифицирован. Не подменять реальный payout обычным test faucet, если проверяется именно mining reward path.
 
-## 31. Фаза K — rollout, rollback и управление версиями
+## 32. Фаза K — rollout, rollback и управление версиями
 
 ### K1. Integration checkpoints
 
@@ -1792,7 +1792,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 Не публиковать mainnet-ready claims до прохождения gates и независимого review.
 
-## 32. Фаза L — финальный adversarial audit
+## 33. Фаза L — финальный adversarial audit
 
 Проверять не только «работает ли нормальный сценарий», но и как система ломается.
 
@@ -1849,7 +1849,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 Каждая найденная проблема получает severity, reproduction, affected version, fix, regression test и status. Critical/high issues нельзя закрывать одной ссылкой на CI.
 
-## 33. Таблица миграционных транзакций по подсистемам
+## 34. Таблица миграционных транзакций по подсистемам
 
 Эта таблица задаёт порядок внесения изменений и условия завершения каждого логического блока.
 
@@ -1871,7 +1871,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 Нумерация — dependency order, а не требование делать отдельный PR на каждый change set. Все change sets входят в одну контролируемую integration campaign.
 
-## 34. Практический commit discipline
+## 35. Практический commit discipline
 
 Рекомендуемые логические commit prefixes:
 - `sync(upstream): ...` — upstream changeset integration;
@@ -1892,7 +1892,7 @@ Wallet, RPC, mempool и consensus должны использовать согл
 
 Не требуется дробить каждую строку на отдельный commit. Цель — bisectability и reviewability без излишней бюрократии.
 
-## 35. Migration decision record — минимальный шаблон
+## 36. Migration decision record — минимальный шаблон
 
 Для каждого consensus/PQ/serialization/security decision достаточно одной короткой записи:
 
@@ -1917,7 +1917,7 @@ Unresolved limitations:
 
 Не создавать отдельный ADR на каждое trivial API rename. Decision record обязателен только для решений, которые меняют semantics, security, compatibility или требуют осознанного отказа от upstream fix.
 
-## 36. Дополнительные acceptance gates по фазам
+## 37. Дополнительные acceptance gates по фазам
 
 ### Gate 0 — Recovery
 - [ ] обе истории доступны;
@@ -1982,7 +1982,7 @@ Unresolved limitations:
 - [ ] release artifacts reproducible;
 - [ ] owner accepts explicit unresolved tradeoffs.
 
-## 37. Что не делать во время миграции
+## 38. Что не делать во время миграции
 
 Чтобы не превратить работу в over-engineering:
 - не переписывать весь consensus ради красивой архитектуры;
@@ -2000,7 +2000,7 @@ Unresolved limitations:
 
 Вместо этого: один source of truth для каждого contract, короткие decision records только для важных решений, targeted tests и одна интеграционная ветка.
 
-## 38. Приоритеты, если обнаружатся непредвиденные проблемы
+## 39. Приоритеты, если обнаружатся непредвиденные проблемы
 
 Если во время миграции появляется новый finding:
 
@@ -2012,7 +2012,7 @@ Unresolved limitations:
 
 Никакое ожидание CI/runner не является причиной прекращать независимый анализ, review или подготовку тестов. Но нельзя обходить обязательные checks или объявлять незавершённую проверку успешной.
 
-## 39. Как обновлять этот план во время реальной миграции
+## 40. Как обновлять этот план во время реальной миграции
 
 План является живым документом, но не должен становиться журналом каждого действия.
 
@@ -2027,7 +2027,7 @@ Unresolved limitations:
 
 Подробные коммиты и тестовые результаты остаются в GitHub history/PR checks. В документе хранить summary, ссылки и принятые решения.
 
-## 40. Финальный критерий успешной миграции
+## 41. Финальный критерий успешной миграции
 
 Успешная миграция — это не просто новая версия Rusty Kaspa в Qaspa и не только зелёный CI.
 
@@ -2048,7 +2048,7 @@ Unresolved limitations:
 **Итоговое правило миграции:** ни upstream, ни Qaspa не получают безусловного приоритета. Сохраняется правильное поведение и доказанные свойства обеих сторон; любое изменение сетевой семантики требует явного решения и тестового доказательства.
 
 
-## 41. Детальная матрица compatibility и migration safety
+## 42. Детальная матрица compatibility и migration safety
 
 ### 41.1. Network identity propagation matrix
 
@@ -2121,7 +2121,7 @@ Derived indexes обычно можно rebuild, если это предусм�
 
 Особое внимание — разнице между «overflow prevented» и «overflow handled with correct consensus result». Saturating arithmetic не автоматически корректна для денежного правила. Любое изменение арифметики должно иметь boundary vectors и ожидаемый результат.
 
-## 42. Подробный порядок выполнения одного upstream changeset
+## 43. Подробный порядок выполнения одного upstream changeset
 
 Каждый логический upstream changeset проходит одинаковый короткий workflow:
 
@@ -2138,7 +2138,7 @@ Derived indexes обычно можно rebuild, если это предусм�
 
 Если один upstream commit затрагивает несколько независимых подсистем, его можно разделить на logical patches, но mapping к исходному SHA должен сохраниться. Если несколько commits образуют атомарный fix, переносить их вместе и документировать зависимость.
 
-## 43. Migration freeze points
+## 44. Migration freeze points
 
 Некоторые решения после определённого этапа становятся дорогими для изменения. Их нужно явно freeze-ить.
 
@@ -2154,7 +2154,7 @@ Derived indexes обычно можно rebuild, если это предусм�
 
 Freeze не означает, что решение никогда нельзя менять. Он означает, что изменение после freeze требует explicit migration analysis, обновлённого test corpus и owner approval. Не использовать freeze как повод преждевременно принимать решение без evidence.
 
-## 44. Migration test corpus: конкретная структура
+## 45. Migration test corpus: конкретная структура
 
 Сохранить fixtures в существующей тестовой структуре, не создавать отдельный framework без необходимости. Логически corpus должен включать:
 
@@ -2213,7 +2213,7 @@ Freeze не означает, что решение никогда нельзя 
 
 Для каждого fixture фиксировать source commit, encoding, expected result и owner. Не хранить real user private keys или mainnet secrets в tests.
 
-## 45. Quality gates: что означает PASS
+## 46. Quality gates: что означает PASS
 
 Чтобы избежать ложноположительного результата, каждый gate должен иметь доказательство нужного уровня.
 
@@ -2232,7 +2232,7 @@ Freeze не означает, что решение никогда нельзя 
 
 Итоговый отчёт должен ссылаться на конкретный evidence type. Не писать просто «E2E passed», если реально прошёл только RPC smoke test.
 
-## 46. Реальные риски и stop conditions по этапам
+## 47. Реальные риски и stop conditions по этапам
 
 Stop condition применяется только к затронутой подсистеме. Независимые части продолжаются.
 
@@ -2249,7 +2249,7 @@ Stop condition применяется только к затронутой по�
 
 Не использовать глобальный статус blocked, если есть независимая полезная работа. Для каждого stop condition записывать конкретный reproduction, affected component, owner/action и recovery plan.
 
-## 47. PR review protocol для плана и реализации
+## 48. PR review protocol для плана и реализации
 
 ### 47.1. Review этого documentation PR
 
@@ -2291,7 +2291,7 @@ Review разделить на:
 
 Не закрывать finding словами «исправлено» без ссылки на diff/test. Не оставлять критический finding как TODO в момент merge.
 
-## 48. Десять дополнительных ревизий расширенной миграционной спецификации
+## 49. Десять дополнительных ревизий расширенной миграционной спецификации
 
 Эти проходы применяются к добавленным разделам 19–47. Они дополняют первоначальные десять проходов плана; это не замена десяти ревизий реальной реализации.
 
@@ -2321,7 +2321,7 @@ Review разделить на:
 
 
 
-## 49. Source-level migration map: concrete paths to inspect
+## 50. Source-level migration map: concrete paths to inspect
 
 The following path map was checked against the recursive Git trees for Qaspa master `d32b0316` and upstream `68cf8a51`. It is an inspection map, not a statement that every listed file changed in the compared commit range. During implementation, regenerate it from the then-current trees.
 
@@ -2427,7 +2427,7 @@ For each path:
 Do not hard-code this snapshot as the permanent migration checklist. The full Git inventory is the source of truth.
 
 
-## 50. Финальные десять проверок полной расширенной версии документа
+## 51. Финальные десять проверок полной расширенной версии документа
 
 После добавления source-level path map выполнена финальная проверка документа целиком. Эти проверки относятся к полноте и внутренней согласованности migration plan; они не являются проверкой runtime implementation.
 
@@ -2446,7 +2446,7 @@ Do not hard-code this snapshot as the permanent migration checklist. The full Gi
 
 ### Проверки структуры и source map
 
-- Проверено, что документ содержит 50 numbered sections.
+- Проверено, что документ содержит 51 numbered sections.
 - Проверена парность fenced code blocks.
 - Source map сверён с recursive Git trees Qaspa и upstream; tree responses не были truncated.
 - Отдельно перечислены Qaspa-specific ML-DSA/stealth paths и upstream-only covenant/IBD/UTXO additions как предметы review, а не автоматического переноса.
