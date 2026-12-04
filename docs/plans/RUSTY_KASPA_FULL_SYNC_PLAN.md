@@ -2425,3 +2425,31 @@ For each path:
 7. Re-run the map after upstream HEAD changes.
 
 Do not hard-code this snapshot as the permanent migration checklist. The full Git inventory is the source of truth.
+
+
+## 50. Финальные десять проверок полной расширенной версии документа
+
+После добавления source-level path map выполнена финальная проверка документа целиком. Эти проверки относятся к полноте и внутренней согласованности migration plan; они не являются проверкой runtime implementation.
+
+| Pass | Проверка | Результат |
+|---|---|---|
+| 1 | Baseline consistency: Qaspa/upstream SHA, PR #16/#17 context, branch origin | Сверено; исторические SHA помечены как snapshot, текущие HEAD нужно обновить перед implementation |
+| 2 | Completeness: upstream-only и Qaspa-only inventory, удаления, переименования, tree paths | Добавлен source-level map; полный commit/file inventory остаётся обязательной фазой локального Git audit |
+| 3 | Network identity: NetworkType, NetworkId, Prefix, Borsh, WASM, RPC, wallet, services | Добавлена propagation matrix и предупреждение о enum/serialization compatibility |
+| 4 | Consensus: genesis, params, activation, DAA, GHOSTDAG, pruning, rewards | Разделены технический перенос и consensus policy; добавлены freeze points и differential gates |
+| 5 | PQ: primitive, signer call graph, script validation, coinbase, mass, downgrade | Добавлены concrete signer/script/coinbase checks; Schnorr fallback запрещён для PQ-protected funds |
+| 6 | Privacy: stealth ECDH, view tags, spend semantics, metadata | Реальные privacy claims отделены от roadmap; текущая Schnorr-based spend limitation обозначена |
+| 7 | Storage/data: serialization, transaction IDs, UTXO, DB schema, IBD, recovery | Добавлены golden fixtures, versioning, upgrade matrix и rollback limits |
+| 8 | Mining: node, bridge, ASIC, pool, payout and spend | Разделены компоненты и добавлен полный reward-to-PQ-spend qualification flow |
+| 9 | Evidence: build, unit, fuzz, benchmark, differential, multi-node, review | Добавлена evidence matrix; compile/smoke не приравниваются к E2E/security proof |
+| 10 | Scope and simplicity: unnecessary frameworks, PRs, speculative features | Оставлена одна integration campaign; нет требования переписывать сервисы, wallet или storage без доказанной причины |
+
+### Проверки структуры и source map
+
+- Проверено, что документ содержит 50 numbered sections.
+- Проверена парность fenced code blocks.
+- Source map сверён с recursive Git trees Qaspa и upstream; tree responses не были truncated.
+- Отдельно перечислены Qaspa-specific ML-DSA/stealth paths и upstream-only covenant/IBD/UTXO additions как предметы review, а не автоматического переноса.
+- Документ остаётся одним Markdown-файлом; runtime code и consensus параметры не менялись.
+- Полный local Git diff, build/test baseline и реализационные gates остаются задачами будущей implementation campaign.
+
