@@ -46,6 +46,32 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # The Explorer live block feed subscribes directly to Kaspad notifications.
+  socket-server:
+    build:
+      context: ../../socket
+      dockerfile: Dockerfile
+    container_name: e2e_socket_server
+    environment:
+      KASPAD_HOST_1: "172.28.0.10:16210"
+      DATABASE_URL: "postgresql://qaspa:qaspa_dev@172.28.0.5:5432/qaspa_testnet"
+      HOST: "0.0.0.0"
+      PORT: "8081"
+      EMIT_STEALTH_STATS: "true"
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      - qaspa_testnet_net
+    depends_on:
+      rest-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
 networks:
   qaspa_testnet_net:
     external: true
