@@ -49,9 +49,13 @@ async def wait_for_services(api: QaspaAPIClient):
     max_retries = 60
     for attempt in range(max_retries):
         try:
-            result = await api.ping()
-            if result == "pong":
-                print(f"\nREST API ready after {attempt + 1} attempts")
+            health = await api.health()
+            if (
+                health.get("status") == "healthy"
+                and health.get("database") == "connected"
+                and health.get("node") == "connected"
+            ):
+                print(f"\nREST API, PostgreSQL and Kaspad ready after {attempt + 1} attempts")
                 return
         except Exception as e:
             if attempt == max_retries - 1:
