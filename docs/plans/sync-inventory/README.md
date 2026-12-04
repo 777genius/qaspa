@@ -82,6 +82,6 @@ The wallet review in reconciliation addendum §33 confirms that Qaspa's 66-byte 
 
 The wRPC review found a service-readiness gap: Qaspa logs a bind/listen failure in a detached task while the service supervisor can continue waiting as if it were running. Add a typed serve/readiness result before treating wRPC as production-ready (§34).
 
-PR #20 also removes implicit Clone from ML-DSA keypairs/MasterSeed and enables the ML-DSA `zeroize` feature. Generic Serde/Borsh serialization remains; authenticated encrypted wallet-storage qualification is still an explicit gate (§35).
+PR #20 also removes implicit Clone from ML-DSA keypairs/MasterSeed, enables the ML-DSA `zeroize` feature and wraps both HKDF-derived signing/master-seed buffers in `Zeroizing` (fixing an early-error path that previously bypassed a manual wipe). Generic Serde/Borsh serialization remains; authenticated encrypted wallet-storage qualification is still an explicit gate (§35).
 
 The Kaspad/mining review (§36) keeps covenant indexing opt-in, preserves legacy DB upgrade and retention safeguards, defers lane-based feerate/mass changes as a single Toccata package, and keeps Qaspa's stealth mempool policy while porting the separate coinbase guard.
