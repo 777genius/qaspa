@@ -358,6 +358,7 @@ This must be confirmed with a real coinbase template test using the exact Qaspa 
 - Add `Version::PubKeyMLDSAHash` with exact 32-byte payload validation.
 - Map it to ScriptPublicKey version 0 and the exact 37-byte script.
 - Add a dedicated `ScriptClass::PubKeyMLDSAHash` recognition predicate.
+- Append the new `ScriptClass` variant after existing variants; `ScriptClass` uses explicit Borsh discriminants, so do not reorder or renumber existing classes. Map the new class to ScriptPublicKey version 0 and add Display/FromStr/serde round-trip tests.
 - Keep `PubKeyMLDSA` and `PubKeyMLDSAHash` distinct.
 - Keep legacy script version 16 / secp256k1 stealth separate.
 - Do not change the meaning of existing ScriptPublicKey versions.
