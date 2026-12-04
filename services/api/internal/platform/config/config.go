@@ -32,8 +32,9 @@ type DatabaseConfig struct {
 }
 
 type ServerConfig struct {
-	Host string
-	Port int
+	Host              string
+	Port              int
+	TrustedProxyCIDRs []string
 }
 
 type CORSConfig struct {
@@ -57,8 +58,9 @@ func Load() *Config {
 			URL: getEnv("DATABASE_URL", ""),
 		},
 		Server: ServerConfig{
-			Host: getEnv("HOST", "0.0.0.0"),
-			Port: getEnvInt("PORT", 8080),
+			Host:              getEnv("HOST", "0.0.0.0"),
+			Port:              getEnvInt("PORT", 8080),
+			TrustedProxyCIDRs: getEnvSlice("TRUSTED_PROXY_CIDRS", nil),
 		},
 		WebSocket: WebSocketConfig{
 			Enabled: getEnvBool("WEBSOCKET_ENABLED", true),
