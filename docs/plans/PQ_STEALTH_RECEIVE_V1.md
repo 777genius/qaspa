@@ -500,7 +500,11 @@ Required implementation:
 1. Introduce a named standard signature-script cap of at least 3,739 bytes; proposed 4,000 bytes, with a regression test for exact boundary behavior. Do not raise the per-element cap.
 2. Add `ScriptClass::PubKeyMLDSAHash` and use it in the mempool output classifier.
 3. Calculate the dust spend-size estimate from the exact canonical 3,739-byte PQ scriptSig and the transaction serialization rules. Avoid reusing the direct-MLDSA 2,466-byte estimate or the legacy 148-byte fallback.
-4. Update wallet unsigned-signature mass estimation: `wallet/core/src/tx/mass.rs` currently uses `SIGNATURE_SIZE = 66` in its estimated-signature helpers and a 148-byte dust assumption. This also underestimates existing direct `PubKeyMLDSA` spends (2,420-byte signature plus sighash/push framing). The new key-hash input additionally requires the public key and its push prefix. Make estimates script-class-aware and use the exact canonical signature-script lengths.
+4. Update wallet unsigned-signature mass estimation. Exact source paths and gaps:
+   - `MassCalculator::calc_compute_mass_for_unsigned_consensus_transaction` calls `calc_signature_compute_mass_for_inputs`, which adds `SIGNATURE_SIZE = 66` per input (1-byte push + 64-byte Schnorr signature + 1-byte sighash type). The actual PQ key-hash scriptSig is 3,739 bytes, so this generic unsigned estimate is short by 3,673 bytes per input before any other PQ-specific cost.
+   - `is_transaction_output_dust` and `STANDARD_OUTPUT_SIZE_PLUS_INPUT_SIZE` use a fixed 148-byte legacy input estimate. A PQ key-hash spend contributes 3,791 bytes of serialized input (3,739-byte scriptSig + 52-byte input framing), so the dust estimate is short by 3,643 bytes.
+   - The existing direct `PubKeyMLDSA` spend is also underestimated: it needs a 2,424-byte signature script, not 66 bytes/148 bytes.
+   Make the unsigned signer/fee/dust estimates script-class-aware using each populated UTXO's ScriptClass and exact canonical witness length. Preserve legacy estimates for legacy classes; do not globally inflate all inputs.
 5. Verify standard compute mass, transient mass, sigop count, relay fee and block inclusion with the consensus mass calculator for one and multiple PQ inputs.
 6. Keep consensus `max_signature_script_len=10,000`, `MAX_SCRIPTS_SIZE=10,000`, and `MAX_SCRIPT_ELEMENT_SIZE=2,500` unless measurements reveal another justified change. The two pushed elements are 2,421 and 1,312 bytes respectively.
 
