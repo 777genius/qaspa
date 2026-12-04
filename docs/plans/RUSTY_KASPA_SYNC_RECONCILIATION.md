@@ -178,3 +178,18 @@ At the time of this reconciliation:
 - These are point-in-time observations. Re-fetch PR heads, reviews and workflow runs before marking this addendum or the parent plan complete.
 
 No code implementation, Genesis decision, consensus change, merge or mainnet qualification is performed by this addendum.
+
+
+## 8. Explicit conflict register between the documents
+
+The reconciliation is not complete unless the following apparent differences remain visible to implementers:
+
+| Topic | Main sync plan / PR #18 | PR #19 | Safe resolution |
+|---|---|---|---|
+| ML-DSA parameter set | ML-DSA-65 is listed as a candidate; ML-DSA-44 is an alternative | ML-DSA-44 is the current proposal | Neither is approved. Benchmark, cryptographic review and owner decision are required before suite freeze. Update all mass/size/RNG vectors to the selected suite. |
+| PQ payout shape | Earlier direct ML-DSA public-key output and compact commitment/script-hash are discussed as candidates | Concrete 37-byte key-hash invoice output is proposed | Treat PR #19 as the more concrete candidate, not as an accepted replacement. Qualify coinbase creation, relay, wallet receipt and mature spend end-to-end first. |
+| Privacy terminology | Existing stealth path and PQ limitations are covered | One-time invoice with receiver unlinkability is proposed | Do not call the invoice a static stealth address or full anonymity. Keep legacy ECDH/Schnorr stealth explicitly classical/non-PQ-safe. |
+| Spend size | Approximately 2,420-byte ML-DSA signature component appears in the wallet/mass analysis | 3,739-byte complete scriptSig is reported for the invoice spend | Keep each encoded component separately named and measured; never compare one number as though it were the other. |
+| Consensus vs standardness | Main plan separates consensus rules, transaction mass and mempool policy | PR #19 proposes a 4,000-byte standard scriptSig cap | No limit is approved by this proposal. Validate consensus bounds, standardness, per-element caps, mass and sigop cost independently. |
+
+**Required implementation hygiene:** when the selected parameter set or invoice encoding changes, regenerate canonical byte vectors and test fixtures from the implementation; do not hand-edit numeric estimates in isolation. Record the chosen suite, address version, opcode semantics, chain ID, signing context, witness encoding, mass coefficients and mempool limits together in one versioned protocol decision record.
