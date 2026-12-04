@@ -145,3 +145,44 @@ fn compact_mldsa_key_hash_script_rejects_wrong_public_key() {
         Err(TxScriptError::VerifyError),
     );
 }
+
+
+#[test]
+fn compact_mldsa_key_hash_script_rejects_invalid_signature() {
+    let keypair = generate_keypair(MlDsaLevel::Level2).expect("generate ML-DSA-44 keypair");
+    let public_key = keypair.public_key.as_bytes();
+    let script_public_key = ScriptPublicKey::new(0, SmallVec::from_vec(key_hash_output_script(public_key)));
+    let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([9u8; 32]), 0);
+    let unsigned_input = TransactionInput::new(outpoint, vec![], 0, 1);
+    let unsigned_output = TransactionOutput::new(
+        900,
+        ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
+    );
+    let unsigned_tx = Transaction::new(
+        1,
+        vec![unsigned_input],
+        vec![unsigned_output],
+        0,
+        SUBNETWORK_ID_NATIVE,
+        0,
+        vec![],
+    );
+    let utxo_entry = UtxoEntry::new(1_000, script_public_key, 0, false);
+    let unsigned_populated = PopulatedTransaction::new(&unsigned_tx, vec![utxo_entry.clone()]);
+    let sighash = calc_schnorr_signature_hash(
+        &unsigned_populated,
+        0,
+        SIG_HASH_ALL,
+        &SigHashReusedValuesUnsync::new(),
+    );
+    let signature = try_sign(sighash.as_bytes(), &keypair.secret_key).expect("sign ML-DSA transaction hash");
+    let mut signature_with_hash_type = signature.as_bytes().to_vec();
+    signature_with_hash_type[0] ^= 1;
+    signature_with_hash_type.push(SIG_HASH_ALL.to_u8());
+    let signature_script = push_signature_and_public_key(&signature_with_hash_type, public_key);
+
+    assert_eq!(
+        execute_spend(signature_script, &utxo_entry, outpoint),
+        Err(TxScriptError::EvalFalse),
+    );
+}
