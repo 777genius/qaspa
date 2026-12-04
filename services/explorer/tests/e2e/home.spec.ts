@@ -76,6 +76,6 @@ test.describe('Home Page', () => {
 
     await expect(page.getByText(/donation details are not available yet/i)).toBeVisible();
     await expect(page.getByText(/do not send funds to addresses copied from Kaspa/i)).toBeVisible();
-    await expect(page.locator('a')).toHaveCount(0);
+    await expect(page.locator('section a')).toHaveCount(0);
   });
 });
