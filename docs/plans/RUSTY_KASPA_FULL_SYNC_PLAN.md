@@ -5935,3 +5935,34 @@ They are separate constraints and require separate tests. The compact PQ payout 
 - Old/new activation boundary and DB restart/resync tests pass.
 
 **Disposition:** `ADAPT` as a coordinated consensus change. The Qaspa ML-DSA mass test is valuable existing evidence to preserve, but it is not a substitute for integrating PQ costs into the upstream resource-meter/block-lane model.
+
+
+## 118. Confirmed P0 Stratum Bridge remote-memory hardening gap
+
+A direct comparison of the exact current source files found a concrete upstream security fix that is not present in Qaspa's corresponding file.
+
+### Source evidence
+
+- Qaspa: `bridge/src/stratum_listener.rs`, blob `e8cc9f033d46e464f39a44899e6f5843a3933f88`, 902 lines at `d32b0316`.
+- Upstream: `bridge/src/stratum_listener.rs`, blob `3990a49c5094a9fca9ed274f1c314a89eeb5b01a`, 935 lines at `68cf8a51`.
+- Related upstream commit: `3cef6adaf2c79cfa34704070a49fe10d712b5729` — Stratum input buffer bound against remote memory exhaustion.
+
+Upstream adds:
+- `MAX_STRATUM_LINE_BYTES: usize = 64 * 1024`;
+- `append_line_data()`, which uses `saturating_add` to reject an append that would exceed the cap without modifying the buffer;
+- disconnect/log behavior when an incomplete Stratum line exceeds the limit.
+
+In the inspected Qaspa `spawn_client_listener`, incoming data is appended directly with `line_buffer.push_str(...)` and then split on newline. No equivalent maximum incomplete-line bound was found in that path. A remote Stratum peer can therefore grow an incomplete line buffer without sending a newline, subject to connection timeout/lifecycle constraints.
+
+### Required port
+
+1. Port/adapt the upstream 64 KiB cap and append helper.
+2. Ensure cap applies to the incomplete line across fragmented TCP reads, not only a single read chunk.
+3. Reject/disconnect before allocating or appending beyond the cap.
+4. Preserve valid ASIC JSON-RPC message framing and legitimate maximum payloads.
+5. Add tests for exactly-at-limit, one-byte-over-limit, multi-chunk accumulation, missing newline, embedded NUL filtering, invalid UTF-8 behavior and reconnect after disconnect.
+6. Add a regression test that proves the buffer length never exceeds the configured maximum.
+7. Run the tests against the Qaspa bridge build, not only upstream bridge code.
+8. Verify the change does not alter share/job/block semantics or Qaspa payout handling.
+
+**Disposition: P0 PORT/ADAPT.** This is a concrete security maintenance item and should be in the first generic upstream hardening batch. It does not require adopting Toccata consensus.
