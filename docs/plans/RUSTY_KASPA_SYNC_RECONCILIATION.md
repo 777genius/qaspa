@@ -428,3 +428,23 @@ If the Toccata opcode map is brought across, assigning `0xc4` to Qaspa ML-DSA wo
 - 10 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 131 overlap paths remain `NOT_REVIEWED`.
 - The newly found `0xc4` collision must be reflected in any future Genesis v1 protocol decision record and in the Toccata adaptation package.
+
+
+## 19. Third source-level overlap batch: consensus validation and wallet surfaces
+
+Five more overlap paths were inspected at both baseline refs and assigned explicit dispositions:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `consensus/src/pipeline/body_processor/body_validation_in_isolation.rs` | Qaspa sums compute/transient/storage against its existing block-mass limit; upstream adds separate lane-gas accounting and block mass dimensions | Defer lane/gas changes with the coherent Toccata mass/activation bundle; do not cherry-pick one validation layer |
+| `consensus/src/processes/transaction_validator/tx_validation_in_isolation.rs` | Qaspa accepts transaction version 0 and disables subnetworks; upstream adds Toccata v1, gas and covenant field validation | Defer as one versioned protocol/consensus activation with cross-version vectors |
+| `crypto/txscript/src/standard.rs` | Qaspa has direct ML-DSA pay-to-address and stealth output templates; upstream baseline is classical-only | Preserve Qaspa ML-DSA behavior; add the approved compact key-hash template and standardness only after opcode/signing protocol is frozen |
+| `crypto/addresses/src/bech32.rs` | Qaspa adds stealth-prefix/version consistency, canonical 5-bit encoding and explicit payload-length validation; upstream lacks those additions | Preserve the stricter validation and add new-version/network-bound round-trip vectors |
+| `wallet/core/src/tx/generator/generator.rs` | Qaspa adds stealth destination/change generation; upstream uses newer non-contextual mass flow and is classical-only | Preserve the Qaspa privacy history as deferred classical functionality; adapt fee/mass behavior and do not claim the generator is an ML-DSA spend path |
+
+The consensus files reinforce why Toccata must be treated as a coherent migration: block-level mass checks, transaction-level version/subnetwork validation, mempool standardness and wallet fee selection must move together under one Qaspa activation design.
+
+### Updated overlap progress
+
+- 15 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 126 overlap paths remain `NOT_REVIEWED`.
