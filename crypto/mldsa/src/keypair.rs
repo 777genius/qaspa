@@ -238,14 +238,14 @@ pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlD
             (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
         }
         MlDsaLevel::Level3 => {
-            let keypair = ml_dsa::MlDsa65::from_seed((&seed_bytes).into());
+            let keypair = ml_dsa::MlDsa65::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
             let sk_encoded = keypair.signing_key().to_expanded();
             (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
         }
         MlDsaLevel::Level5 => {
-            let keypair = ml_dsa::MlDsa87::from_seed((&seed_bytes).into());
+            let keypair = ml_dsa::MlDsa87::from_seed((&*seed_bytes).into());
             let pk_encoded = keypair.verifying_key().encode();
             #[allow(deprecated)]
             let sk_encoded = keypair.signing_key().to_expanded();
