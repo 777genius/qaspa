@@ -5,7 +5,6 @@ on:
     branches: [master]
     paths-ignore:
       - 'services/**'
-      - 'docs/monorepo.md'
   pull_request:
     branches: [master]
     paths-ignore:
