@@ -60,3 +60,5 @@ The fifth source-review batch also identifies the upstream covenant/SeqCommit op
 The RPC review now follows the gRPC schema through server dispatch, generated message converters and Kaspad request/response registration; all must be reconciled together with the field-number fix (§24 of the reconciliation addendum).
 
 The RPC review also found a P1 unbounded-allocation pattern in `RpcScriptVersionCursor::deserialize`: an untrusted u32 length is allocated before bounds checking. The valid UTXO index key is bounded to 10,046 bytes; reject larger values before allocation and add a wRPC malformed-frame E2E. See reconciliation addendum §25.
+
+The restored pool adapter is also explicitly qualified as development-only until it validates immutable Qaspa chain identity, performs full network-bound address decoding and supports the approved PQ invoice spend path; see reconciliation addendum §26.
