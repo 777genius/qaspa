@@ -661,3 +661,11 @@ This is a P0 wallet usability/transaction-acceptance blocker and is now included
 - Qaspa PQ CLI MVP: **3/10**; no complete native CLI PQ send/restore path, and fee/mass/dust estimation remains Schnorr-sized.
 - Stratum Bridge code availability: **7/10** as a reusable upstream-derived adapter with several ASIC protocol handlers.
 - Qaspa mainnet Bridge qualification: **3/10** until unique network ID, PQ coinbase payout, real hardware block acceptance and reward spending are proven.
+
+
+
+### 18.9 Flutter wallet is not a shortcut for the MVP
+
+The repository contains a substantial Flutter UI, but the prior component inventory counted 196 handwritten Dart files / 18,612 physical lines, while the native and web Rust bridge implementations each contain 52 `UnimplementedError` sites; the bridge factory does not yet create a working backend and the app module still defers Rust connection to a later phase. Its default configuration points to `mainnet.kaspa.org`.
+
+This reinforces the scope decision: **do not spend MVP time reviving Flutter**. The native Rust CLI is the intended first wallet surface, but it still needs the PQ account, signer, fee/mass, recovery and coinbase payout work documented above. Flutter can be revisited only after the same Rust wallet API is proven and the Qaspa network identity is implemented.
