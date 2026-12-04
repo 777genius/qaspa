@@ -16,6 +16,7 @@ Files:
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
 - `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs. These are the first manual conflict/reconciliation queue, not proof of textual conflicts.
+- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs and initial NOT_REVIEWED / UNDECIDED states. The ledger is intentionally unreviewed until each patch and merge parent is inspected.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
 
