@@ -229,13 +229,16 @@ pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
 
 pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlDsaKeypair {
     let seed_bytes = Zeroizing::new(*seed);
+    // The conversion to RustCrypto's hybrid-array Seed may create a second
+    // stack copy; keep that copy under the same zeroization guarantee.
+    let ml_dsa_seed: Zeroizing<ml_dsa::Seed> = Zeroizing::new((&*seed_bytes).into());
 
     let (pk, sk) = match level {
         MlDsaLevel::Level2 => {
             // Avoid ml_dsa::KeyPair::from_seed: rc.7's KeyPair retains a raw
             // 32-byte seed field without Drop/ZeroizeOnDrop. Construct the
             // SigningKey directly; its zeroize feature wipes internal secrets.
-            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed((&*seed_bytes).into());
+            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed(&ml_dsa_seed);
             let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
             let mut sk_encoded = signing_key.to_expanded();
@@ -247,7 +250,7 @@ pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlD
             // Avoid ml_dsa::KeyPair::from_seed: rc.7's KeyPair retains a raw
             // 32-byte seed field without Drop/ZeroizeOnDrop. Construct the
             // SigningKey directly; its zeroize feature wipes internal secrets.
-            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed((&*seed_bytes).into());
+            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed(&ml_dsa_seed);
             let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
             let mut sk_encoded = signing_key.to_expanded();
@@ -259,7 +262,7 @@ pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlD
             // Avoid ml_dsa::KeyPair::from_seed: rc.7's KeyPair retains a raw
             // 32-byte seed field without Drop/ZeroizeOnDrop. Construct the
             // SigningKey directly; its zeroize feature wipes internal secrets.
-            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed((&*seed_bytes).into());
+            let signing_key = ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed(&ml_dsa_seed);
             let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
             let mut sk_encoded = signing_key.to_expanded();
@@ -281,6 +284,7 @@ mod tests {
         fn assert_zeroize<T: zeroize::Zeroize>() {}
         fn assert_zeroize_on_drop<T: zeroize::ZeroizeOnDrop>() {}
 
+        assert_zeroize::<ml_dsa::Seed>();
         assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa44>>();
         assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa65>>();
         assert_zeroize::<ml_dsa::ExpandedSigningKey<ml_dsa::MlDsa87>>();
