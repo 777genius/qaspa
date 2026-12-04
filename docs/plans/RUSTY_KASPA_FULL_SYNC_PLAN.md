@@ -5446,3 +5446,120 @@ The migration **procedure** is specified in detail. The following are intentiona
 - independent cryptographic/consensus review.
 
 These are not missing plan sections; they are technical decisions and source/test evidence that cannot be honestly fabricated in a document. The implementation must not cross the corresponding gates until they are resolved.
+
+
+## 112. Pre-implementation decision briefs with recommended MVP defaults
+
+This section turns the remaining open questions into bounded decisions. Recommendations are defaults for owner review, not silently approved protocol changes. The implementation team should not invent these decisions while resolving merge conflicts.
+
+### DEC-01 — Qaspa chain identity
+
+**Recommendation:** introduce an explicit Qaspa chain identity and address prefix, with a stable serialization representation and unique genesis. Do not represent Qaspa mainnet as Kaspa `NetworkType::Mainnet` plus a display-name override.
+
+**Why:** current source maps Mainnet to Kaspa prefix, ports, DNS and genesis. A label-only change leaves cross-network ambiguity.
+
+**Alternatives:**
+- Dedicated Qaspa NetworkType variant: clearest semantics, but touches enum serialization and all consumers.
+- Separate chain ID layered over generic network types: potentially less invasive, but must still be present in handshake, wallet, address and RPC contexts.
+
+**Acceptance:** complete consumer map, explicit serialized ID, cross-network negative tests, all clients/services report same genesis and network.
+
+### DEC-02 — ML-DSA parameter set
+
+**Recommendation:** benchmark ML-DSA-65 and ML-DSA-44 before freeze; default to ML-DSA-65 if the measured block propagation, validation CPU, storage and fee model remain within agreed MVP limits. Use ML-DSA-44 only with an explicit category-2 risk/performance decision.
+
+**Why:** ML-DSA-65 offers a higher NIST security category but increases key/signature sizes. The chain is explicitly positioned around PQ security, so the choice should not be made only to reduce transaction size.
+
+**Required benchmark corpus:** actual signed transactions, 1/10/100/1000 PQ tx block mixes, multiple inputs, verify throughput, p50/p95 propagation, mempool memory, fee/mass and block capacity.
+
+**Acceptance:** one parameter set fixed in script/address format and genesis manifest; no ambiguous mixed-level spend encoding.
+
+### DEC-03 — PQ coinbase payout format
+
+**Recommendation:** evaluate a canonical compact script-hash/commitment output whose revealed redeem/spend script enforces ML-DSA and binds the exact parameter set/script version. Prefer the smallest construction that can be proven with existing script primitives; do not introduce a master/delegation registry unless script-hash cannot meet the required recovery/rotation policy.
+
+**Why:** direct ML-DSA script is about 1,316 bytes while current coinbase miner script limit is 150 bytes. Simply increasing the limit expands coinbase and resource surfaces.
+
+**Alternatives:**
+- direct expanded script: easiest conceptual spend, highest coinbase/resource impact;
+- script hash of canonical PQ redeem script: compact coinbase, key/script revealed at spend; must verify existing P2SH semantics support ML-DSA;
+- registered master/anchor: compact and supports rotation, but adds state, registration and revocation complexity.
+
+**Acceptance:** mine real block to the selected output; maturity; CLI UTXO discovery; ML-DSA spend; multi-node confirmation; backup/restore and second spend. No faucet substitution.
+
+### DEC-04 — Toccata and covenant migration
+
+**Recommendation:** synchronize the upstream technical foundation and generic correctness fixes, but handle Toccata as a dedicated Qaspa consensus upgrade track. Preserve pre-Toccata behavior until the full feature bundle is reviewed; port the new code in a way that keeps Qaspa activation explicit and deterministic. Do not cherry-pick covenant/SeqCommit/SMT files piecemeal.
+
+**Why:** current upstream mainnet has Toccata active and changes transaction fields, txid, mass, script resource meters, UTXO, pruning, IBD, wallet and RPC. Qaspa does not currently expose the same activation model. This is a protocol migration, not just maintenance.
+
+**Acceptance:** complete feature dependency graph, pre/post activation vectors, Qaspa-specific activation policy, txid/sighash/mass vectors, storage migration and independent consensus review.
+
+### DEC-05 — Stealth in first PQ mainnet
+
+**Recommendation:** disable stealth output creation/spending in the first PQ-protected mainnet. Preserve source and test history. Re-enable only after a separately specified PQ-safe discovery and spend construction receives independent review.
+
+**Why:** current ECDH and Schnorr spend are not PQ-safe and cannot coexist with a claim that all spendable funds are protected by ML-DSA.
+
+**Acceptance for re-enable:** threat model, PQ key agreement, ML-DSA spend, metadata analysis, wallet recovery, performance benchmarks and multi-node tests.
+
+### DEC-06 — Mining/pool scope
+
+**Recommendation:** qualify the existing Stratum Bridge for solo mining first. Do not promise pooled proportional payouts until `repos/qaspa-pool` is recovered, reviewed and passes accounting/restart/payout tests.
+
+**Why:** bridge, test miner agent and pool accounting are different systems. The local pool source may exist under ignored `repos/`; recover it before recreating anything.
+
+**Acceptance:** actual ASIC/miner client -> bridge -> accepted Qaspa block -> PQ reward -> maturity -> CLI spend. Pool acceptance additionally requires durable share ledger, vardiff, stale/duplicate handling and payout reconciliation.
+
+### DEC-07 — kHeavyHash security
+
+**Recommendation:** retain kHeavyHash only if ASIC compatibility remains a hard requirement and the owner explicitly accepts the early hashpower concentration risk. No code or fair-launch policy can eliminate the 51% risk of a small network sharing the algorithm.
+
+**Acceptance:** independent hashrate/attack-cost assessment, operator distribution plan, confirmation/exchange exposure policy and explicit launch go/no-go. If unacceptable, delay mainnet or design a separate PoW/merge-mining project.
+
+### DEC-08 — Explorer scope
+
+**Recommendation:** first release uses minimal read-only block/transaction/network status. Recover local explorer repositories first; do not recreate or copy GPL components without license review. Do not expose stealth scan metadata.
+
+**Acceptance:** Qaspa network identity, reorg/resync, read-only API and privacy review.
+
+### DEC-09 — Public testnet duration
+
+**Recommendation:** no arbitrary multi-month public testnet requirement, but require a closed multi-node qualification and short controlled public observation before mainnet unless the owner explicitly accepts the residual risk.
+
+**Acceptance:** private testnet monetary E2E, ASIC E2E, restart/IBD, independent review and documented risk acceptance. A smoke test cannot substitute.
+
+### DEC-10 — Release policy
+
+**Recommendation:** no mainnet release until every P0 gate passes and all remaining risks are explicitly accepted by the owner. A successful upstream merge or green compile is not release approval.
+
+## 113. Pre-implementation readiness gate
+
+The plan is ready to guide implementation only after the following evidence is attached to the implementation kickoff:
+
+| Required artifact | Responsible work package | Must exist before |
+|---|---|---|
+| Current Qaspa/upstream refs + verified recovery bundles | WP-00 | Any destructive/integration operation |
+| Complete local file diff and parent graph | WP-01 | Finalizing change classification |
+| 172/197 commit decision ledger, corrected by patch review | WP-01 | Consensus/security port |
+| Qaspa network identity design and consumer map | WP-03 | Network code changes |
+| Toccata dependency map and adoption decision | WP-05 | Consensus integration |
+| ML-DSA parameter decision | WP-06 | PQ output format freeze |
+| PQ coinbase format spec | WP-06/WP-11 | Genesis freeze |
+| Wallet signer/fee/mass call graph | WP-10 | CLI PQ spend implementation |
+| Stealth MVP disable/re-enable policy | WP-10 | Mainnet wallet feature gate |
+| kHeavyHash attack-cost/launch decision | WP-11 | Mainnet go/no-go |
+| Local ignored repos recovery report | WP-12 | Pool/explorer scope decision |
+| Strict no-skip monetary E2E design | WP-13 | Calling E2E gate PASS |
+| CI coverage/gap plan | WP-13 | Final PR ready-for-review |
+| Independent consensus/PQ review plan | WP-14 | Merge-ready |
+| Owner-approved residual risk register | WP-14 | Mainnet release |
+
+### Readiness rule
+
+- If an artifact is missing, the related phase remains not-ready.
+- Other independent phases continue.
+- Do not convert an unknown into an assumed default.
+- The implementation kickoff should begin with WP-00/WP-01 and the decision briefs, not a blind merge.
+- The owner should only be asked to approve bounded choices after the technical evidence is assembled.
+
