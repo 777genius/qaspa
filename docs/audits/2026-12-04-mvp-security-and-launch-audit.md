@@ -444,6 +444,8 @@ The following are easy to miss when reviewing modules independently. They must a
 | Test miner agent | Solo gRPC + test Stratum client | Test tooling only, not production pool/miner |
 | Pool | No verified Qaspa payout service | Not in first MVP unless separately recovered |
 | Explorer | React Router source snapshot, Qaspa API client, tests and service CI now exist; current CI builds/tests the frontend | Development snapshot only; no verified deployed endpoint, Qaspa chain identity or full-stack E2E in CI |
+| Go REST API | Tracked Go service, PostgreSQL migrations, SQLC, feature handlers and Kaspad adapter; short tests/build pass | Development snapshot; no full-stack E2E in CI, no strict node readiness/network-identity gate, production transport/configuration still required |
+| Indexer / socket | Python indexer and Socket.IO source restored | Indexer parser tests pass; socket CI is syntax-only; no PQ output/reorg behavior qualification |
 | Local devnet | Compose cluster, controller, txgen/miner profiles | Useful harness; fix test gaps/secrets before reuse |
 | Release | No GitHub release artifacts found | Build/release pipeline required |
 
@@ -701,6 +703,19 @@ For restored master commit `d32b0316c63b20b87f9bd3341f498c777317cc72`, GitHub Ac
 | Rust Tests — run `47381314879` | PASS | Existing Rust workspace checks/tests, WASM checks/build and lints |
 
 These are useful build/unit/parser checks. They do **not** prove the end-to-end path node → indexer → PostgreSQL → API → Explorer against an independent Qaspa network. The API root workflow calls `make test-unit` and `make build`; it does not call `make test-integration`. A second workflow file under `services/api/.github/workflows/test.yml` is nested inside the service directory rather than the repository's root `.github/workflows`, so it is not automatically discovered as a repository workflow. The full-stack pytest/Compose harness is not invoked by the current root service workflows.
+
+### 23.2.1 The tracked Explorer E2E harness is not yet a strict release gate
+
+A closer source read of `services/e2e-tests/explorer/` shows it is more useful than a README-only plan, but it must not be described as a qualified PQ payment E2E:
+- The Compose overlay expects an already-running devnet and an external Docker network with hard-coded node/database IPs. It sets `ENABLE_STEALTH_INDEXING=true` and uses development database credentials; it is not an independent Qaspa-mainnet rehearsal.
+- The Makefile's `up` target runs `make seed || echo "Warning: seed data could not be applied"` and still prints that the E2E environment is ready. Seed failure is therefore non-fatal and can leave tests running against incomplete fixtures.
+- The fixture's `wait_for_blocks` waits for at least 10 indexed blocks, but it does not itself mine blocks or prove the expected network identity.
+- Several tests skip when sample transactions/blocks are absent. The block-count and DAA-score progression tests assert only `current >= initial`, not that progress occurred. Coinbase-index tests skip when no suitable transaction is found.
+- The Python tests are marked legacy and point to Go unit/integration tests as replacements. The Go tests are not substitutes for node→indexer→DB→API→Explorer E2E.
+- The suite does not create a PQ invoice, receive a miner reward to a compact PQ output, mature it, spend it with ML-DSA, or assert cross-node propagation/reorg recovery.
+
+Thus the harness can provide useful Explorer/indexer integration coverage after its seed/readiness assertions are hardened, but it currently does not qualify the Genesis v1 PQ money path. Do not count skipped tests or an environment that continued after seed failure as complete E2E.
+
 
 The pool and faucet root workflows are `workflow_dispatch` only. Their current checks are limited to a pool unit subset/build and faucet library unit tests; neither proves share accounting/payout or faucet coinbase-to-spend qualification.
 
