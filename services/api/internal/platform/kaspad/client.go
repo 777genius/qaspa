@@ -18,11 +18,13 @@ import (
 // Uses synchronous request-response model: only one RPC call at a time.
 type Client struct {
 	conn   *grpc.ClientConn
-	stream protowire.RPC_MessageStreamClient
-	logger *zap.Logger
+	stream       protowire.RPC_MessageStreamClient
+	streamCancel context.CancelFunc
+	logger       *zap.Logger
 
-	mu        sync.Mutex
-	connected bool
+	mu              sync.Mutex
+	connected       bool
+	responseTimeout time.Duration
 
 	// Serialize RPC calls - one request at a time to ensure correct response routing
 	callMu   sync.Mutex
@@ -49,7 +51,8 @@ func NewClient(address string, logger *zap.Logger) (*Client, error) {
 		conn:   conn,
 		logger: logger,
 		ctx:    ctx,
-		cancel: cancel,
+		cancel:          cancel,
+		responseTimeout: 10 * time.Second,
 		// respChan is created fresh for each request in send()
 	}
 
@@ -84,17 +87,31 @@ func (c *Client) connect() error {
 	}
 
 	rpcClient := protowire.NewRPCClient(c.conn)
-	// Use client context so stream is cancelled when client is closed
-	stream, err := rpcClient.MessageStream(c.ctx)
+	// Give each stream its own cancellation boundary. A timed-out request must
+	// poison only its stream so a late response can never be routed to a later call.
+	streamCtx, streamCancel := context.WithCancel(c.ctx)
+	stream, err := rpcClient.MessageStream(streamCtx)
 	if err != nil {
+		streamCancel()
 		return fmt.Errorf("failed to create message stream: %w", err)
 	}
 
 	c.mu.Lock()
+	if c.ctx.Err() != nil {
+		c.mu.Unlock()
+		streamCancel()
+		return fmt.Errorf("client is shutting down")
+	}
+	oldStreamCancel := c.streamCancel
 	c.stream = stream
+	c.streamCancel = streamCancel
+	c.respChan = nil
 	c.connected = true
 	c.mu.Unlock()
 
+	if oldStreamCancel != nil {
+		oldStreamCancel()
+	}
 	return nil
 }
 
@@ -146,7 +163,13 @@ func (c *Client) receiveLoop() {
 			c.logger.Error("Failed to receive message", zap.Error(err))
 			c.mu.Lock()
 			c.connected = false
+			c.respChan = nil
+			streamCancel := c.streamCancel
+			c.streamCancel = nil
 			c.mu.Unlock()
+			if streamCancel != nil {
+				streamCancel()
+			}
 
 			reconnectTimer.Reset(time.Second)
 			select {
@@ -196,19 +219,56 @@ func (c *Client) send(msg *protowire.KaspadMessage) (*protowire.KaspadMessage, e
 	c.mu.Unlock()
 
 	if err := stream.Send(msg); err != nil {
+		c.resetStreamAfterFailedCall(respChan)
 		return nil, fmt.Errorf("failed to send message: %w", err)
 	}
 
+	timeout := c.responseTimeout
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
 	select {
 	case resp := <-respChan:
+		c.clearResponseChannel(respChan)
 		return resp, nil
 	case <-c.ctx.Done():
+		c.clearResponseChannel(respChan)
 		return nil, fmt.Errorf("client shutting down")
-	case <-time.After(10 * time.Second):
+	case <-timer.C:
+		c.resetStreamAfterFailedCall(respChan)
 		return nil, fmt.Errorf("timeout waiting for response")
 	}
-	// After timeout, respChan goes out of scope and any late response
-	// will be sent to the old (orphaned) channel, preventing stale data
+}
+
+// clearResponseChannel detaches a completed request without disturbing a newer call.
+func (c *Client) clearResponseChannel(respChan chan *protowire.KaspadMessage) {
+	c.mu.Lock()
+	if c.respChan == respChan {
+		c.respChan = nil
+	}
+	c.mu.Unlock()
+}
+
+// resetStreamAfterFailedCall poisons the stream associated with a failed request.
+// The stream is cancelled so a late response cannot be mistaken for a later RPC.
+func (c *Client) resetStreamAfterFailedCall(respChan chan *protowire.KaspadMessage) {
+	c.mu.Lock()
+	if c.respChan != respChan {
+		c.mu.Unlock()
+		return
+	}
+	c.respChan = nil
+	c.connected = false
+	streamCancel := c.streamCancel
+	c.streamCancel = nil
+	c.mu.Unlock()
+
+	if streamCancel != nil {
+		streamCancel()
+	}
 }
 
 // MempoolEntry represents a transaction in the mempool.
@@ -326,7 +386,13 @@ func (c *Client) Close() error {
 
 	c.mu.Lock()
 	c.connected = false
+	c.respChan = nil
+	streamCancel := c.streamCancel
+	c.streamCancel = nil
 	c.mu.Unlock()
+	if streamCancel != nil {
+		streamCancel()
+	}
 
 	return c.conn.Close()
 }
