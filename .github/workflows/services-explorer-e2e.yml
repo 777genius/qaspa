@@ -70,6 +70,13 @@ jobs:
       - name: Verify Docker engine
         run: docker info
 
+      - name: Validate GNU Make shell escaping for miner startup
+        run: |
+          make -n -C testnet up-dag > /tmp/qaspa-up-dag.plan
+          grep -Fq 'payout_address:$payout_address' /tmp/qaspa-up-dag.plan
+          grep -Fq 'name:$name' /tmp/qaspa-up-dag.plan
+          grep -Fq 'target_node:$target_node' /tmp/qaspa-up-dag.plan
+
       - name: Start devnet and mining agents
         run: make -C services/e2e-tests/explorer testnet-up
 
