@@ -1,8 +1,10 @@
 name: Services explorer
 on:
   push:
+    branches: [master]
     paths: ['services/explorer/**', '.github/workflows/services-explorer.yml']
   pull_request:
+    branches: [master]
     paths: ['services/explorer/**', '.github/workflows/services-explorer.yml']
   workflow_dispatch:
 permissions:
