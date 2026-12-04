@@ -42,11 +42,13 @@ async def _wait_for_new_block(
         last_node_count = int(node_dag["block_count"])
         last_daa = int(node_dag["virtual_daa_score"])
         last_indexed_count = int(api_info["blockCount"])
+        sink_is_indexed = node_dag["sink_hash"] in set(api_info.get("tipHashes", []))
         if (
             last_node_count > initial_node_count
             and last_indexed_count > initial_indexed_count
             and last_indexed_count <= last_node_count
             and last_node_count - last_indexed_count <= 10
+            and sink_is_indexed
         ):
             return last_node_count, last_indexed_count, last_daa
         await asyncio.sleep(2)
@@ -54,7 +56,8 @@ async def _wait_for_new_block(
     pytest.fail(
         f"No fresh node block was indexed within {timeout}s: "
         f"node={last_node_count} (initial {initial_node_count}), "
-        f"indexed={last_indexed_count} (initial {initial_indexed_count}), DAA={last_daa}"
+        f"indexed={last_indexed_count} (initial {initial_indexed_count}), "
+        f"node sink indexed={sink_is_indexed}, DAA={last_daa}"
     )
 
 
