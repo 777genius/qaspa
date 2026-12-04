@@ -65,7 +65,7 @@ fn execute_spend(
 }
 
 #[test]
-fn compact_mldsa_key_hash_script_is_37_bytes_and_spendable() {
+fn compact_mldsa_key_hash_script_is_37_bytes_and_executes_in_vm() {
     let keypair = generate_keypair(MlDsaLevel::Level2).expect("generate ML-DSA-44 keypair");
     let public_key = keypair.public_key.as_bytes();
     let output_script = key_hash_output_script(public_key);
