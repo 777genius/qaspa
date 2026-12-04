@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: faucet
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Stricter rate limiting for production
+    nginx.ingress.kubernetes.io/limit-rps: "5"
+    nginx.ingress.kubernetes.io/limit-connections: "3"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+spec:
+  tls:
+    - hosts:
+        - faucet.qaspa.org
+      secretName: faucet-prod-tls
+  rules:
+    - host: faucet.qaspa.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: faucet
+                port:
+                  name: http

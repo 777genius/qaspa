@@ -1,0 +1,74 @@
+import { useQuery } from "@tanstack/react-query";
+import { AxiosError } from "axios";
+import { api } from "../api/http";
+
+export const useTransactionById = (transactionId: string) =>
+  useQuery({
+    queryKey: ["transaction", { transactionId }],
+    queryFn: async () => {
+      const { data } = await api.get(`/transactions/${transactionId}`, {
+        params: { resolve_previous_outpoints: "light" },
+      });
+      return data as TransactionData;
+    },
+    enabled: !!transactionId,
+    retry: (failureCount, error) => {
+      // Don't retry on 4xx client errors (not found, bad request, etc.)
+      if (error instanceof AxiosError && error.response?.status) {
+        const status = error.response.status;
+        if (status >= 400 && status < 500) {
+          return false;
+        }
+      }
+      return failureCount < 3;
+    },
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
+  });
+
+export interface TransactionData {
+  subnetwork_id: string;
+  transaction_id: string;
+  hash: string;
+  mass: string;
+  payload: string;
+  block_hash: string[];
+  block_time: number;
+  is_accepted: boolean;
+  accepting_block_hash: string | null;
+  accepting_block_blue_score: number | null;
+  accepting_block_time: number | null;
+  inputs: Array<{
+    transaction_id: string;
+    index: number;
+    previous_outpoint_hash: string;
+    previous_outpoint_index: string;
+    previous_outpoint_resolved?: {
+      transaction_id: string;
+      index: number;
+      amount: number;
+      script_public_key: string;
+      script_public_key_address: string;
+      script_public_key_type: string;
+      accepting_block_hash: string;
+    };
+    previous_outpoint_address: string;
+    previous_outpoint_amount: number;
+    signature_script: string;
+    sig_op_count: string;
+  }> | null;
+  outputs: Array<{
+    transaction_id: string;
+    index: number;
+    amount: number;
+    script_public_key: string;
+    script_public_key_address: string | null;
+    script_public_key_type: string;
+    accepting_block_hash: string;
+    stealth_data?: {
+      view_tag: number;
+      ephemeral_pubkey: string;
+      destination_pubkey: string;
+      anchor_hint?: string;
+    };
+  }> | null;
+}

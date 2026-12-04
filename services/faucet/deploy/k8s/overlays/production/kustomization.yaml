@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: qaspa-faucet-production
+
+namespace: qaspa-faucet
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      environment: production
+    includeSelectors: false
+
+patches:
+  - path: deployment-patch.yaml
+  - path: hpa-patch.yaml
+  - path: ingress-patch.yaml
+  - path: pdb-patch.yaml
+
+configMapGenerator:
+  - name: faucet-config
+    behavior: merge
+    literals:
+      - RUST_LOG=warn
+      - FAUCET__CAPTCHA__ENABLED=true
+      - FAUCET__ADMIN__ENABLED=true
+      - FAUCET__DATABASE__MAX_CONNECTIONS=100
+      - FAUCET__REDIS__MAX_CONNECTIONS=20

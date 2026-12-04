@@ -1,0 +1,47 @@
+{
+  "subscribe_request": {
+    "id": 1,
+    "method": "mining.subscribe",
+    "params": ["qaspa-miner/1.0.0"]
+  },
+  "subscribe_response": {
+    "id": 1,
+    "result": [
+      [["mining.notify", "sub_12345"]],
+      "a1b2c3d4",
+      8
+    ],
+    "error": null
+  },
+  "authorize_request": {
+    "id": 2,
+    "method": "mining.authorize",
+    "params": ["worker1.qaspa:qr123abc", "d=512"]
+  },
+  "authorize_stealth_request": {
+    "id": 2,
+    "method": "mining.authorize",
+    "params": ["worker1.qs1qpzry9x8gf2tvdw0s3jn54khce6mua7l", ""]
+  },
+  "submit_request": {
+    "id": 3,
+    "method": "mining.submit",
+    "params": ["worker1", "00000001", "a1b2c3d4e5f6", "1700000000", "deadbeef12345678"]
+  },
+  "notify_job": {
+    "id": null,
+    "method": "mining.notify",
+    "params": [
+      "00000001",
+      "abc123def456789...",
+      "1700000000",
+      "00000000ffff0000000000000000000000000000000000000000000000000000",
+      true
+    ]
+  },
+  "set_difficulty": {
+    "id": null,
+    "method": "mining.set_difficulty",
+    "params": [1024]
+  }
+}

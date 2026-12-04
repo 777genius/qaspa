@@ -1,0 +1,112 @@
+name: qaspa_faucet
+repository: https://github.com/qaspa/faucet
+
+packages:
+  - apps/*
+  - packages/core/*
+  - packages/features/**
+  - packages/ui/*
+
+command:
+  bootstrap:
+    runPubGetInParallel: true
+    usePubspecOverrides: false
+
+  version:
+    linkToCommits: true
+    workspaceChangelog: true
+
+scripts:
+  # Analysis & Formatting
+  analyze:
+    run: melos exec -- dart analyze .
+    description: Analyze all packages
+
+  format:
+    run: melos exec -- dart format .
+    description: Format all packages
+
+  format:check:
+    run: melos exec -- dart format --set-exit-if-changed .
+    description: Check formatting
+
+  # Testing
+  test:
+    run: melos exec -- flutter test
+    description: Run tests in all packages
+    packageFilters:
+      dirExists: test
+
+  test:coverage:
+    run: melos exec -- flutter test --coverage
+    description: Run tests with coverage
+    packageFilters:
+      dirExists: test
+
+  # Code Generation
+  build:runner:
+    run: melos exec -- dart run build_runner build --delete-conflicting-outputs
+    description: Run build_runner in all packages
+    packageFilters:
+      dependsOn: build_runner
+
+  gen:freezed:
+    run: melos exec -- dart run build_runner build --delete-conflicting-outputs
+    description: Generate Freezed code
+    packageFilters:
+      dependsOn: freezed
+
+  gen:mobx:
+    run: melos exec -- dart run build_runner build --delete-conflicting-outputs
+    description: Generate MobX code
+    packageFilters:
+      dependsOn: mobx_codegen
+
+  gen:injectable:
+    run: melos exec -- dart run build_runner build --delete-conflicting-outputs
+    description: Generate Injectable code
+    packageFilters:
+      dependsOn: injectable_generator
+
+  gen:all:
+    run: |
+      melos run gen:freezed
+      melos run gen:mobx
+      melos run gen:injectable
+    description: Generate all code
+
+  # Cleaning
+  clean:
+    run: melos exec -- flutter clean
+    description: Clean all packages
+
+  clean:generated:
+    run: melos exec -- find . -name "*.g.dart" -o -name "*.freezed.dart" | xargs rm -f
+    description: Remove generated files
+
+  # Building
+  build:web:
+    run: flutter build web --release
+    description: Build web release
+    packageFilters:
+      scope: qaspa_faucet_web
+
+  build:web:dev:
+    run: flutter build web --profile
+    description: Build web for development
+    packageFilters:
+      scope: qaspa_faucet_web
+
+  # Running
+  run:web:
+    run: flutter run -d chrome
+    description: Run web in Chrome
+    packageFilters:
+      scope: qaspa_faucet_web
+
+  # Module Testing
+  test:modules:
+    run: melos exec -- flutter test test/module/
+    description: Run module tests
+    packageFilters:
+      dependsOn: modularity_test

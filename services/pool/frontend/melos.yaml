@@ -1,0 +1,53 @@
+name: pool_dashboard
+
+packages:
+  - apps/*
+  - packages/core/*
+  - packages/features/**
+  - packages/ui/*
+
+command:
+  bootstrap:
+    usePubspecOverrides: true
+    runPubGetInParallel: true
+
+scripts:
+  analyze:
+    run: melos exec -- dart analyze .
+    description: Analyze all packages
+
+  test:
+    run: melos exec -- flutter test
+    packageFilters:
+      dirExists: test
+    description: Run tests in all packages
+
+  build:runner:
+    run: melos exec -- dart run build_runner build --delete-conflicting-outputs
+    packageFilters:
+      dependsOn: build_runner
+    description: Run build_runner in all packages
+
+  gen:freezed:
+    run: melos exec -- dart run build_runner build --delete-conflicting-outputs
+    packageFilters:
+      dependsOn: freezed
+    description: Generate Freezed code
+
+  gen:mobx:
+    run: melos exec -- dart run build_runner build --delete-conflicting-outputs
+    packageFilters:
+      dependsOn: mobx_codegen
+    description: Generate MobX code
+
+  format:
+    run: melos exec -- dart format .
+    description: Format all packages
+
+  clean:
+    run: melos exec -- flutter clean
+    description: Clean all packages
+
+  get:
+    run: melos exec -- flutter pub get
+    description: Get dependencies for all packages

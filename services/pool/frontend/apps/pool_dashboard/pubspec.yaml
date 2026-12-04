@@ -1,0 +1,69 @@
+name: pool_dashboard
+description: Pool Dashboard - monitoring UI for qaspa-pool
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # HTTP Client
+  dio_http_client:
+    path: /Users/belief/dev/projects/http_client/packages/dio_http_client
+  # State
+  mobx: ^2.4.0
+  flutter_mobx: ^2.2.1+1
+  # Navigation
+  go_router: ^15.1.2
+  # Connectivity
+  connectivity_plus: ^6.1.3
+  # Design
+  design_system:
+    path: ../../packages/ui/design_system
+  # Core
+  pool_domain:
+    path: ../../packages/core/pool_domain
+  pool_data:
+    path: ../../packages/core/pool_data
+  # Feature domains
+  dashboard_domain:
+    path: ../../packages/features/dashboard/dashboard_domain
+  miners_domain:
+    path: ../../packages/features/miners/miners_domain
+  blocks_domain:
+    path: ../../packages/features/blocks/blocks_domain
+  payouts_domain:
+    path: ../../packages/features/payouts/payouts_domain
+  miner_detail_domain:
+    path: ../../packages/features/miner_detail/miner_detail_domain
+  # Feature presentations
+  dashboard_presentation:
+    path: ../../packages/features/dashboard/dashboard_presentation
+  miners_presentation:
+    path: ../../packages/features/miners/miners_presentation
+  blocks_presentation:
+    path: ../../packages/features/blocks/blocks_presentation
+  payouts_presentation:
+    path: ../../packages/features/payouts/payouts_presentation
+  settings_presentation:
+    path: ../../packages/features/settings/settings_presentation
+  miner_detail_presentation:
+    path: ../../packages/features/miner_detail/miner_detail_presentation
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  modularity_test: ^0.1.0
+  mocktail: ^1.0.4
+  build_runner: ^2.4.15
+  injectable_generator: ^2.6.2
+  mobx_codegen: ^2.6.1
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backup-config
+  namespace: qaspa-faucet
+  labels:
+    app.kubernetes.io/name: qaspa-faucet
+    app.kubernetes.io/component: backup
+data:
+  # S3 bucket for backup storage
+  # NOTE: Set this to your actual bucket name for S3 uploads to work
+  # Leave empty string to skip S3 uploads (local backups only)
+  S3_BUCKET: ""
+
+  # AWS region for S3 (required if S3_BUCKET is set)
+  AWS_REGION: "us-east-1"
+
+  # Retention settings (days)
+  RETENTION_DAYS: "7"
+  RETENTION_DAYS_DAILY: "7"
+  RETENTION_DAYS_WEEKLY: "30"
+  RETENTION_DAYS_MONTHLY: "365"

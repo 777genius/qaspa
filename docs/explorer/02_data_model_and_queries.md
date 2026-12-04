@@ -566,7 +566,7 @@ INSERT INTO address_tx (address, transaction_id, is_input, amount, block_daa_sco
 
 ## Миграции
 
-Файлы в `repos/qaspa-rest-api/db/migrations/`:
+Файлы в `services/api/db/migrations/`:
 
 ```
 001_init_schema.sql         -- Вся схема выше

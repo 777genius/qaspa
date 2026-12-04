@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: qaspa-faucet-backup
+
+namespace: qaspa-faucet
+
+resources:
+  - rbac.yaml
+  - pvc-backup.yaml
+  - configmap-backup.yaml
+  - configmap-scripts.yaml
+  - cronjob-postgres.yaml
+  - cronjob-redis.yaml
+  - cronjob-verify.yaml
+
+commonLabels:
+  app.kubernetes.io/name: qaspa-faucet
+  app.kubernetes.io/component: backup

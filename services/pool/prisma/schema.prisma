@@ -1,0 +1,265 @@
+// Prisma Schema for Qaspa Pool
+// Generated via introspection + manual DDD adjustments
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================================
+// BLOCKS
+// =============================================================================
+
+/// This table contains check constraints and requires additional setup for migrations.
+model Block {
+  id                   Int                   @id @default(autoincrement())
+  blockHash            String                @unique @map("block_hash") @db.VarChar(255)
+  daaScore             BigInt                @map("daa_score")
+  blueScore            BigInt?               @map("blue_score")
+  minerId              String                @map("miner_id") @db.VarChar(255)
+  workerName           String?               @map("worker_name") @db.VarChar(255)
+  rewardAmount         BigInt                @map("reward_amount")
+  feeAmount            BigInt                @default(0) @map("fee_amount")
+  status               String                @default("PENDING") @db.VarChar(20)
+  confirmationCount    Int                   @default(0) @map("confirmation_count")
+  maturityDaaScore     BigInt?               @map("maturity_daa_score")
+  foundAt              DateTime              @default(now()) @map("found_at") @db.Timestamp(6)
+  confirmedAt          DateTime?             @map("confirmed_at") @db.Timestamp(6)
+  rewardsDistributed   Boolean?              @default(false) @map("rewards_distributed")
+  rewardsDistributedAt DateTime?             @map("rewards_distributed_at") @db.Timestamptz(6)
+  errorMessage         String?               @map("error_message")
+
+  rewardDistributions  RewardDistribution[]
+
+  @@index([daaScore], map: "idx_blocks_daa")
+  @@index([minerId], map: "idx_blocks_miner")
+  @@index([minerId, foundAt(sort: Desc)], map: "idx_blocks_miner_found")
+  @@index([status], map: "idx_blocks_status")
+  @@map("blocks")
+}
+
+// =============================================================================
+// MINERS
+// =============================================================================
+
+/// This table contains check constraints and requires additional setup for migrations.
+model Miner {
+  id                 Int       @id @default(autoincrement())
+  minerId            String    @unique @map("miner_id") @db.VarChar(255)
+  workerName         String?   @map("worker_name") @db.VarChar(255)
+  balance            BigInt    @default(0)
+  totalPaid          BigInt    @default(0) @map("total_paid")
+  totalEarned        BigInt    @default(0) @map("total_earned")
+  isStealth          Boolean   @default(false) @map("is_stealth")
+  stealthScanPubkey  Bytes?    @map("stealth_scan_pubkey")
+  stealthSpendPubkey Bytes?    @map("stealth_spend_pubkey")
+  payoutAddress      String?   @map("payout_address") @db.VarChar(255)
+  firstSeenAt        DateTime  @default(now()) @map("first_seen_at") @db.Timestamp(6)
+  lastShareAt        DateTime? @map("last_share_at") @db.Timestamp(6)
+  lastRewardAt       DateTime? @map("last_reward_at") @db.Timestamptz(6)
+  payoutLocked       Boolean   @default(false) @map("payout_locked")
+  payoutLockedAt     DateTime? @map("payout_locked_at") @db.Timestamptz(6)
+
+  @@index([lastShareAt], map: "idx_miners_balance_last_share")
+  @@map("miners_balance")
+}
+
+// =============================================================================
+// SHARES
+// =============================================================================
+
+model Share {
+  id            BigInt   @id @default(autoincrement())
+  minerId       String   @map("miner_id") @db.VarChar(255)
+  workerName    String?  @map("worker_name") @db.VarChar(255)
+  jobId         String   @map("job_id") @db.VarChar(64)
+  nonce         String   @db.VarChar(32)
+  difficulty    Float
+  shareDiff     Float    @map("share_diff")
+  isValid       Boolean  @default(true) @map("is_valid")
+  isBlock       Boolean  @default(false) @map("is_block")
+  blockHash     String?  @map("block_hash") @db.VarChar(255)
+  blockDaaScore BigInt?  @map("block_daa_score")
+  blockReward   BigInt?  @map("block_reward")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@index([createdAt], map: "idx_shares_created")
+  @@index([minerId], map: "idx_shares_miner")
+  @@map("shares")
+}
+
+// =============================================================================
+// REWARDS
+// =============================================================================
+
+model RewardDistribution {
+  id                BigInt         @id @default(autoincrement())
+  blockHash         String         @unique @map("block_hash") @db.VarChar(255)
+  blockId           Int?           @map("block_id")
+  strategyName      String         @map("strategy_name") @db.VarChar(50)
+  blockReward       BigInt         @map("block_reward")
+  poolFeeAmount     BigInt         @map("pool_fee_amount")
+  totalDistributed  BigInt         @map("total_distributed")
+  dustAmount        BigInt         @default(0) @map("dust_amount")
+  minerCount        Int            @map("miner_count")
+  shareCount        Int?           @map("share_count")
+  windowDifficulty  BigInt?        @map("window_difficulty")
+  calculationTimeMs Float?         @map("calculation_time_ms")
+  metadata          Json?
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  minerRewards      MinerReward[]
+  block             Block?         @relation(fields: [blockId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([createdAt(sort: Desc)], map: "idx_reward_distributions_created")
+  @@index([strategyName], map: "idx_reward_distributions_strategy")
+  @@map("reward_distributions")
+}
+
+model MinerReward {
+  id              BigInt             @id @default(autoincrement())
+  distributionId  BigInt             @map("distribution_id")
+  minerId         String             @map("miner_id") @db.VarChar(255)
+  amount          BigInt
+  shareCount      Int?               @map("share_count")
+  shareDifficulty BigInt?            @map("share_difficulty")
+  sharePercentage Decimal?           @map("share_percentage") @db.Decimal(8, 4)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  distribution    RewardDistribution @relation(fields: [distributionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([distributionId], map: "idx_miner_rewards_distribution")
+  @@index([minerId], map: "idx_miner_rewards_miner")
+  @@index([minerId, createdAt(sort: Desc)], map: "idx_miner_rewards_miner_created")
+  @@map("miner_rewards")
+}
+
+// =============================================================================
+// PAYOUTS
+// =============================================================================
+
+/// This table contains check constraints and requires additional setup for migrations.
+model RegularPayout {
+  id             Int       @id @default(autoincrement())
+  minerId        String    @map("miner_id") @db.VarChar(255)
+  workerName     String?   @map("worker_name") @db.VarChar(255)
+  address        String    @db.VarChar(255)
+  amount         BigInt
+  transactionId  String?   @map("transaction_id") @db.VarChar(255)
+  outputIndex    Int?      @map("output_index")
+  blockHash      String?   @map("block_hash") @db.VarChar(255)
+  blockDaaScore  BigInt?   @map("block_daa_score")
+  status         String    @default("PENDING") @db.VarChar(20)
+  errorMessage   String?   @map("error_message")
+  retryCount     Int       @default(0) @map("retry_count")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  confirmedAt    DateTime? @map("confirmed_at") @db.Timestamp(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+
+  @@index([address], map: "idx_regular_payouts_address")
+  @@index([minerId], map: "idx_regular_payouts_miner")
+  @@index([minerId, createdAt(sort: Desc)], map: "idx_regular_payouts_miner_created")
+  @@index([status], map: "idx_regular_payouts_status")
+  @@map("regular_payouts")
+}
+
+/// This table contains check constraints and requires additional setup for migrations.
+model StealthPayout {
+  id               Int       @id @default(autoincrement())
+  minerId          String    @map("miner_id") @db.VarChar(255)
+  workerName       String?   @map("worker_name") @db.VarChar(255)
+  amount           BigInt
+  ephemeralPubkey  Bytes     @map("ephemeral_pubkey")
+  viewTag          Int       @map("view_tag") @db.SmallInt
+  destinationPubkey Bytes    @map("destination_pubkey")
+  transactionId    String?   @map("transaction_id") @db.VarChar(255)
+  outputIndex      Int?      @map("output_index")
+  blockHash        String?   @map("block_hash") @db.VarChar(255)
+  blockDaaScore    BigInt?   @map("block_daa_score")
+  status           String    @default("PENDING") @db.VarChar(20)
+  errorMessage     String?   @map("error_message")
+  retryCount       Int       @default(0) @map("retry_count")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamp(6)
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamp(6)
+
+  @@index([createdAt], map: "idx_stealth_payouts_created")
+  @@index([minerId], map: "idx_stealth_payouts_miner")
+  @@index([minerId, createdAt(sort: Desc)], map: "idx_stealth_payouts_miner_created")
+  @@index([status], map: "idx_stealth_payouts_status")
+  @@map("stealth_payouts")
+}
+
+// =============================================================================
+// STATS
+// =============================================================================
+
+model PoolStats {
+  id               Int      @id @default(autoincrement())
+  networkId        String   @map("network_id") @db.VarChar(50)
+  networkHashrate  Float?   @map("network_hashrate")
+  networkDifficulty Float?  @map("network_difficulty")
+  poolHashrate     Float    @map("pool_hashrate")
+  connectedMiners  Int      @map("connected_miners")
+  activeWorkers    Int      @map("active_workers")
+  sharesAccepted   Int      @default(0) @map("shares_accepted")
+  sharesRejected   Int      @default(0) @map("shares_rejected")
+  blocksFound      Int      @default(0) @map("blocks_found")
+  blocksConfirmed  Int      @default(0) @map("blocks_confirmed")
+  totalPaid        BigInt   @default(0) @map("total_paid")
+  recordedAt       DateTime @default(now()) @map("recorded_at") @db.Timestamp(6)
+
+  @@index([recordedAt], map: "idx_pool_stats_recorded")
+  @@map("pool_stats")
+}
+
+model HashrateHistory {
+  id              BigInt   @id @default(autoincrement())
+  minerId         String   @map("miner_id") @db.VarChar(255)
+  hashrate        Float
+  reportedHashrate Float?  @map("reported_hashrate")
+  activeWorkers   Int      @default(1) @map("active_workers")
+  sharesCount     Int      @default(0) @map("shares_count")
+  recordedAt      DateTime @default(now()) @map("recorded_at") @db.Timestamp(6)
+  periodMinutes   Int      @default(5) @map("period_minutes")
+
+  @@index([minerId, recordedAt, periodMinutes], map: "idx_hashrate_history_lookup")
+  @@index([minerId], map: "idx_hashrate_history_miner")
+  @@index([minerId, recordedAt(sort: Desc)], map: "idx_hashrate_history_miner_time")
+  @@index([recordedAt], map: "idx_hashrate_history_recorded")
+  @@map("hashrate_history")
+}
+
+model WorkerStats {
+  id                Int       @id @default(autoincrement())
+  minerId           String    @map("miner_id") @db.VarChar(255)
+  workerName        String    @map("worker_name") @db.VarChar(255)
+  hashrate          Float
+  reportedHashrate  Float?    @map("reported_hashrate")
+  sharesAccepted    Int       @default(0) @map("shares_accepted")
+  sharesRejected    Int       @default(0) @map("shares_rejected")
+  currentDifficulty Float     @map("current_difficulty")
+  isOnline          Boolean   @default(true) @map("is_online")
+  lastShareAt       DateTime? @map("last_share_at") @db.Timestamp(6)
+  recordedAt        DateTime  @default(now()) @map("recorded_at") @db.Timestamp(6)
+
+  @@unique([minerId, workerName, recordedAt])
+  @@index([minerId], map: "idx_worker_stats_miner")
+  @@index([recordedAt], map: "idx_worker_stats_recorded")
+  @@map("worker_stats")
+}
+
+// =============================================================================
+// MIGRATIONS
+// =============================================================================
+
+model SchemaMigration {
+  id        Int      @id @default(autoincrement())
+  version   String   @unique @db.VarChar(50)
+  appliedAt DateTime @default(now()) @map("applied_at") @db.Timestamp(6)
+
+  @@map("schema_migrations")
+}

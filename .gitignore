@@ -31,9 +31,31 @@ tmp/
 **/build/**
 **/test_cache/**
 
-# Local forks/clones for explorer work (kept as separate git repos, not tracked here)
-repos/
+# Legacy local clones; restored services are tracked under services/.
+/repos/
 .tmp/
 
 # Stratum bridge logs
 rustbridge_*.log
+
+# Monorepo service dependencies and private local state
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.react-router/
+**/dist/
+**/coverage/
+**/playwright-report/
+**/test-results/
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+!**/.env.sample
+!**/.env.template
+**/*.log
+**/*.pyc
+/services/api/api
+/services/api/bin/
+!services/**/pubspec.lock

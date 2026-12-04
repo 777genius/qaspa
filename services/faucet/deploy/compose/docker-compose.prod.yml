@@ -1,0 +1,129 @@
+# Qaspa Faucet - Production Docker Compose
+# Usage: docker-compose -f deploy/compose/docker-compose.prod.yml up -d
+#
+# SECURITY NOTES:
+# - Override sensitive values via environment variables or .env file
+# - Use Docker secrets for production secrets management
+# - Configure firewall to restrict database/redis access
+version: "3.9"
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: faucet-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-faucet}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-faucet}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-faucet} -d ${POSTGRES_DB:-faucet}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: faucet-redis
+    restart: always
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+
+  # Faucet API
+  faucet:
+    image: ${FAUCET_IMAGE:-qaspa-faucet:latest}
+    build:
+      context: ../../../../  # qaspa repo root
+      dockerfile: services/faucet/deploy/docker/Dockerfile
+    container_name: faucet-api
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${FAUCET_PORT:-8080}:8080"
+      - "${METRICS_PORT:-9090}:9090"
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      FAUCET__SERVER__HOST: "0.0.0.0"
+      FAUCET__SERVER__PORT: "8080"
+      FAUCET__SERVER__CORS_ORIGINS: ${CORS_ORIGINS:-[]}
+      FAUCET__SERVER__TRUSTED_PROXIES: ${TRUSTED_PROXIES:-[]}
+      FAUCET__DATABASE__URL: "postgres://${POSTGRES_USER:-faucet}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-faucet}"
+      FAUCET__DATABASE__MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-50}
+      FAUCET__REDIS__URL: "redis://redis:6379"
+      FAUCET__REDIS__MAX_CONNECTIONS: ${REDIS_MAX_CONNECTIONS:-10}
+      FAUCET__CAPTCHA__ENABLED: ${CAPTCHA_ENABLED:-true}
+      FAUCET__CAPTCHA__TURNSTILE_SECRET: ${TURNSTILE_SECRET:?TURNSTILE_SECRET is required}
+      FAUCET__CAPTCHA__TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?TURNSTILE_SITE_KEY is required}
+      FAUCET__ADMIN__ENABLED: ${ADMIN_ENABLED:-true}
+      FAUCET__ADMIN__TOKEN: ${ADMIN_TOKEN:?ADMIN_TOKEN is required}
+      FAUCET__RATE_LIMIT__REQUESTS_PER_SECOND: ${RATE_LIMIT_RPS:-2}
+      FAUCET__RATE_LIMIT__BURST_SIZE: ${RATE_LIMIT_BURST:-5}
+    networks:
+      - internal
+      - external
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "5"
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  internal:
+    driver: bridge
+    internal: true
+  external:
+    driver: bridge

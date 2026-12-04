@@ -1,6 +1,15 @@
 name: Tests
 
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore:
+      - 'services/**'
+      - 'docs/monorepo.md'
+  pull_request:
+    paths-ignore:
+      - 'services/**'
+      - 'docs/monorepo.md'
+  workflow_dispatch:
 
 jobs:
   check:

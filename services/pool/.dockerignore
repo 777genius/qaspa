@@ -1,0 +1,47 @@
+# Dependencies (installed in container)
+node_modules/
+
+# Build output (built in container)
+dist/
+
+# Development files
+.git/
+.github/
+.husky/
+.vscode/
+.idea/
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Test files
+*.test.ts
+*.spec.ts
+__tests__/
+coverage/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker files (avoid recursive copy)
+docker/
+Dockerfile*
+docker-compose*.yml
+
+# Other
+*.tsbuildinfo
+*.swp
+*.swo
+*~

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: qaspa-faucet
+  labels:
+    app.kubernetes.io/name: qaspa-faucet
+    app.kubernetes.io/part-of: qaspa

@@ -1,0 +1,222 @@
+-- =============================================================================
+-- STEALTH QUERIES
+-- =============================================================================
+
+-- name: GetBlockDAAScore :one
+-- Получение DAA score блока по хэшу
+SELECT daa_score
+FROM blocks
+WHERE hash = $1;
+
+-- name: GetBlockViewTags :many
+-- Получение view tags для блока
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_daa_score,
+    is_coinbase,
+    anchor_hint,
+    is_spent
+FROM stealth_outputs
+WHERE block_hash = $1
+ORDER BY transaction_id, output_index;
+
+-- name: ScanByViewTag :many
+-- Сканирование stealth outputs по view tag
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE view_tag = $1 AND block_daa_score >= $2
+ORDER BY block_daa_score ASC
+LIMIT $3;
+
+-- name: GetStealthStats :one
+-- Агрегированная статистика stealth outputs
+SELECT
+    COUNT(*)::bigint AS total_outputs,
+    COUNT(*) FILTER (WHERE NOT is_spent)::bigint AS total_unspent,
+    COALESCE(SUM(amount), 0)::bigint AS total_amount,
+    COALESCE(SUM(amount) FILTER (WHERE NOT is_spent), 0)::bigint AS unspent_amount
+FROM stealth_outputs;
+
+-- =============================================================================
+-- LIST OUTPUTS - Static queries for different filter combinations
+-- =============================================================================
+
+-- name: ListStealthOutputsAll :many
+-- Список всех stealth outputs (без фильтров)
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $1;
+
+-- name: ListStealthOutputsAllWithCursor :many
+-- Список всех stealth outputs с курсором
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE (block_daa_score < $1 OR (block_daa_score = $1 AND transaction_id > $2))
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $3;
+
+-- name: ListStealthOutputsUnspent :many
+-- Список непотраченных stealth outputs
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE is_spent = FALSE
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $1;
+
+-- name: ListStealthOutputsUnspentWithCursor :many
+-- Список непотраченных stealth outputs с курсором
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE is_spent = FALSE
+  AND (block_daa_score < $1 OR (block_daa_score = $1 AND transaction_id > $2))
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $3;
+
+-- name: ListStealthOutputsByAnchor :many
+-- Список stealth outputs по anchor hint
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE anchor_hint = $1
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $2;
+
+-- name: ListStealthOutputsByAnchorWithCursor :many
+-- Список stealth outputs по anchor hint с курсором
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE anchor_hint = $1
+  AND (block_daa_score < $2 OR (block_daa_score = $2 AND transaction_id > $3))
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $4;
+
+-- name: ListStealthOutputsUnspentByAnchor :many
+-- Список непотраченных stealth outputs по anchor hint
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE is_spent = FALSE AND anchor_hint = $1
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $2;
+
+-- name: ListStealthOutputsUnspentByAnchorWithCursor :many
+-- Список непотраченных stealth outputs по anchor hint с курсором
+SELECT
+    transaction_id,
+    output_index,
+    view_tag,
+    ephemeral_pubkey,
+    destination_pubkey,
+    amount,
+    block_hash,
+    block_daa_score,
+    block_time,
+    anchor_hint,
+    is_coinbase,
+    is_spent
+FROM stealth_outputs
+WHERE is_spent = FALSE
+  AND anchor_hint = $1
+  AND (block_daa_score < $2 OR (block_daa_score = $2 AND transaction_id > $3))
+ORDER BY block_daa_score DESC, transaction_id
+LIMIT $4;

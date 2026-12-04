@@ -1,0 +1,27 @@
+name: Services explorer
+on:
+  push:
+    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml']
+  pull_request:
+    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  explorer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/explorer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/explorer/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build

@@ -1,0 +1,90 @@
+-- =============================================================================
+-- ADDRESSES QUERIES
+-- =============================================================================
+
+-- name: GetAddressBalance :one
+-- Баланс одного адреса
+SELECT COALESCE(SUM(amount), 0)::bigint AS balance
+FROM utxos
+WHERE address = $1;
+
+-- name: GetAddressBalances :many
+-- Балансы нескольких адресов (batch query)
+SELECT address, COALESCE(SUM(amount), 0)::bigint AS balance
+FROM utxos
+WHERE address = ANY(@addresses::text[])
+GROUP BY address;
+
+-- name: CountAddressUTXOs :one
+-- Количество UTXO для адреса
+SELECT COUNT(*)::int AS count
+FROM utxos
+WHERE address = $1;
+
+-- name: GetAddressUTXOs :many
+-- UTXO адреса с пагинацией
+SELECT
+    transaction_id,
+    output_index,
+    amount,
+    script_type,
+    is_coinbase,
+    block_daa_score
+FROM utxos
+WHERE address = $1
+ORDER BY amount DESC
+LIMIT $2 OFFSET $3;
+
+-- name: CountAddressTransactions :one
+-- Количество записей транзакций для адреса
+SELECT COUNT(*)::int AS count
+FROM address_tx
+WHERE address = $1;
+
+-- name: GetAddressTransactions :many
+-- Транзакции адреса с пагинацией
+SELECT
+    transaction_id,
+    block_daa_score,
+    block_time,
+    is_input,
+    amount
+FROM address_tx
+WHERE address = $1
+ORDER BY block_daa_score DESC
+LIMIT $2 OFFSET $3;
+
+-- name: GetAddressTransactionCount :one
+-- Количество уникальных транзакций для адреса
+SELECT COUNT(DISTINCT transaction_id)::int AS count
+FROM address_tx
+WHERE address = $1;
+
+-- name: GetTopAddresses :many
+-- Топ адресов по балансу
+SELECT address, SUM(amount)::bigint AS total_amount
+FROM utxos
+GROUP BY address
+ORDER BY total_amount DESC
+LIMIT $1;
+
+-- name: GetAddressDistribution :many
+-- Распределение адресов по тирам баланса
+-- Тиры: 0 = < 1 KAS, 1 = 1-100 KAS, 2 = 100-10000 KAS, 3 = > 10000 KAS
+WITH address_balances AS (
+    SELECT address, SUM(amount) AS balance
+    FROM utxos
+    GROUP BY address
+)
+SELECT
+    CASE
+        WHEN balance < @tier1::bigint THEN 0
+        WHEN balance < @tier2::bigint THEN 1
+        WHEN balance < @tier3::bigint THEN 2
+        ELSE 3
+    END AS tier,
+    COUNT(*)::int AS count,
+    COALESCE(SUM(balance), 0)::bigint AS total_amount
+FROM address_balances
+GROUP BY tier
+ORDER BY tier;

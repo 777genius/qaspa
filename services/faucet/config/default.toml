@@ -1,0 +1,96 @@
+# Qaspa Faucet - Default Configuration
+#
+# This file contains default settings.
+# Override with config/local.toml or environment variables (FAUCET__*).
+
+[server]
+host = "0.0.0.0"
+port = 8080
+# CORS allowed origins (empty = allow any - INSECURE for production!)
+# For production, set specific origins: ["https://faucet.qaspa.org"]
+cors_origins = []
+# Trusted proxy IPs for X-Forwarded-For header
+# Only trust these IPs to provide real client IP
+trusted_proxies = []
+
+[database]
+# NOTE: Override via FAUCET__DATABASE__URL environment variable or config/local.toml
+# NEVER put real credentials here!
+url = "postgres://user:password@localhost:5432/faucet"
+max_connections = 10
+
+[redis]
+url = "redis://localhost:6379"
+max_connections = 10
+
+[captcha]
+enabled = false
+turnstile_secret = ""
+turnstile_site_key = ""
+
+[rate_limit]
+requests_per_second = 2
+burst_size = 5
+
+[abuse_protection]
+# Enable advanced abuse protection
+enabled = true
+# Maximum claims per address per day
+daily_limit_per_address = 5
+# Maximum claims per IP per day
+daily_limit_per_ip = 10
+# Maximum claims per address per week
+weekly_limit_per_address = 15
+# Base cooldown in seconds (1 hour)
+base_cooldown_secs = 3600
+# Maximum cooldown in seconds (24 hours)
+max_cooldown_secs = 86400
+# Cooldown multiplier (exponential growth: 1h, 2h, 4h, 8h, 16h, 24h)
+cooldown_multiplier = 2.0
+# Enable IP intelligence (VPN/Proxy/Tor detection)
+enable_ip_intelligence = true
+# Block VPN connections
+block_vpn = true
+# Block proxy connections
+block_proxy = true
+# Block Tor exit nodes
+block_tor = true
+# Block hosting/datacenter IPs (false = allow cloud users)
+block_hosting = false
+# Path to MaxMind GeoIP2 City database (optional)
+# Download from: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data
+# geoip_db_path = "/data/GeoLite2-City.mmdb"
+# Path to MaxMind Anonymous IP database (optional)
+# anonymous_ip_db_path = "/data/GeoIP2-Anonymous-IP.mmdb"
+# Blocked country codes (ISO 3166-1 alpha-2)
+blocked_countries = []
+
+[admin]
+# Enable admin API endpoints
+enabled = false
+# Admin API token (required if enabled)
+# SECURITY: Use a secure random string of at least 32 characters
+# Set via FAUCET__ADMIN__TOKEN environment variable in production
+token = ""
+
+# Devnet configuration (for local development)
+[networks.devnet]
+enabled = true
+network_id = "devnet"
+rpc_url = "ws://localhost:16210"
+faucet_address = "kaspadev:qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkx9awp4e"
+private_key = ""
+payout_amount = 1000000000000  # 10000 KAS
+daily_limit_per_ip = 100
+daily_limit_per_address = 50
+
+# Testnet configuration
+[networks.testnet]
+enabled = false
+network_id = "testnet-10"
+rpc_url = "wss://testnet.qaspa.org"
+faucet_address = ""
+private_key = ""
+payout_amount = 100000000000  # 1000 tKAS
+daily_limit_per_ip = 10
+daily_limit_per_address = 5

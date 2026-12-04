@@ -1,0 +1,20 @@
+name: design_system
+description: Design system for Pool Dashboard - themes, colors, responsive utilities
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pool_domain:
+    path: ../../core/pool_domain
+  google_fonts: ^6.2.1
+  fl_chart: ^0.69.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

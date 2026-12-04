@@ -626,7 +626,7 @@ pong
 ## OpenAPI Spec
 
 Полная OpenAPI 3.0 спецификация будет сгенерирована и размещена в:
-- `repos/qaspa-rest-api/api/openapi.yaml`
+- `services/api/api/openapi.yaml`
 - Доступна по `/docs` (Swagger UI)
 
 ---
