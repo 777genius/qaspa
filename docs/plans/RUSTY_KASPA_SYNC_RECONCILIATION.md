@@ -470,8 +470,8 @@ PR #20 was therefore updated to:
 
 At the latest live refresh:
 - PR #16 is closed unmerged at final HEAD `a535d40038549b3af47c46744119a5cceae037d8`; it is historical evidence, not the current audit branch.
-- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `5de24323690fe70e314a4bdc2932f55cbdd062f3`.
-- PR #20 CI runs `47411372546` (root Tests) and `47411372560` (Services API) were queued; no PASS is claimed.
+- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `6e9dea003a089648a17bbf29a19ed6bb5e21d362`.
+- PR #20 current CI runs `47411705954` (root Tests) and `47411706232` (Services API) are queued; no PASS is claimed.
 - PR #20 has no independent review or review threads at that check.
 
 **Migration-plan disposition:** preserve this as a separate P1 services-security work package and require it before public API exposure. It does not change Qaspa consensus/Genesis and does not make the API production-ready: Kaspad connectivity/readiness, TLS/private-network gRPC, CORS, service E2E and chain identity remain separate gates.
