@@ -74,6 +74,18 @@ This is a **smoke test**, not transaction E2E. Do not cite its PASS as proof of 
 
 The last retrieved ML-DSA workflow run on 2026-06-10 had unit/integration/Docker jobs successful, but the wallet core fuzz job failed in `wallet_mldsa_master_state`; summary job failed. Logs endpoint returned 410, so exact crash cause remains unknown. This must be rerun on current dependency/toolchain before launch. Historical success is not current release qualification.
 
+
+
+### 2.6 Important: test miner Stratum client is not production-ready
+
+A closer read of `testnet/miner_agent/src/stratum.rs` shows that its Stratum client is explicitly test-oriented:
+- `difficulty_to_target` uses `Uint256::MAX / difficulty` and comments that production should use the standard target formula.
+- It submits shares to a Stratum endpoint; this does not prove the bridge/pool validates shares and creates accepted Qaspa blocks correctly.
+- The mining loop searches sequentially and does not actually use the configured `THREADS` value in this Stratum path.
+- The client has only a simple line-oriented JSON-RPC exchange and needs protocol compatibility tests for job changes, extranonce handling, reconnects, rejected shares and stale work.
+
+Therefore `testnet/miner_agent` is a useful dev/test harness, **not a production Kaspa ASIC miner or pool implementation**. The production candidate remains the upstream-derived Stratum Bridge; qualify that separately with real hardware and Qaspa payout scripts. Do not point external miners at the test miner-agent endpoint or market it as the production miner.
+
 ## 3. Cryptography and quantum resistance
 
 ### 3.1 ML-DSA is a good primitive choice, not a complete security guarantee
