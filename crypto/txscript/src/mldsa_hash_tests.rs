@@ -16,12 +16,10 @@ use kaspa_consensus_core::{
 use kaspa_mldsa::{MlDsaLevel, generate_keypair, try_sign};
 use smallvec::SmallVec;
 
-use crate::{
-    caches::Cache,
-    opcodes::codes,
-    script_builder::ScriptBuilder,
-    TxScriptEngine, TxScriptError,
-};
+use crate::caches::Cache;
+use crate::opcodes::codes;
+use crate::script_builder::ScriptBuilder;
+use crate::{TxScriptEngine, TxScriptError};
 
 fn key_hash_output_script(public_key: &[u8]) -> Vec<u8> {
     let digest = Params::new().hash_length(32).to_state().update(public_key).finalize();
@@ -45,7 +43,10 @@ fn execute_spend(
     outpoint: TransactionOutpoint,
 ) -> Result<u8, TxScriptError> {
     let input = TransactionInput::new(outpoint, signature_script, 0, 1);
-    let output = TransactionOutput::new(900, ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])));
+    let output = TransactionOutput::new(
+        900,
+        ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
+    );
     let tx = Transaction::new(1, vec![input.clone()], vec![output], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
     let populated = PopulatedTransaction::new(&tx, vec![utxo_entry.clone()]);
     let reused_values = SigHashReusedValuesUnsync::new();
@@ -71,7 +72,10 @@ fn compact_mldsa_key_hash_script_is_37_bytes_and_spendable() {
 
     let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([7u8; 32]), 0);
     let unsigned_input = TransactionInput::new(outpoint, vec![], 0, 1);
-    let unsigned_output = TransactionOutput::new(900, ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])));
+    let unsigned_output = TransactionOutput::new(
+        900,
+        ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
+    );
     let unsigned_tx = Transaction::new(
         1,
         vec![unsigned_input],
