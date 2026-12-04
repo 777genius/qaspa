@@ -5831,3 +5831,107 @@ Before adopting the upstream UTXO index:
 10. Verify a PQ wallet can discover a matured coinbase output and spend it after the index migration.
 
 **Disposition:** `ADAPT`, not blind file replacement. These two paths are P0/P1 depending on whether the UTXO index is enabled for the CLI MVP, but the PQ wallet's UTXO discovery makes the script-version behavior a P0 dependency.
+
+
+## 117. Deep source comparison: Qaspa mass model, upstream Toccata mass model and network identity
+
+This section records exact source-level differences from the same-path files at the audited refs. It supersedes any earlier implication that the mass model can be carried forward by changing one coefficient.
+
+### 117.1. NetworkType is still not Qaspa-specific on either side
+
+Both Qaspa `consensus/core/src/network.rs` at `d32b0316` and upstream at `68cf8a51` define the same four `NetworkType` variants:
+- `Mainnet`;
+- `Testnet`;
+- `Devnet`;
+- `Simnet`.
+
+Both map Mainnet to `Prefix::Mainnet`, use the same default RPC/Borsh/JSON-RPC port family, and both NetworkId parsing errors expect the `kaspa` prefix. Neither source defines `NetworkType::Qaspa`.
+
+Qaspa additionally maps `Prefix::StealthMainnet` to `NetworkType::Mainnet` and `Prefix::StealthTestnet` to `NetworkType::Testnet`; upstream's corresponding match maps only the ordinary prefixes. That Qaspa-specific alias behavior must be preserved or deliberately redesigned; it must not be mistaken for an independent Qaspa chain identity.
+
+**Implication:** the independent Qaspa NetworkType/NetworkId/prefix work is a new protocol/API design, not a change already present in current upstream. Do not solve it by inheriting upstream's four-variant enum unchanged or by changing only the address HRP.
+
+### 117.2. Params are structurally divergent
+
+Qaspa `consensus/core/src/config/params.rs` has:
+- `mldsa_master_activation` in OverrideParams and Params;
+- `mldsa_master_enabled()`;
+- ML-DSA activation always enabled in the current network parameter presets;
+- `mass_per_script_pub_key_byte = 2`;
+- `max_block_mass = 2,000,000`;
+- comments explaining the ML-DSA public-key size/throughput rationale;
+- `coinbase_payload_script_public_key_max_len = 150`.
+
+Upstream `params.rs` has:
+- `toccata_activation` and corresponding validation;
+- no Qaspa ML-DSA master activation field;
+- `mass_per_script_pub_key_byte = 10` in the inspected mainnet preset;
+- a different block-mass-limits model rather than Qaspa's direct `max_block_mass` field;
+- the same inspected `coinbase_payload_script_public_key_max_len = 150`.
+
+**Implication:** copying upstream Params wholesale would erase Qaspa's ML-DSA activation and its selected mass coefficients, while retaining upstream activation semantics that are not automatically valid for Qaspa. Conversely, keeping the Qaspa struct unchanged would omit upstream Toccata activation and resource-limit model. This requires an explicit merged parameter schema and a per-field decision ledger.
+
+### 117.3. Qaspa mass model versus upstream
+
+Qaspa `consensus/core/src/mass/mod.rs` at the inspected ref:
+- defines `NonContextualMasses { compute_mass, transient_mass }`;
+- defines `ContextualMasses { storage_mass }`;
+- combines them through `Mass = (NonContextualMasses, ContextualMasses)`;
+- `MassCalculator::new` accepts `mass_per_tx_byte`, `mass_per_script_pub_key_byte`, `mass_per_sig_op`, and `storage_mass_parameter`;
+- has a dedicated `test_mldsa_transaction_mass` test using a 1,316-byte script and a 2,424-byte signature script;
+- that test asserts a compute-mass upper bound and derives a theoretical transaction-per-block estimate using Qaspa's 2,000,000 max block mass.
+
+Upstream `mass/mod.rs`:
+- retains compute, transient and storage concepts but adds `BlockMassLimits`, `BlockLaneLimits`, `MassCofactors` and a richer `Mass` aggregation;
+- adds covenant-aware UTXO plurality (`utxo_plurality(spk, has_covenant_id)`);
+- has script-mass calculation integrated into compute mass;
+- changes `MassCalculator::new` parameters and no longer accepts Qaspa's explicit `mass_per_sig_op` argument in the same way;
+- includes resource pricing/limit semantics that are connected to Toccata.
+
+The two models are not equivalent. A mechanical merge can:
+- drop or misprice ML-DSA signature work;
+- change compute/transient/storage admission outcomes;
+- underprice signature verification or allow resource exhaustion;
+- change per-block capacity assumptions;
+- mismatch wallet fee estimation and mempool policy;
+- break covenant/UTXO plurality assumptions.
+
+### 117.4. Required merged mass model
+
+Before adopting upstream mass:
+1. Define the Qaspa PQ script/signature cost in upstream's resource-meter model, including ML-DSA verify CPU and serialized size.
+2. Define whether Qaspa retains a distinct signature-op cost, maps it to script compute cost, or introduces a versioned PQ cost component. Do not simply delete `mass_per_sig_op`.
+3. Map Qaspa compute/transient/storage semantics to upstream `Mass`, `MassCofactors`, block mass limits and lane limits.
+4. Prove block template selection, mempool admission, consensus validation and wallet fee estimation use compatible costs.
+5. Preserve or replace the Qaspa ML-DSA mass benchmark with measured release-build benchmarks, not only a synthetic theoretical ratio.
+6. Test mixed blocks containing PQ and legacy transactions if legacy spend types remain valid for any non-PQ/test-only funds.
+7. Test maximum-size scripts/signatures, malformed signatures, multiple inputs, multiple outputs, high sig-op counts, transient pressure and storage-heavy UTXOs.
+8. Add golden vectors for each mass dimension and compare all nodes on the same transactions.
+9. Prove fee/dust/change estimation is conservative relative to the actual serialized signed transaction.
+10. Record the exact mass/activation model in the genesis manifest.
+
+### 117.5. Coinbase size remains an independent P0 issue
+
+Both inspected Qaspa and upstream parameter files retain the 150-byte coinbase miner script limit. Qaspa's ML-DSA mass test uses a 1,316-byte public-key script, but a passing mass calculation does not prove the script fits the coinbase payload.
+
+Do not confuse:
+- transaction script element limits;
+- transaction mass limits;
+- coinbase miner script payload limit;
+- P2P message/block size;
+- wallet fee/dust estimates.
+
+They are separate constraints and require separate tests. The compact PQ payout design in section 91 remains mandatory.
+
+### 117.6. Acceptance criteria for consensus/params/mass merge
+
+- Every Params field has an explicit Qaspa/upstream/proposed value and source.
+- Every new/removed field has a migration/serialization/activation decision.
+- Qaspa ML-DSA activation behavior is preserved or deliberately replaced by a documented from-genesis policy.
+- Upstream Toccata activation is not copied from Kaspa.
+- The final mass model has deterministic cross-node vectors and resource benchmarks.
+- Coinbase PQ payout is accepted by coinbase serialization and is spendable after maturity.
+- CLI estimates are conservative and accepted by mempool.
+- Old/new activation boundary and DB restart/resync tests pass.
+
+**Disposition:** `ADAPT` as a coordinated consensus change. The Qaspa ML-DSA mass test is valuable existing evidence to preserve, but it is not a substitute for integrating PQ costs into the upstream resource-meter/block-lane model.
