@@ -994,3 +994,27 @@ Six additional upstream commits were inspected at patch level and assigned expli
 
 - 83 of 369 commit rows now have explicit reviewed status, disposition and evidence (70 upstream, 13 Qaspa).
 - 286 rows remain unreviewed.
+
+## 43. Twelfth bounded upstream review batch: KIP-17, KIP-21 and ZK precompiles
+
+Six additional upstream commits were inspected at patch/scope level and assigned dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `e2b77bb8` — KIP-17 implementation | Adds `covenants_activation`, EngineFlags/script-validation gating, covenant opcodes and transaction/client hash/serialization changes | Defer as one consensus/script/client feature bundle; Qaspa must first define script-version activation, opcode map, txid/sighash and strict-PQ policy |
+| `5e2fd7bd` — WASM covenant opcodes | Adds KIP-17 opcode names to the WASM `OpCodes` structure | Defer with opcode activation and generated JS/TS bindings; preserve legacy names/bytes with golden vectors |
+| `2833bd65` — covenant opcode rename | Renames covenant output-count opcode and updates fixtures | Treat as a public API compatibility change even if byte encoding is unchanged; version or alias the client API inside the covenant bundle |
+| `2cfb9be9` — non-minimal i32 encoding | Allows 5–8 byte non-minimal i32 stack encodings when minimal enforcement is disabled, with covenant-specific vectors | Defer with Qaspa script-version activation and malleability review; preserve legacy behavior |
+| `fd6b386a` — KIP-21 implementation | Adds SeqCommit/SMT crates, persistent fork-aware SMT stores, lane/subnetwork semantics, streaming SMT import/export, IBD proof metadata, pruning and transaction/mempool/resource changes | Defer as an atomic consensus + DB schema + P2P/IBD + RPC/WASM + mining/wallet migration; require Qaspa state migration, wire versioning, replay/reorg, memory/DoS and PQ mass/CPU E2E |
+| `72f814ed` — ZK hardening + KIP-21 shortcut | Integrates ZK precompile parsing/resource-meter hardening with KIP-21 SMT inactivity shortcut and SeqCommit context; adds strict Groth16/RISC0 field/proof bounds and script-unit charging | Defer with KIP-21 and require independent cryptographic review, adversarial proof fuzzing, deterministic resource budgets, old/new script vectors and full IBD/pruning E2E |
+
+### KIP-21 is a full state/network migration, not just an SMT implementation
+
+The reviewed change adds two new workspace crates (`consensus/seq-commit` and `consensus/smt-store`) and touches consensus virtual-state validation, selected-parent context, pruning proof import, IBD metadata/chunk streaming, P2P protocol versioning, DB versioning and storage budgets, transaction identity/mass, mempool fee policy, RPC/WASM and integration tests. The new SMT stores are fork-aware and versioned by blue score; they require atomic DB migration and crash/reorg recovery, not a one-time table creation.
+
+Qaspa already has its own ML-DSA, stealth and transaction-mass behavior. The KIP-21 lane model and ZK script-unit pricing must therefore be recalibrated against Qaspa's signature verification CPU and transaction corpus. The ZK precompile hardening is promising but still needs independent cryptographic review and fuzzing before any production consensus activation.
+
+### Updated commit ledger progress
+
+- 89 of 369 commit rows now have explicit reviewed status, disposition and evidence (76 upstream, 13 Qaspa).
+- 280 rows remain unreviewed.
