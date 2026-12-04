@@ -218,7 +218,7 @@ up-dag: up
 	RUN_SUFFIX=$$(printenv GITHUB_RUN_ID || date +%s); \
 	for i in $$(seq 1 3); do \
 		name="e2e-miner-$$i-$$RUN_SUFFIX"; \
-		payload=$(jq -nc --arg name "$name" --arg target_node "$SEED_ID" --arg payout_address "$PAYOUT_ADDRESS" '{name:$name,target_node:$target_node,payout_address:$payout_address,threads:2}'); \
+		payload=$$(jq -nc --arg name "$$name" --arg target_node "$$SEED_ID" --arg payout_address "$$PAYOUT_ADDRESS" '{name:$$name,target_node:$$target_node,payout_address:$$PAYOUT_ADDRESS,threads:2}'); \
 		response=$$(curl -fsS -X POST $(API_URL)/miners -H "Content-Type: application/json" -d "$$payload") \
 			|| { echo "Failed to create $$name"; exit 1; }; \
 		miner_id=$$(printf '%s' "$$response" | jq -er '.id') \
