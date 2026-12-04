@@ -556,3 +556,29 @@ Thus the CLI can create a master account and display a PQ address, but **the end
 ### 18.8 Clarification: some mainnet ML-DSA mass parameters are already changed
 
 The audit should not imply every ML-DSA consensus parameter is untouched on mainnet. `MAINNET_PARAMS` already has `mass_per_script_pub_key_byte=2`, `mass_per_sig_op=800`, and `max_block_mass=2,000,000`, with comments describing ML-DSA optimization. The critical remaining mainnet issues identified here are the inherited network/genesis identity and the 150-byte coinbase miner-script limit, plus proof of the actual PQ spend path. Keep the favorable existing mass changes, but benchmark and independently review them before launch.
+
+
+
+## 19. Upstream divergence and security maintenance (new P0/P1 finding)
+
+The Qaspa fork's latest tracked upstream sync is the 2026-04-10 merge commit `3306e991e83f1d175dbe660cc962546648321569` (HEAD `e671e737...`). The current `kaspanet/rusty-kaspa` master was pushed 2026-12-02. Cross-repository comparison reports a diverged history: approximately **172 upstream commits are not in Qaspa's baseline**, while Qaspa also has substantial fork-specific commits. This is not a safe one-click merge; it is a real maintenance/rebase workstream.
+
+### Concrete upstream changes to review before mainnet
+
+- **2026-11-12 — mempool spent-outpoint index cleanup**: upstream commit `bb738ee0d789344234666e4497864a2086f0f4a2` simplifies the old `MempoolUtxoSet` to an outpoint-spender index and removes stale/unused UTXO-set bookkeeping. Qaspa still has the older `MempoolUtxoSet` implementation. Upstream's own commit message says the stale UTXO removal was a latent correctness/symmetry issue with no current runtime effect because that field was write-only; do not overstate it as a demonstrated exploit, but review and port the cleanup/tests.
+- **2026-09-20 — reject coinbase transactions from mempool**: upstream commit `eb0a856d4e1ef9d884c5997bc43408091f5a5632` adds explicit `RejectCoinbase` validation and a regression test. Qaspa's current `validate_and_insert_transaction.rs` and mempool errors do not contain that explicit guard. Review and port unless Qaspa has an equivalent invariant elsewhere.
+- **2026-07-27 — Stratum Bridge observability/load hardening**: upstream commit `7de0d4ac4013b2081f3c3c924109a8f2e7824432` updates dashboard behavior under load and bounds Prometheus metric cardinality. Qaspa's bridge files differ and still need a targeted diff review; don't assume the local bridge has the later upstream fix.
+- **2026-11-15 — upstream SECURITY.md**: upstream now documents private vulnerability reporting and supported versions. Qaspa has no corresponding `SECURITY.md`. Add a Qaspa-specific disclosure policy before public mainnet.
+- **2026-11-29 — dependency updates**: upstream has newer Cargo.toml/Cargo.lock dependency updates. Qaspa's lockfile is from April. Review security advisories and compatibility; do not blindly copy the upstream lockfile across the PQ fork.
+
+### Required process
+
+1. Create a fork-maintenance inventory of all upstream commits since the April sync, grouped by consensus, mempool, wallet, RPC/P2P, mining/bridge, dependencies and CI.
+2. Identify security fixes and correctness fixes first; inspect patches and tests.
+3. Port changes selectively into a dedicated integration branch while preserving Qaspa ML-DSA/stealth code and consensus behavior.
+4. Run the full Rust CI, consensus/integration tests, wallet fuzzers, network E2E and bridge tests after each logical batch.
+5. Compare consensus behavior and serialized protocol vectors before/after; never change network rules accidentally as part of an upstream sync.
+6. Record deferred upstream changes and rationale; add SECURITY.md and pin the exact upstream base commit in project metadata.
+
+**Launch gate:** no public mainnet release should be built from a fork that is roughly seven months behind upstream without a reviewed security/correctness delta. This does not mean blindly merging 172 commits; it means understanding and resolving the delta before exposing a public money network.
+
