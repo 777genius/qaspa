@@ -364,6 +364,7 @@ Implementation detail from the current `ScriptClass` enum: it derives Borsh seri
 - Update every exhaustive `Version` match: `TryFrom<u8>` (byte 3), `public_key_len()` (32), `Display`, address decoding/encoding, WASM bindings and tests. The current `PAYLOAD_VECTOR_SIZE=1312` already accommodates the 32-byte hash; do not enlarge it.
 - The current Bech32 decoder already checks decoded payload length against `Version::public_key_len()` in release builds; adding the new version to that method and `TryFrom<u8>` is therefore essential. `Address::new` itself only uses `debug_assert_eq!` for payload length, so internal production callers should use a fallible validated constructor (or validate before calling it) rather than relying on the debug assertion. Add malformed 31/33-byte payload tests.
 - Map it to ScriptPublicKey version 0 and the exact 37-byte script.
+- Update `pay_to_address_script` to build the exact script for the new address version, and `extract_script_pub_key_address` to recover the 32-byte hash into `PubKeyMLDSAHash`; round-trip address → script → address must preserve network prefix, version and payload.
 - Add a dedicated `ScriptClass::PubKeyMLDSAHash` recognition predicate.
 - Append the new `ScriptClass` variant after existing variants; `ScriptClass` uses explicit Borsh discriminants, so do not reorder or renumber existing classes. Map the new class to ScriptPublicKey version 0 and add Display/FromStr/serde round-trip tests.
 - Keep `PubKeyMLDSA` and `PubKeyMLDSAHash` distinct.
