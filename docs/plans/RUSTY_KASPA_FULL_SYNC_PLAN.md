@@ -6133,3 +6133,34 @@ Exit: security fixes integrated without changing the Qaspa PQ key format or wall
 - Do not merge the runtime integration PR until all required checks and independent review are complete.
 - If the consensus/Toccata bundle is too large to qualify safely in the same change, keep it behind an explicit later phase/activation decision, not a second untracked parallel implementation.
 - CI queue time is not a blocker; wait for the normal result and continue independent review/test preparation.
+
+
+## 123. Confirmed Stratum Bridge Prometheus cardinality gap
+
+Direct source comparison of `bridge/src/prom.rs` confirms another upstream hardening change is missing in Qaspa.
+
+### Source evidence
+
+- Qaspa blob: `2233902e3f013883f5121e6bc4f8e61e26f9e2b6`, 1,555 lines at `d32b0316`.
+- Upstream blob: `5e330d601051beebdc601cec66f18971b9506a51`, 1,751 lines at `68cf8a51`.
+- Upstream commit: `7de0d4ac4013b2081f3c3c924109a8f2e7824432`.
+
+Qaspa `record_block_found` adds unique per-block `nonce`, `bluescore`, `timestamp` and `hash` values as Prometheus gauge labels and sets the series. In the inspected Qaspa function, no corresponding history eviction is performed. The labels are naturally unique per block, so the gauge can accumulate time series over the lifetime of a public bridge.
+
+Upstream adds:
+- `BLOCK_GAUGE_HISTORY_LIMIT = 512`;
+- a retained history of block-gauge label sets;
+- `remember_block_gauge_labels()`, which removes the oldest series when the history exceeds the bound;
+- stable worker label handling to avoid empty/populated label churn.
+
+### Required adaptation
+
+1. Port the bounded block-gauge history/eviction behavior.
+2. Keep the cap explicit and configurable only if there is a demonstrated operational need; do not make it unbounded.
+3. Ensure eviction removes the exact Prometheus label set and does not remove a newer duplicate.
+4. Test repeated block events beyond the limit and assert active series remain bounded.
+5. Test multiple bridge instances and worker label stability.
+6. Test metrics scrape under sustained block activity and verify dashboard behavior remains available.
+7. Review the worker activity HashMap lifecycle and other label sources for independent cardinality growth; the block-gauge cap does not automatically bound every metric.
+
+**Disposition: P0/P1 PORT/ADAPT.** This is a concrete availability/observability hardening fix for a public mining bridge and belongs in the first generic bridge security batch.
