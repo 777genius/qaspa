@@ -779,6 +779,10 @@ These findings are from source inspection, not from a compiled implementation of
 
 ## 13. Research references
 
+- NIST IR 8547 (October 2026), Transition to Post-Quantum Cryptography Standards: https://csrc.nist.gov/pubs/ir/8547/final  
+  Current transition guidance and ML-DSA category/RBG-strength qualification; in particular, ML-DSA-44's category is reduced when the RBG security strength is below 192 bits.  
+- RustCrypto `ml-dsa 0.1.2` API and security warning: https://docs.rs/ml-dsa/0.1.2/ml_dsa/  
+  The crate documents FIPS 204 final support and explicitly states that the implementation has not been independently audited.  
 - NIST FIPS 204 — ML-DSA: https://csrc.nist.gov/pubs/fips/204/final  
   Standard signature algorithm. NIST's 2026-07-31 planning note points to current errata/potential updates; review before suite freeze.
 - NIST FIPS 203 — ML-KEM: https://csrc.nist.gov/pubs/fips/203/final  
