@@ -151,7 +151,7 @@
 Follow [PQ one-time receive invoice specification](../plans/PQ_STEALTH_RECEIVE_V1.md). The proposed output uses a new address version `PubKeyMLDSAHash` (32-byte key hash) and the standard ScriptPublicKey version 0 with the exact 37-byte script:
 
 ```
-OP_DUP OP_BLAKE2B OP_DATA32 <key_hash> OP_EQUALVERIFY OP_CHECKSIGMLDSA
+OP_DUP OP_BLAKE2B OP_DATA32 <key_hash> OP_EQUALVERIFY OP_CHECKSIGMLDSA_QASPA_V1 (candidate context-bound opcode)
 ```
 
 - Amount and transaction metadata remain public.
