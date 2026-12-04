@@ -1,0 +1,735 @@
+# Qaspa MVP: технический аудит и план запуска (2026-12-04)
+
+> Статус документа: рабочий аудит исходников, не security certification и не заявление о готовности mainnet.
+> Проверенный базовый ref: `master` / `e671e73775ea1a82fd066b29a162589edf77770a` (последний push 2026-04-10).
+> Цель: минимальный самостоятельный PoW mainnet с обязательной постквантовой защитой всех spendable funds, CLI-кошельком, без премайна и без многомесячного публичного тестнета. Нельзя сокращать проверки критичного денежного пути.
+
+## 1. Executive summary
+
+**Рекомендация: не запускать mainnet на текущем HEAD.** Основа значительная и не требует переписывания с нуля, но сейчас репозиторий — развитый форк Kaspa с PQ/stealth-экспериментами и devnet tooling, а не проверенный автономный mainnet.
+
+Оценка состояния на момент аудита:
+- Архитектурная база Rust/Kaspa: сильная; повторно использовать.
+- PQ primitive: выбран правильный современный стандартизованный класс (ML-DSA / FIPS 204), но его интеграция в coinbase + весь кошелёк + консенсусный денежный путь не доказана.
+- Приватность: есть stealth primitives и wallet integration, но stealth spend использует secp256k1/Schnorr. Поэтому приватность и PQ-spend сейчас не образуют единую PQ-safe схему.
+- Майнинг: Stratum Bridge и тестовый miner agent присутствуют; совместимость реальных Kaspa ASIC с Qaspa mainnet пока не подтверждена.
+- Explorer: в основном репозитории есть подробная спецификация, но не найдена собранная Qaspa explorer implementation или отдельный публичный Qaspa explorer repo.
+- Testnet: имеются Docker Compose стенд и E2E-заготовки. Однако один скрипт `tests/network_e2e.sh` прямо сообщает, что ML-DSA transaction testing не реализовано и фактически проверяет RPC/процессы, а не добычу и перевод.
+- Публичный релиз: Releases API вернул пустой список. Это не проблема само по себе, но нет опубликованного воспроизводимого mainnet release.
+
+**MVP principle:** один надёжный способ получать, хранить и тратить монеты с ML-DSA; одна проверенная сеть; один поддерживаемый способ майнинга; минимальный explorer; fair launch. Отложить stealth/privacy, delegations, master-account governance UI, Flutter, pool payout accounting, rich analytics и прочее до тех пор, пока они не нужны для базового безопасного запуска.
+
+## 2. Repository discovery: wallet, explorer, miner, pool
+
+### 2.1 Main repository
+
+- [777genius/qaspa](https://github.com/777genius/qaspa)
+- Default branch: `master`
+- HEAD: `e671e73775ea1a82fd066b29a162589edf77770a`
+- Fork parent: `kaspanet/rusty-kaspa`
+- Repo metadata: updated/pushed 2026-04-10; size 67,983 KB.
+- Branches include historical Claude branch, merge branch and Kaspa upstream sync branches through 2026-02-14. No protected default branch at audit time.
+- No GitHub Releases were found.
+
+### 2.2 CLI wallet exists — use it, do not build a UI
+
+The tree includes `wallet/native`, `wallet/core`, `wallet/keys`, `wallet/wasm`, and `wallet/flutter`. `wallet/README.md` documents a native interactive shell via `cd wallet/native && cargo run`, with mnemonic-based local wallet creation. That is a usable starting interface, but its own README still describes basic operations as development instructions and the documented flow is Kaspa-style BIP32. Presence of `mldsa_master.rs` and `stealth.rs` account variants does not prove that the default CLI can receive a mining reward and spend it with ML-DSA. MVP should expose a deliberately small set of CLI commands and default to PQ-safe addresses; no Flutter work.
+
+### 2.3 Explorer: initial audit baseline (superseded by Section 23)
+
+The repo contains `docs/explorer/00_scope_and_nongoals.md` through `10_security_privacy.md`. They describe an intended stack:
+- frontend fork: `lAmeR1/kaspa-explorer-ng`
+- indexer: `lAmeR1/kaspa-db-filler`
+- realtime: `lAmeR1/kaspa-socket-server`
+- new Go REST API: `qaspa-rest-api`
+
+The documents explicitly describe setup commands as steps to create/clone those repositories, and the checklist is unchecked. The GitHub repository search did not find a public `777genius/qaspa-explorer-ng`, `qaspa-rest-api`, `qaspa-db-filler`, or `qaspa-socket-server`. `repos/` is absent from the GitHub tree (likely intended as local/ignored workspace). The upstream repositories are:
+- [lAmeR1/kaspa-explorer-ng](https://github.com/lAmeR1/kaspa-explorer-ng)
+- [lAmeR1/kaspa-db-filler](https://github.com/lAmeR1/kaspa-db-filler) — GPL-3.0, review license obligations before copying/forking.
+- [lAmeR1/kaspa-socket-server](https://github.com/lAmeR1/kaspa-socket-server) — MIT.
+
+Important: do not claim the Qaspa explorer is implemented. For MVP start with a minimal read-only explorer that queries a Qaspa node/RPC and indexes only what is necessary. Do not implement stealth recipient tracing. Re-evaluate the proposed DB/indexer only after license and data-model review. A simple public block/transaction view is sufficient initially; address history can follow if it requires complex indexing.
+
+### 2.4 Mining software / pool
+
+Found:
+- `bridge/` — Kaspa Stratum Bridge source and docs. Docs state support for IceRiver, Bitmain/Antminer/GodMiner, BzMiner and Goldshell protocol variants. This is the most promising route to reuse Kaspa-compatible Stratum clients.
+- `testnet/miner_agent/` — Rust devnet miner agent with solo gRPC mining and Stratum modes; this is test tooling, not evidence of a production pool.
+- `testnet/controller/` — local Docker orchestration/monitoring.
+- `testnet/compose/docker-compose.devnet.yml` — seed + two peers, optional tx generator/controller/miner profiles, plus unused-looking pool DB volumes. No complete production pool service/payout accounting was established by this audit.
+- No public `qaspa-pool` repository found.
+
+**Distinguish three things:** (1) ASIC/desktop miner speaks Stratum to a bridge, (2) bridge forwards valid work/block to Qaspa node, (3) a pool accounts shares and pays many miners. The repository has evidence for bridge code and a dev miner; it does not prove a live pool with reliable multi-user payout accounting. A solo Stratum bridge can support first launch but does not give pooled miners proportional payouts.
+
+### 2.5 Critical E2E false confidence
+
+`tests/network_e2e.sh` header says it tests ML-DSA transactions, but the body says:
+- Phase 3 only tests RPC calls;
+- it explicitly says actual ML-DSA wallet integration is still required;
+- mining/block propagation sections are TODO/commentary;
+- final PASS checks node process alive and zero log lines matching error/panic/fatal, not successful block propagation or a payment.
+This is a **smoke test**, not transaction E2E. Do not cite its PASS as proof of functioning payment flow.
+
+`docs/NETWORK_TESTING.md` describes richer scenarios, but documentation and sample output are not proof those scenarios pass on current HEAD. The separate ignored Rust E2E test needs direct execution and review; its RPC helpers should assert semantic results, not merely HTTP success.
+
+The last retrieved ML-DSA workflow run on 2026-06-10 had unit/integration/Docker jobs successful, but the wallet core fuzz job failed in `wallet_mldsa_master_state`; summary job failed. Logs endpoint returned 410, so exact crash cause remains unknown. This must be rerun on current dependency/toolchain before launch. Historical success is not current release qualification.
+
+
+
+### 2.6 Important: test miner Stratum client is not production-ready
+
+A closer read of `testnet/miner_agent/src/stratum.rs` shows that its Stratum client is explicitly test-oriented:
+- `difficulty_to_target` uses `Uint256::MAX / difficulty` and comments that production should use the standard target formula.
+- It submits shares to a Stratum endpoint; this does not prove the bridge/pool validates shares and creates accepted Qaspa blocks correctly.
+- The mining loop searches sequentially and does not actually use the configured `THREADS` value in this Stratum path.
+- The client has only a simple line-oriented JSON-RPC exchange and needs protocol compatibility tests for job changes, extranonce handling, reconnects, rejected shares and stale work.
+
+Therefore `testnet/miner_agent` is a useful dev/test harness, **not a production Kaspa ASIC miner or pool implementation**. The production candidate remains the upstream-derived Stratum Bridge; qualify that separately with real hardware and Qaspa payout scripts. Do not point external miners at the test miner-agent endpoint or market it as the production miner.
+
+## 3. Cryptography and quantum resistance
+
+### 3.1 ML-DSA is a good primitive choice, not a complete security guarantee
+
+The code uses ML-DSA, NIST FIPS 204 standardized, and the test documentation refers to Level 2 / ML-DSA-44. This is a defensible performance-oriented choice. It is not an invented or obsolete quantum algorithm.
+
+Raw sizes (RFC 9881 / FIPS 204):
+| Parameter set | NIST category | Public key | Signature |
+|---|---:|---:|---:|
+| ML-DSA-44 | 2 | 1,312 B | 2,420 B |
+| ML-DSA-65 | 3 | 1,952 B | 3,309 B |
+| ML-DSA-87 | 5 | 2,592 B | 4,627 B |
+
+ML-DSA-65 signatures are ~37% larger than ML-DSA-44; public keys ~49% larger. ETSI 2026 guidance describes ML-DSA-65 as generally appropriate for most applications and ML-DSA-44 where smaller keys/signatures are needed. Decision should be explicit:
+- ML-DSA-44: reasonable lean MVP if measured block mass/throughput remains acceptable and category-2 risk profile is accepted.
+- ML-DSA-65: stronger conservative default for a high-value public money system, at extra bandwidth/storage/mass.
+Do not market either as “unbreakable”; state FIPS 204 algorithm, parameter set, security category, implementation version and audit status.
+
+### 3.2 Mandatory PQ coverage must be end-to-end
+
+A PQ wallet alone does not make a coin quantum-resistant. Verify every way to control or spend funds:
+- coinbase/mining reward output script;
+- ordinary receive addresses and all address versions;
+- transaction signature validation in consensus and script engine;
+- change outputs and multi-input transaction construction;
+- wallet restore/import, watch-only and hardware/offline signing if supported;
+- delegation/rotation/recovery paths;
+- stealth outputs and stealth spend path;
+- any legacy Schnorr/ECDSA fallback or mixed-signature path.
+
+At current HEAD the stealth crate explicitly documents secp256k1 ECDH, and the stealth signer imports secp256k1 `calc_schnorr_signature_hash` and signs with Schnorr. The crate README's claim that hiding a public key until spend provides quantum security is not sufficient for spend security: once a stealth UTXO is spent, the Schnorr public key is revealed and the spend remains quantum-vulnerable. Thus **stealth payments are not PQ-safe today**. For the MVP either disable stealth outputs/spending completely or implement and independently review a PQ-safe stealth construction; disabling is the smaller and safer scope.
+
+The repo's prior plan mentions compact commitment / anchor concepts for avoiding huge direct ML-DSA keys in output scripts. This is promising but must be proven in consensus. Do not accept a master-anchor or delegation indirection unless consensus validation can bind the exact spend authority, reject revoked/rotated masters correctly, and remain deterministic across all nodes.
+
+### 3.3 ML-DSA-44 vs 65 recommendation
+
+**Current cross-document proposal (not owner-approved): ML-DSA-44 for Genesis v1.** This supersedes the earlier preliminary lean in this audit toward evaluating ML-DSA-65 as default. The current consensus opcode verifies only ML-DSA-44 and the compact invoice design uses its 1,312-byte public key / 2,420-byte signature sizes. ML-DSA-65 remains a valid alternative with a higher NIST security category, but it requires a coordinated consensus verifier, script-element/signature-script limits, address/hash commitment analysis, wallet signer, fee/mass accounting, benchmarks and vectors before Genesis. Do not silently mix parameter sets or treat the current wrapper's library-level Level3 support as consensus support. Final selection remains an owner decision; see [Genesis v1 PQ invoice proposal (PR #19)](https://github.com/qaspa-org/qaspa/pull/19).
+
+### 3.4 Performance and transaction size
+
+Transactions will not be as small as Kaspa Schnorr transactions. A 2,420-byte signature alone is ~38x a 64-byte Schnorr signature, before public-key/script and transaction overhead. This does **not** mean confirmation is 38x slower: BlockDAG ordering/propagation and signature verification throughput are separate. But larger transactions increase bandwidth, storage, mempool/block mass, fee and validation CPU. Need benchmark:
+- 1/10/100/1000 PQ transactions per block;
+- 1, 2, 10 input transactions;
+- block propagation p50/p95 across 5 nodes;
+- signature verify throughput and CPU saturation;
+- mempool memory and reorg/parallel validation;
+- fee/mass correctness and DoS bounds.
+Do not claim “fast and lightweight” without these measurements. The chain may still confirm quickly, but each transaction is heavier than native Kaspa Schnorr.
+
+### 3.5 Algorithm review / implementation assurance
+
+The primitive choice is good; the project-specific integration is the critical risk. Require:
+- upstream, version-pinned and audited ML-DSA implementation (no homegrown arithmetic);
+- known-answer tests from FIPS 204 vectors;
+- deterministic serialization/domain separation;
+- malformed key/signature fuzzing and boundary tests;
+- constant-time / side-channel review for signing implementation;
+- hedged ML-DSA transaction signing with fresh randomness by default; the current `kaspa_mldsa::try_sign` uses the deterministic `signature::Signer` path and empty FIPS 204 context, so it is not the proposed Genesis signing contract;
+- a fixed ML-DSA application context and a Qaspa chain-bound transaction-signing preimage, verified identically by wallet, consensus and offline signing;
+- zeroizing guards for RNG error paths and minimal cloning/serialization of `MasterSeed` and invoice private keys;
+- seed backup/restore and zeroization review;
+- consensus cross-implementation vectors;
+- no fallback to Schnorr for funds advertised as PQ protected.
+No formal third-party cryptographic audit was located. AI review is useful but does not replace independent cryptographic review.
+
+## 4. Privacy: what is implemented vs what is promised
+
+The stealth design is a recognizable one-time-address pattern:
+- sender creates ephemeral secp256k1 key;
+- ECDH with recipient scan key;
+- derives view tag and blinding factor;
+- creates one-time destination;
+- recipient scans outputs and derives spending key.
+
+This gives **recipient unlinkability at the address/output layer** when implemented correctly, but is not full transaction privacy. Public observers can still see transaction graph, amounts, timing, inputs, change patterns, network metadata and potentially link activity heuristically. View tags are a scan optimization, not a privacy guarantee by themselves.
+
+Known issues/limitations:
+- secp256k1 ECDH is quantum-vulnerable; future quantum adversary can retrospectively correlate scan-key-based announcements if the relevant public material is exposed.
+- stealth spend signer is Schnorr; spend is not PQ-safe.
+- public explorer docs correctly say stealth address balance/history should not be exposed without scan key. Keep that rule.
+- view tag filter can reduce scanning work, but collisions and full ownership verification must be handled correctly.
+- metadata/amount privacy is not provided by one-time outputs.
+
+**Current separate proposal:** [PR #19](https://github.com/qaspa-org/qaspa/pull/19) specifies interactive one-time ML-DSA key-hash invoices with transparent amounts. This is not a reusable static stealth address and does not make the existing secp256k1 ECDH/Schnorr stealth path PQ-safe. If the owner selects this proposal, it can provide receiver unlinkability for privately delivered one-time invoices; it remains unimplemented, unaudited and subject to the unresolved Genesis choices in that PR.
+
+**MVP recommendation:** keep the existing legacy stealth outputs/spending disabled for PQ mainnet claims. Prioritize the separately specified one-time PQ invoice path only after its context-bound signing domain, chain identity, wallet recovery, mempool and multi-node E2E are qualified. Do not describe legacy stealth as quantum-resistant or let it bypass a Strict PQ-only policy. A future reusable non-interactive payment code could use a PQ KEM such as ML-KEM for recipient discovery plus ML-DSA for spending, but that is a separate protocol requiring payload-size and scanning-performance review.
+
+Privacy quality rating for the current overall project: **4/10 as a production privacy system** (not a judgment that the primitive is useless). It has meaningful building blocks and a reasonable one-time-address concept, but lacks full confidentiality, PQ-safe spend, published threat model and independent audit. For the narrow “unlinkable receiver address” goal, the concept is stronger than the overall privacy claim.
+
+## 5. PoW, Kaspa miner compatibility and concentration
+
+### 5.1 Compatibility trade-off
+
+Current PoW is inherited kHeavyHash. Retaining it is the only straightforward way to reuse existing Kaspa ASICs/Stratum clients. The bridge docs list common ASIC protocol variants and CPU/GPU miner clients. However:
+- ASIC compatibility requires Qaspa node's job/template/hash validation and address payout handling to work with the bridge;
+- the bridge's current examples use Kaspa address prefixes; Qaspa prefix/validation must be tested;
+- verify ASICs submit valid Qaspa blocks on a private network using the exact released binaries;
+- bridge is beta software and should be pinned/forked/qualified, not assumed production-safe.
+
+### 5.2 Major unresolved security trade-off
+
+A new low-hashrate chain using the same kHeavyHash algorithm is exposed to rented/redirected external hashpower and majority-hash attacks. ASIC compatibility and ASIC resistance are contradictory goals:
+- change PoW to a unique algorithm → existing Kaspa ASICs no longer mine Qaspa;
+- keep kHeavyHash → existing Kaspa ASICs can mine Qaspa, but the network may be economically cheap to overwhelm.
+
+Fair launch and smooth emission do **not** solve a 51% attack. Per-wallet/IP caps are sybilable and should not be protocol rules. A reward ramp only affects early distribution; it cannot cap hashpower or guarantee equal ownership.
+
+Merge-mining could potentially reuse external hashpower without forcing miners to choose one chain, but requires actual parent-chain/pool adoption and correct AuxPoW validation. Do not count it as delivered or assume it protects Qaspa until the protocol and at least one independent pool integration are proven.
+
+**Recommendation:** keep kHeavyHash for MVP only if the project accepts and publicly discloses the initial low-security window, avoids high-value exchange deposits until sufficient independent hashpower, and has an explicit attack/confirmation policy. Do not promise 51% resistance. Before mainnet, quantify attacker cost and expected honest hashrate; if unacceptable, delay mainnet or secure committed merge-mining support. No amount of VPS hardening substitutes for hashpower.
+
+### 5.3 Fair launch
+
+Recommended transparent rules:
+- no premine, founder allocation, private sale or hidden developer fee;
+- public genesis hash and reproducible binaries published before launch;
+- exact emission/initial difficulty/reward schedule committed before start;
+- founders mine under the same consensus rules and disclose any founder-operated infrastructure;
+- no hidden allocation through early private mining or secret launch;
+- avoid arbitrary address/IP caps;
+- initial reward ramp may reduce extreme first-minute advantage, but is not a sybil-resistant fairness mechanism.
+A fair launch does not itself guarantee equal distribution.
+
+## 6. Critical findings / launch blockers
+
+| Priority | Finding | Evidence / impact | Required action |
+|---|---|---|---|
+| P0 | Mainnet genesis/network identity still inherited from Kaspa | `consensus/core/src/config/params.rs` mainnet params | New genesis, network magic/id, address prefix, ports, seeds, DNS, checkpoints, replay separation; verify clean sync |
+| P0 | PQ coinbase-to-spend path unproven | ML-DSA account exists; test guide examples do not prove mainnet payout | Mine reward to PQ address, maturity, spend, receive, spend again on independent nodes |
+| P0 | Independent cryptographic/protocol review not completed | AI review and internal E2E do not establish cryptographic assurance | Obtain independent review of the exact Genesis protocol, ML-DSA implementation, sighash/domain, key lifecycle and consensus rules; resolve all critical/high findings before launch |
+| P0 | Stealth spends are Schnorr | `crypto/stealth` documents secp256k1 ECDH; `stealth_signer.rs` uses Schnorr | Disable stealth for MVP or design/review PQ-safe spend |
+| P0 | Existing network E2E can false-pass | `tests/network_e2e.sh` does not mine/transfer; final PASS checks node liveness/log grep | Replace with assertions on RPC semantic results, block hashes, txids, UTXOs and balances |
+| P0 | ML-DSA wallet fuzz failure unresolved | 2026-06-10 workflow failed in `wallet_mldsa_master_state`; logs now 410 | Re-run current fuzz target, reproduce/fix or explain minimized failure, add regression |
+| P0 | PoW attack economics unresolved | kHeavyHash reused; new chain initially tiny hashrate | Explicit risk decision; hashrate/attack-cost model; no exchange deposits until adequate security |
+| P1 | Real ASIC compatibility not demonstrated | Bridge docs support Kaspa ASIC variants, but no Qaspa hardware E2E evidence | Test at least one ASIC/real miner software against Qaspa node and PQ payout |
+| P1 | Explorer is a spec, not a verified deployed app | docs/explorer files exist; repos/ absent from public tree | Start minimal read-only explorer; verify upstream license; do not port entire analytics stack |
+| P1 | Testnet txgen contains a hard-coded private key | `testnet/compose/docker-compose.devnet.yml` rothschild service passes `--private-key=...` | Remove committed key; generate ephemeral test key per run; never reuse it outside disposable devnet |
+| P1 | Testnet controller mounts Docker socket | Compose gives controller Docker socket access and root user | Do not expose controller in public production; local-only; remove from mainnet deployment |
+| P1 | Devnet defaults/flags can mask mainnet assumptions | `--devnet`, `--enable-unsynced-mining`, `--nodnsseed` | Explicitly test mainnet config and clean bootstrap, not just devnet |
+| P1 | No release artifacts found | GitHub Releases list empty | Reproducible release build and checksums; pin dependencies/commit |
+| P2 | Explorer data model includes privacy-sensitive fields | spec includes view_tag/ephemeral/destination pubkey and scan endpoint | Threat-model what is public; never expose scan keys or stealth history |
+| P2 | Repo branch protection absent | master reported unprotected | Protect main/master, require CI and review before public launch |
+
+## 7. Minimal MVP architecture
+
+### Required at genesis
+1. Qaspa full node with unique genesis/network identity and deterministic consensus parameters.
+2. One mandatory PQ spend path (ML-DSA-44 or 65 chosen before genesis).
+3. Coinbase reward outputs spendable only through that PQ path.
+4. CLI wallet only: create/restore, show address, receive, balance, send, fee estimate, backup/export.
+5. kHeavyHash + qualified Stratum Bridge for solo mining; verify actual Kaspa-compatible ASIC/software.
+6. Seed nodes in separate regions, RPC not publicly writable, P2P ports, DNS seeds, basic monitoring.
+7. Minimal read-only explorer (blocks + transactions + network status; address balance/history only if privacy-safe).
+8. Fair launch manifest, reproducible binaries, checksums, source tag, genesis hash and exact launch time.
+9. A private local multi-node E2E that mines and spends real PQ funds.
+
+### Explicitly defer
+- Flutter wallet / mobile app.
+- Full mining pool and payout accounting unless an existing pool operator commits.
+- Stealth/private transactions until PQ-safe design and audit.
+- ML-DSA master delegation/rotation if not required for the basic spend path.
+- Token/NFT, rich analytics, charts, websocket extras, admin dashboards.
+- New PoW/ASIC-resistant algorithm, unless the security decision rejects inherited kHeavyHash.
+- Multi-month public testnet. But do not replace validation with a single smoke test.
+
+## 8. Revised LOC estimate (CLI-only)
+
+These are incremental changed hand-written LOC, including tests/config/docs; excludes the inherited Rusty Kaspa codebase, generated code, lockfile churn and third-party dependencies. Explorer is separated because no Qaspa implementation was found.
+
+| Workstream | Estimated LOC |
+|---|---:|
+| Unique genesis/network identity, seeds, ports, address prefix, mainnet isolation | 350–800 |
+| End-to-end PQ coinbase/reward + transaction script/consensus integration | 700–1,600 |
+| CLI wallet PQ default path, UTXO selection, fees, change, send/receive, backup/restore | 900–1,800 |
+| Fuzz/regression/consensus vectors + real multi-node monetary E2E | 500–1,200 |
+| Bridge/Qaspa integration, config, miner compatibility fixes | 250–700 |
+| Emission/difficulty genesis parameters and deterministic tests | 200–500 |
+| Release/deployment/monitoring/minimal docs | 250–500 |
+| **Core CLI mainnet subtotal** | **3,150–7,100** |
+| Minimal explorer if none of prior work is recoverable | +900–2,200 |
+| **CLI + minimal explorer total** | **4,050–9,300** |
+
+Working estimate: **5–10k LOC, confidence 5/10** until the exact PQ coinbase/output design and local explorer/pool workdirs are recovered. The range is not a commitment or a line-count target. Existing code could reduce it; a change in transaction script/coinbase design, incompatible bridge or missing explorer code could increase it substantially. Avoid implementing to hit an LOC quota.
+
+## 9. Test plan: private validation without months of public testnet
+
+Do not call a test “E2E pass” unless it checks the final state. Minimum launch qualification:
+1. Build current HEAD from clean checkout with locked dependencies.
+2. Start 3–5 independent nodes with Qaspa mainnet-like parameters, no Kaspa DNS/genesis fallback.
+3. Confirm each node reports same network ID/genesis and reaches same DAG state from fresh data dirs.
+4. Mine real blocks to an ML-DSA-44/65 address through the same miner/bridge binaries intended for release.
+5. Wait coinbase maturity; query UTXOs on another node.
+6. Create PQ-signed transaction using CLI wallet; submit to node A; assert transaction appears in mempool/accepted state on B/C.
+7. Mine/accept the transaction; assert block contains txid and recipient balance/UTXO updates on all nodes.
+8. Restart a node from persisted data and verify state.
+9. Restore wallet from backup on a clean machine/profile and repeat a spend.
+10. Test malformed/forged signatures, wrong network, old Schnorr spend attempt, invalid script version, oversized sig/key, double spend, replay and fee/mass boundary.
+11. Run ML-DSA KAT, unit/integration tests, fuzz targets and sanitizers where available.
+12. Benchmark transaction size, validation CPU, block propagation and mempool limits.
+13. Test real ASIC/miner protocol and payout address, not only the internal CPU miner.
+14. Verify no test key, private key, mnemonic, controller socket or admin RPC is exposed in release config.
+
+This is a compact closed qualification loop, not a months-long public testnet. A short public observation period and external review are still prudent for a public money network; if skipped, that is an explicit risk acceptance, not equivalent assurance.
+
+## 10. Launch infrastructure
+
+Budget VPS plan (illustrative, not a live quote):
+- 2–3 seed/full nodes in separate regions/providers, 2–4 vCPU and 4–8 GB RAM to start; adjust after benchmark.
+- one monitoring/explorer host or shared small instance initially;
+- RPC bound to localhost/private network or authenticated reverse proxy; never expose unrestricted mining/admin RPC;
+- firewall: P2P public, Stratum only if operating bridge, RPC private; SSH restricted;
+- systemd/Docker restart, disk/DB monitoring, backup of configs and indexer only (not plaintext wallet secrets);
+- public node list and DNS seeds with independent operators.
+Do not select a provider or claim “anonymous hosting” as a security control. Hosting identity/privacy is separate from network security, legal obligations, and operational resilience. Never use false identities or stolen payment instruments. Avoid relying on a single host/provider.
+
+## 11. External standards/references
+
+- NIST FIPS 204: ML-DSA standard.
+- RFC 9881: ML-DSA key/signature sizes and parameter sets.
+- ETSI TR 104 239-3 V1.1.1 (2026-09): ML-DSA implementation guidance; ML-DSA-65 generally appropriate for most applications, ML-DSA-44 for smaller key/signature needs.
+- Kaspa Stratum Bridge documentation in this repository; bridge is explicitly marked beta.
+- Kaspa mining wiki: ASICs dominate current Kaspa mining; Stratum adapter bridges node-native work to ASIC/software miners.
+
+## 12. Open questions to resolve from local workspaces / team
+
+- Where is the historical local `repos/` directory? GitHub public tree excludes it; likely ignored/untracked. Recover before recreating explorer/pool.
+- Was a Qaspa fork of `kaspa-explorer-ng` ever pushed under another owner/name?
+- Does a local pool implementation exist, or were only pool DB volumes and a miner agent scaffolded?
+- Which exact ML-DSA parameter set and address/output design was intended to ship?
+- Did the last successful local `make testnet` exercise real PQ sends, or only node/Stratum mining?
+- Which miner(s)/ASIC(s) were physically tested and against which commit?
+- Is the chosen initial difficulty and emission schedule specified elsewhere, and is it reproducible from genesis?
+
+## 13. Decision log / current recommendation
+
+| Decision | Current recommendation | Status |
+|---|---|---|
+| Wallet UI | CLI only | Agreed for MVP |
+| PQ primitive | ML-DSA, choose 44 vs 65 before genesis | Open |
+| Stealth/privacy | Disable for first mainnet unless PQ-safe spend is independently reviewed | Recommended |
+| PoW | Keep kHeavyHash only if ASIC compatibility is a priority and 51% risk is accepted/mitigated | Open P0 |
+| Pool | Do not promise pooled payouts; start solo bridge unless pool code/operator verified | Open |
+| Explorer | Minimal read-only explorer; verify recoverable local work first | Open |
+| Public testnet | No multi-month requirement; closed private E2E is mandatory | Agreed direction |
+| Fair launch | No premine/founder allocation/hidden fees; publish genesis and schedule | Agreed direction |
+| Mainnet go/no-go | Only after all P0 checks above pass | Not ready |
+
+**Bottom line:** Qaspa has a substantial reusable codebase and good direction for a PQ BlockDAG, but it is not yet a complete, production-qualified quantum-resistant coin. The best path is to narrow scope sharply, settle the owner decision between Strict PQ-only and Mixed mainnet policy, implement the corresponding consensus rules without ambiguity, disable the current Schnorr-based stealth path for PQ claims, verify the mainnet identity and actual Kaspa ASIC flow, and replace smoke-test PASS with a true multi-node coinbase-to-wallet-to-wallet E2E.
+
+
+## 14. CLI wallet: precise readiness assessment
+
+### What is actually present
+
+The native executable `wallet/native/src/main.rs` is a thin entry point that calls the shared `kaspa_cli` runtime. The CLI is not a bespoke Qaspa wallet implementation; it inherits a mature Kaspa command shell and a large amount of wallet-core infrastructure.
+
+The command tree includes wallet create/import/open/close/list, account create/select, address display/new, send, estimate, history, export/import, connect/disconnect, network/server selection, miner start/stop and monitoring. This is a meaningful starting point; do not rewrite a CLI from scratch.
+
+### What is not yet ready for the Qaspa PQ MVP
+
+The standard wallet creation wizard creates a BIP32 mnemonic and then calls `create_account_bip32`. `wallet import` help explicitly says mnemonic import is BIP32 only. `account create` defaults to BIP32. The account command has explicit branches for stealth and MLDSA master account creation, but the MLDSA master is a root/anchor account used to sign delegation records; it is not automatically a spendable ML-DSA payment account.
+
+The generic `send` command obtains the selected account and calls `account.send`. The generic `Signer` derives private keys from addresses and invokes `sign_with_multiple_v2` using 32-byte secp256k1 private keys. The stealth signer separately signs with Schnorr. Therefore the mere existence of an MLDSA master account, MLDSA keypair library, address/script support or CLI command does not prove that `send` spends PQ outputs.
+
+The `address` command calls the selected account's `receive_address()`; `address new` requires a derivation-capable account. A new PQ address type must be integrated into this UX and validated on the Qaspa network prefix. The CLI `miner` command starts the inherited CPU miner using the selected account receive address; it is not the Stratum ASIC bridge.
+
+### Readiness rating
+
+- Underlying native CLI shell and wallet lifecycle (BIP32): **7/10** as an inherited Kaspa starting point.
+- Qaspa-specific ML-DSA wallet creation / receive / spend / recovery: **3/10** based on source inspection; full spend path not proven.
+- Overall CLI wallet readiness for the stated Qaspa MVP: **3/10** (revised after confirming the Schnorr-sized 66-byte mass estimator and P2PK dust assumptions).
+
+This is a source-based estimate, not an executed wallet test. Before raising it, implement and test:
+1. A deliberate PQ wallet/account creation path and documented ML-DSA level.
+2. PQ receive address generation with the new Qaspa prefix and network binding.
+3. PQ UTXO discovery, balance and history.
+4. PQ transaction construction, fee/mass estimation, change selection and ML-DSA signing for one or more inputs.
+5. A hard rejection of legacy Schnorr/ECDSA spends for outputs advertised as PQ-protected.
+6. Mnemonic/seed backup and clean restore of the PQ key material; verify restored wallet derives the same address and can spend.
+7. Clear CLI commands/help and explicit warnings before sending; avoid ambiguous default BIP32 account creation.
+8. E2E from coinbase maturity through two successive PQ spends across independent nodes.
+
+**MVP approach:** reuse `kaspa_cli` and wallet-core; add a small Qaspa-specific PQ account flow and make PQ the explicit/default account for the new network. Do not build a new terminal UI or include Flutter. Disable stealth for first mainnet unless its spend path is replaced with PQ-safe signing.
+
+## 15. Stratum Bridge: role, value and integration decision
+
+### What it does
+
+The Stratum Bridge is an adapter between two different interfaces:
+- Qaspa full node: produces block templates / mining jobs and accepts a valid solved block through its node RPC.
+- Existing mining hardware/software: expects the Stratum JSON-RPC protocol (subscribe, authorize, set difficulty, notify jobs, submit shares).
+
+The bridge obtains work from the node, translates it into Stratum jobs, sends jobs to connected ASIC/GPU miners, validates/forwards submitted work as appropriate, and submits a valid network solution to the node. The bridge is not the consensus engine, not a wallet, and not itself a complete public mining pool.
+
+Why it matters: it can save us from writing and maintaining ASIC protocol handling and makes it possible to target existing Kaspa-compatible miners if Qaspa retains the compatible kHeavyHash work format and the bridge is correctly adapted. **Keep and evaluate this as the preferred MVP mining integration. Do not forget or replace it with a custom miner without evidence that the bridge cannot support Qaspa.**
+
+### Important boundaries
+
+1. **Bridge != pool.** A bridge connected to one node can expose Stratum work to miners, but a public pooled-mining service also needs share accounting, worker identities, vardiff, stale/duplicate share handling, payout thresholds, durable accounting, anti-abuse controls and payment reconciliation. No production Qaspa pool with these functions was verified.
+2. **Bridge != ASIC compatibility guarantee.** The docs list IceRiver, Bitmain/Antminer/GodMiner, BzMiner and Goldshell protocol variants, but those are upstream bridge capabilities. Test the exact bridge build against a real ASIC and Qaspa node; verify accepted blocks and correct Qaspa PQ payout.
+3. **Bridge is documented as beta.** Pin an exact commit and qualify/fork it; don't blindly track upstream latest.
+4. **Qaspa address support is a gate.** Bridge docs examples use `kaspa:` payout strings. Confirm the bridge forwards Qaspa network ID/prefix and coinbase script correctly; do not assume a Kaspa address will work on Qaspa.
+5. **Share difficulty is not network consensus difficulty.** A Stratum share can be below the network target and only count for pool accounting; only a network-valid block advances Qaspa.
+6. **Solo vs pooled mining.** For an initial solo bridge, a miner receives the block reward directly if it finds a network-valid block. This is not proportional pooled payout and has high variance. A real pool is a separate service and a separate launch requirement if we promise pool mining.
+
+### Recommended decision
+
+- Retain kHeavyHash initially if Kaspa ASIC compatibility is a hard product requirement.
+- Build/test the existing Stratum Bridge against Qaspa's own node and PQ payout scripts.
+- First MVP may expose a documented **solo Stratum endpoint** (one payout address per miner/operator) if the bridge path passes qualification.
+- Do not claim “Kaspa miners can mine Qaspa” until at least one real ASIC/software miner has submitted a valid Qaspa block on an isolated Qaspa network.
+- Do not claim pooled mining until share accounting and payouts have been separately implemented and tested.
+- **Independent cryptographic/protocol review is a P0 launch gate:** obtain review by a qualified reviewer independent of the implementation team, publish the reviewed scope and disposition, and resolve or explicitly reject every critical/high finding before Genesis/mainnet launch. AI review and internal E2E do not satisfy this gate.
+- Record the 51%/hashrate concentration risk as an explicit mainnet go/no-go decision; ASIC compatibility means the same external hash market can potentially attack a small Qaspa network.
+
+### Bridge qualification test
+
+1. Start a clean Qaspa node with final network ID, genesis, address prefix and RPC settings.
+2. Start a pinned Stratum Bridge configured to that node.
+3. Connect a real Kaspa-compatible ASIC/miner using the documented Stratum host/port and a Qaspa PQ payout address.
+4. Confirm subscription/authorization and repeated job notifications.
+5. Confirm share submission response semantics, including low-difficulty shares vs network-valid block solutions.
+6. Mine at least one actual network-valid block; verify node accepts it and the coinbase output belongs to the intended PQ address.
+7. Wait for maturity and spend the reward with the CLI PQ wallet.
+8. Restart bridge and node; verify reconnection and no stale-job or payout corruption.
+9. Record miner model/firmware, bridge commit, node commit, config, logs and accepted block hash.
+
+## 16. Whole-system consistency checks still required
+
+The following are easy to miss when reviewing modules independently. They must agree before genesis is frozen:
+
+- **One source of truth for network identity:** genesis hash, network ID/magic, address prefix, P2P/RPC/Stratum ports, DNS seeds, data directory, wallet network selection, explorer config, mining bridge config and release metadata must all identify the same Qaspa network.
+- **No accidental Kaspa mainnet fallback:** default CLI server, RPC resolver, node seeds and bridge defaults must not silently connect to Kaspa mainnet or accept Kaspa addresses.
+- **Consensus activation schedule:** every ML-DSA opcode/script version, master/delegation rule and stealth feature must have identical activation parameters on every node. Prefer PQ rules active from genesis; avoid a late activation that creates legacy spendable funds.
+- **No mixed protection loophole (policy choice must be explicit):** Under **Strict PQ-only**, consensus must reject every non-PQ spendable output at creation (including coinbase/miner outputs) and reject every legacy/non-PQ spend path; mempool policy alone is insufficient. Non-spendable data outputs may be allowed only if they cannot carry spendable value or bypass validation. Under **Mixed**, classical outputs may exist, but the wallet/Explorer must label them as not PQ-protected and product claims must not say every spendable coin is quantum-resistant. The selected policy is an owner decision tracked in [Genesis v1 PQ invoice proposal (PR #19)](https://github.com/qaspa-org/qaspa/pull/19); do not silently assume one policy. In either mode, an output labelled PQ-protected must have no alternate Schnorr/ECDSA spend path.
+- **Block/transaction limits:** max script size, max block mass, sig-op accounting, mempool limits, RPC limits, P2P message limits, relay policy and miner template selection must all accommodate PQ key/signature sizes while rejecting oversized DoS payloads.
+- **Wallet key lifecycle:** creation, encryption, backup, restore, password changes, account rotation, watch-only, address reuse and accidental BIP32 account selection must be consistent with the PQ security promise.
+- **Explorer privacy boundary:** public API must not reveal stealth scan keys or falsely offer stealth address history; hide/defer stealth entirely if disabled for MVP.
+- **Mining reward maturity and accounting:** coinbase maturity, subsidy schedule, fee attribution, block reorg handling and pool payouts (if any) must not diverge between consensus, wallet, explorer and pool.
+- **Operational security:** no hard-coded dev keys, default passwords, publicly writable RPC, Docker socket controller, exposed metrics without controls, or private wallet files on seed nodes.
+- **Reproducible build and release:** pin upstream commit, Rust toolchain, dependency lockfile, build flags and binaries; publish hashes and source tag before launch.
+- **Upgrade and incident plan:** node upgrade compatibility, emergency stop/communication plan, checkpoint/recovery policy, seed rotation, wallet warning and exploit disclosure channel.
+- **Fair launch verification:** publish genesis hash, reward schedule, launch time and binary hashes in advance; founders must not have private early access or undisclosed allocations.
+- **Independent assurance:** AI review and internal E2E are useful, but PQ signature/consensus changes warrant an external cryptography/protocol review. If the team chooses to skip public testnet, document the residual risk and keep initial exchange exposure low.
+
+## 17. Updated concise status
+
+| Component | What exists | MVP status |
+|---|---|---|
+| Full node / DAG / kHeavyHash | Large inherited Kaspa Rust node | Reuse; Qaspa genesis/network still required |
+| ML-DSA primitives / script work | FIPS 204 library and consensus/script work | Verify full spend coverage |
+| Native CLI | Inherited Kaspa CLI and wallet-core | Reuse; PQ path not integrated end-to-end |
+| ML-DSA master account | Anchor/delegation management | Not a normal spend wallet |
+| Stealth account | ECDH one-time outputs and scan support | Schnorr spend; defer/disable for PQ MVP |
+| Stratum Bridge | Upstream-derived bridge code and ASIC protocol support | Preferred mining adapter; qualify on Qaspa |
+| Test miner agent | Solo gRPC + test Stratum client | Test tooling only, not production pool/miner |
+| Pool | No verified Qaspa payout service | Not in first MVP unless separately recovered |
+| Explorer | React Router source snapshot, Qaspa API client, tests and service CI now exist; current CI builds/tests the frontend | Development snapshot only; no verified deployed endpoint, Qaspa chain identity or full-stack E2E in CI |
+| Go REST API | Tracked Go service, PostgreSQL migrations, SQLC, feature handlers and Kaspad adapter; short tests/build pass | Development snapshot; no full-stack E2E in CI, no strict node readiness/network-identity gate, production transport/configuration still required |
+| Indexer / socket | Python indexer and Socket.IO source restored | Indexer parser tests pass; socket CI is syntax-only; no PQ output/reorg behavior qualification |
+| Local devnet | Compose cluster, controller, txgen/miner profiles | Useful harness; fix test gaps/secrets before reuse |
+| Release | No GitHub release artifacts found | Build/release pipeline required |
+
+
+
+
+## 18. Additional critical findings from deeper whole-repo review
+
+### 18.1 `repos/` is intentionally Git-ignored — recovery target is now known
+
+The root `.gitignore` explicitly contains:
+
+```gitignore
+# Local forks/clones for explorer work (kept as separate git repos, not tracked here)
+repos/
+```
+
+Therefore the absence of `repos/` from the GitHub tree does **not** mean those repositories were never cloned or that the work was abandoned. The repo design intentionally keeps them as separate local Git repositories.
+
+The historical audit identifies these exact expected directories:
+- `repos/qaspa-explorer-ng`
+- `repos/qaspa-db-filler`
+- `repos/qaspa-socket-server`
+- `repos/qaspa-rest-api`
+- `repos/qaspa-pool`
+
+The strongest recovery target is the original Qaspa project directory on the development machine, specifically its ignored `repos/` subdirectory. The current connected GitHub source cannot read arbitrary ignored files on that computer. Do not recreate these repositories or overwrite the old directory until it is inspected and copied safely.
+
+The Makefile confirms that pool functionality was planned beyond a bare volume:
+- `build-pool` builds `../repos/qaspa-pool/docker/Dockerfile`;
+- `pool-dev` expects `npm run dev`;
+- `e2e-test`, `e2e-test-full`, and `e2e-real-test` execute npm E2E scripts from that directory;
+- `up-full` starts nodes + pool + miner in pool mode;
+- Compose expects `sql/init.sql`, pool app and Redis/Postgres services.
+
+So the accurate conclusion is: **a Qaspa pool implementation was clearly planned and wired into local orchestration/E2E commands, but its source code and test results are not available in the tracked public repository.** It is an unresolved local recovery item, not proof that no pool was ever implemented.
+
+### 18.2 Mainnet is still the Kaspa mainnet, not an independent Qaspa mainnet
+
+Direct source inspection confirms:
+- `MAINNET_PARAMS.net = NetworkId::new(NetworkType::Mainnet)`;
+- `MAINNET_PARAMS.genesis = GENESIS`;
+- `GENESIS` is the inherited Kaspa mainnet genesis (timestamp 1637609671037 and Kaspa checkpoint data in its coinbase payload);
+- the mainnet DNS seed list contains Kaspa-operated domains such as `kaspanet.org`, `kaspad.net`, `kaspa.ws`, and `kaspacalc.net`;
+- `NetworkType` currently has only Mainnet, Testnet, Devnet and Simnet;
+- conversion from NetworkType to address Prefix maps Mainnet to the existing Kaspa Mainnet prefix;
+- default RPC/P2P ports are the inherited Kaspa ports.
+
+This is a stronger finding than merely saying that the genesis needs replacement. Qaspa currently has no first-class independent mainnet identity in the shared network model. A safe mainnet requires a coherent Qaspa identity design spanning consensus serialization, network handshake, NetworkId, address prefix/checksum, CLI parsing, wallet network binding, data directories, RPC defaults, P2P ports, seed discovery, explorer and bridge config. A string label or changing DNS entries alone is not enough. This is a **P0 protocol design and implementation blocker**.
+
+### 18.3 Direct ML-DSA coinbase payout does not fit the current coinbase script limit
+
+The standard ML-DSA pay-to-address script is 1,316 bytes (pushdata opcode + 2-byte length + 1,312-byte public key + ML-DSA check opcode). However `MAINNET_PARAMS.coinbase_payload_script_public_key_max_len` is still 150 bytes. The ML-DSA script is therefore too large for the current direct coinbase miner payout field.
+
+This makes the earlier “mine a block directly to a PubKeyMLDSA address” plan unproven and likely invalid under current mainnet parameters. Do not simply raise the limit without assessing block/coinbase payload limits and serialization/DoS consequences.
+
+Potential compact solution to evaluate before changing consensus:
+- pay the coinbase to a short script-hash / commitment output;
+- make the redeem/spend script enforce ML-DSA signature verification and bind the intended public key/commitment;
+- ensure the wallet can derive, restore and spend it;
+- prove all nodes validate the same script and miner template;
+- benchmark script execution, mass and relay limits.
+
+An ML-DSA master anchor may be relevant, but the existing master account is a delegation/metadata account and must not be assumed to be a compact spendable coinbase script until its actual script semantics are demonstrated. This is a hard P0 dependency between miner payout, consensus and CLI wallet.
+
+### 18.4 Mainnet and devnet parameters differ in ways that can hide launch bugs
+
+Mainnet, testnet and devnet currently contain ML-DSA-related mass settings (`mass_per_script_pub_key_byte=2`, `mass_per_sig_op=800`, `max_block_mass=2,000,000`) but also retain the 150-byte coinbase miner script limit. Devnet has a custom genesis and ML-DSA master activation always on; that does not prove mainnet payout behavior.
+
+The local Compose cluster launches nodes with `--devnet`, `--enable-unsynced-mining` and `--nodnsseed`. It therefore cannot qualify the mainnet network identity, mainnet coinbase constraints, real DNS/P2P bootstrap or production sync path. A private rehearsal must use a dedicated Qaspa mainnet-like parameter set and fresh data directories after the final protocol design is fixed.
+
+### 18.5 The local pool path is a separate integration and security boundary
+
+Compose pool profile expects:
+- a PostgreSQL pool DB with a password defaulting to `pool_secret`;
+- SQL init mounted from ignored `repos/qaspa-pool`;
+- Redis and a pool app image built from the ignored repository;
+- Stratum ports 3333/3334/3335 and metrics/health on 9300;
+- miner agent configured for pool mode and Qaspa payout address.
+
+Before reusing recovered pool code, inspect:
+- share validation against Qaspa's exact PoW target and block template;
+- stale/duplicate share and vardiff behavior;
+- block candidate submission and block reward reconciliation;
+- durable share accounting and crash/restart idempotency;
+- payout batching, minimum thresholds and fee accounting;
+- SQL migrations, auth/admin API, rate limits and exposed metrics;
+- whether the test miner client is compatible with this pool's exact Stratum dialect;
+- secret handling: remove default passwords and do not reuse devnet credentials.
+
+If pool source cannot be recovered quickly, solo Bridge is a narrower launch option; do not advertise pooled payouts until this integration is qualified.
+
+### 18.6 Updated P0 launch blockers
+
+Add these explicit P0 gates to the earlier table:
+1. Define and implement a unique Qaspa NetworkType/NetworkId and address prefix; prevent any Qaspa node/wallet from silently connecting to Kaspa.
+2. Replace inherited mainnet genesis and all network identity constants as one reviewed protocol change.
+3. Resolve the 150-byte coinbase miner script limit vs 1,316-byte direct ML-DSA pay-to-address script; prove a compact PQ-safe payout path.
+4. Recover and inspect ignored local `repos/qaspa-pool` before deciding whether a pool can be included in MVP.
+5. Run mainnet-like multi-node E2E using the exact independent Qaspa identity and actual miner payout path, not only `--devnet`.
+
+These findings supersede any earlier wording that treated independent mainnet configuration or direct ML-DSA coinbase payouts as straightforward small changes.
+
+
+
+### 18.7 ML-DSA master account can display a PQ receive address, but that is not proof it can spend it
+
+A more precise wallet finding from `wallet/core/src/account/variants/mldsa_master.rs`:
+- `MldsaMasterAccount::receive_address()` returns a `Version::PubKeyMLDSA` address for Level2 (and rejects Level3/5 because the current address version is fixed to the Level2 public-key length).
+- The account's purpose and methods are explicitly master anchor / metadata / delegation signing.
+- The generic wallet `Signer` in `wallet/core/src/tx/generator/signer.rs` derives secp256k1 secret keys and calls `sign_with_multiple_v2`; it does not sign ML-DSA.
+- The account implementation does not provide a demonstrated ML-DSA `create_address_private_keys` spend path.
+- Separately, the coinbase script length limit (150 bytes) prevents treating this 1,316-byte direct ML-DSA script as a proven miner payout.
+
+Thus the CLI can create a master account and display a PQ address, but **the end-to-end path “mine to this address → mature → spend with ML-DSA” is not established and appears incomplete**. This is the exact acceptance test, not something to infer from the address display.
+
+### 18.8 Clarification: some mainnet ML-DSA mass parameters are already changed
+
+The audit should not imply every ML-DSA consensus parameter is untouched on mainnet. `MAINNET_PARAMS` already has `mass_per_script_pub_key_byte=2`, `mass_per_sig_op=800`, and `max_block_mass=2,000,000`, with comments describing ML-DSA optimization. The critical remaining mainnet issues identified here are the inherited network/genesis identity and the 150-byte coinbase miner-script limit, plus proof of the actual PQ spend path. Keep the favorable existing mass changes, but benchmark and independently review them before launch.
+
+
+
+## 19. Upstream divergence and security maintenance (new P0/P1 finding)
+
+The Qaspa fork's latest tracked upstream sync is the 2026-04-10 merge commit `3306e991e83f1d175dbe660cc962546648321569` (HEAD `e671e737...`). The current `kaspanet/rusty-kaspa` master was pushed 2026-12-02. Cross-repository comparison reports a diverged history: approximately **172 upstream commits are not in Qaspa's baseline**, while Qaspa also has substantial fork-specific commits. This is not a safe one-click merge; it is a real maintenance/rebase workstream.
+
+### Concrete upstream changes to review before mainnet
+
+- **2026-11-12 — mempool spent-outpoint index cleanup**: upstream commit `bb738ee0d789344234666e4497864a2086f0f4a2` simplifies the old `MempoolUtxoSet` to an outpoint-spender index and removes stale/unused UTXO-set bookkeeping. Qaspa still has the older `MempoolUtxoSet` implementation. Upstream's own commit message says the stale UTXO removal was a latent correctness/symmetry issue with no current runtime effect because that field was write-only; do not overstate it as a demonstrated exploit, but review and port the cleanup/tests.
+- **2026-09-20 — reject coinbase transactions from mempool**: upstream commit `eb0a856d4e1ef9d884c5997bc43408091f5a5632` adds explicit `RejectCoinbase` validation and a regression test. Qaspa's current `validate_and_insert_transaction.rs` and mempool errors do not contain that explicit guard. Review and port unless Qaspa has an equivalent invariant elsewhere.
+- **2026-07-27 — Stratum Bridge observability/load hardening**: upstream commit `7de0d4ac4013b2081f3c3c924109a8f2e7824432` updates dashboard behavior under load and bounds Prometheus metric cardinality. Qaspa's bridge files differ and still need a targeted diff review; don't assume the local bridge has the later upstream fix.
+- **2026-11-15 — upstream SECURITY.md**: upstream now documents private vulnerability reporting and supported versions. Qaspa has no corresponding `SECURITY.md`. Add a Qaspa-specific disclosure policy before public mainnet.
+- **2026-11-29 — dependency updates**: upstream has newer Cargo.toml/Cargo.lock dependency updates. Qaspa's lockfile is from April. Review security advisories and compatibility; do not blindly copy the upstream lockfile across the PQ fork.
+
+### Required process
+
+1. Create a fork-maintenance inventory of all upstream commits since the April sync, grouped by consensus, mempool, wallet, RPC/P2P, mining/bridge, dependencies and CI.
+2. Identify security fixes and correctness fixes first; inspect patches and tests.
+3. Port changes selectively into a dedicated integration branch while preserving Qaspa ML-DSA/stealth code and consensus behavior.
+4. Run the full Rust CI, consensus/integration tests, wallet fuzzers, network E2E and bridge tests after each logical batch.
+5. Compare consensus behavior and serialized protocol vectors before/after; never change network rules accidentally as part of an upstream sync.
+6. Record deferred upstream changes and rationale; add SECURITY.md and pin the exact upstream base commit in project metadata.
+
+**Launch gate:** no public mainnet release should be built from a fork that is roughly seven months behind upstream without a reviewed security/correctness delta. This does not mean blindly merging 172 commits; it means understanding and resolving the delta before exposing a public money network.
+
+
+
+
+## 20. Static contradiction in the ignored Rust ML-DSA transaction E2E
+
+A full read of `crypto/txscript/tests/mldsa_transactions_e2e.rs` reveals a more precise result than simply “ignored tests need running”:
+
+- `test_mldsa_transaction_creation_and_mining` is marked `#[ignore]`.
+- It returns successfully without exercising anything if `./target/release/kaspad` is absent.
+- If the binary exists, it calls `generate_blocks(&wallet.address_string(), 10)` where the wallet address is `Version::PubKeyMLDSA`.
+- `pay_to_pub_key_mldsa` creates a 1,316-byte script.
+- `CoinbaseManager::serialize_coinbase_payload` and `modify_coinbase_payload` reject any miner script larger than `coinbase_payload_script_public_key_max_len`; current DEVNET/TESTNET/MAINNET value is 150 bytes.
+- The Rust E2E helper uses the node's `generateBlock` RPC and `expect("Failed to generate blocks")`.
+
+Therefore, from static source analysis, the first funding step is expected to return `PayloadScriptPublicKeyLenAboveMax` and panic at the `expect` unless the test uses a compact script or the parameter is changed. It is not evidence of a passing coinbase-to-PQ-wallet path. This is a deterministic code-path contradiction, not a runtime reproduction; record it as **P0 static finding pending execution**.
+
+The same file's propagation test is also `#[ignore]`; if node 2/3 does not see the transaction it prints “(in mempool)” and continues without failing, so its “PASSED” message is not a strict propagation assertion.
+
+Required fixes to the test suite:
+1. Make missing `kaspad` a hard test failure in CI, not a successful early return.
+2. Resolve compact PQ coinbase payout before the test attempts to mine directly to a PubKeyMLDSA address.
+3. Assert coinbase script acceptance and actual UTXO discovery.
+4. Assert transaction is present on every peer; no “mempool” fallback that passes silently.
+5. Mine the transaction, assert its txid is in an accepted block, and verify recipient balance on a second node.
+6. Restore a fresh CLI wallet from backup and spend the received funds again; the current test uses a custom `MLDSAWallet` helper and does not exercise the CLI.
+7. Run the test from clean CI-built release artifacts with explicit test reports and no ignored/skipped status treated as PASS.
+
+
+
+## 21. Revised LOC confidence after the new P0 findings
+
+The earlier `4,050–9,300 LOC` (rounded as 4–9k) is **not a reliable complete-mainnet estimate** now that the independent network identity, coinbase size contradiction, ignored local pool/explorer sources and upstream divergence have been examined in more detail.
+
+Keep that earlier range only as a provisional implementation estimate for a narrow scenario where:
+- the existing PQ spend/consensus work can be completed without redesign;
+- a compact, consensus-safe PQ coinbase payout already exists or is a small extension;
+- the Qaspa NetworkId/prefix changes are contained;
+- the ignored local pool/explorer repositories are recovered and reusable;
+- upstream maintenance can be handled as a small selective patch set.
+
+Those assumptions are not yet proven. The current mainnet task breakdown is:
+1. Qaspa network identity + new genesis + wallet/RPC/bridge/seed integration.
+2. Compact PQ miner payout + ML-DSA spendable account + CLI send/recovery.
+3. Selective upstream security/correctness sync.
+4. Production qualification of Stratum Bridge and (only if source recovered) pool.
+5. Minimal explorer recovery/adaptation.
+6. Real no-skip multi-node coinbase-to-CLI-spend E2E, fuzzing and benchmarks.
+
+Do **not** set a hard LOC target or tell contributors the MVP is definitely 4–9k LOC. Confidence in that range falls to **2/10 for full mainnet scope**. Re-estimate after (a) recovering `repos/`, (b) deciding the compact coinbase script design, and (c) scoping the exact NetworkId/prefix change. Counting lines is secondary to proving the P0 money path.
+
+
+
+## 22. Wallet fee/mass estimator is still hard-coded for Schnorr
+
+A further critical CLI-wallet integration issue is in `wallet/core/src/tx/mass.rs`:
+- `SIGNATURE_SIZE = 1 + 64 + 1` is hard-coded to the legacy 64-byte signature plus hash-type encoding.
+- `calc_compute_mass_for_signature` and `calc_signature_compute_mass_for_inputs` use this constant for unsigned transaction estimates.
+- `is_transaction_output_dust` and `STANDARD_OUTPUT_SIZE_PLUS_INPUT_SIZE` assume a typical 148-byte Schnorr/P2PK input.
+- An ML-DSA-44 signature is 2,420 bytes before the hash-type byte and script push encoding, and the ML-DSA public key/script is much larger than the P2PK case.
+
+This means a future ML-DSA signer alone is insufficient: the CLI may under-estimate unsigned transaction mass and fees, calculate incorrect dust thresholds, or construct a transaction that is rejected by mempool policy after signing. Consensus computes actual serialized transaction mass, so wallet pre-estimation must match the final script size and signature class.
+
+Required MVP change:
+1. Make signature/script size estimation depend on the actual input script type and parameter set, not a single global constant.
+2. Use the real encoded ML-DSA signature-script size, including pushdata and sighash bytes.
+3. Rework dust calculation for PQ spends; do not blindly retain the 148-byte input assumption.
+4. Add tests comparing estimated mass against the actual signed transaction mass for one/multiple PQ inputs, change, and near-dust outputs.
+5. Verify fee selection is sufficient under the exact Qaspa mainnet parameters and relay policy.
+
+This is a P0 wallet usability/transaction-acceptance blocker and is now included in the critical work breakdown.
+
+
+
+### Readiness scores updated after fee/mass and integration review
+
+- Existing inherited CLI shell: **7/10** as a Kaspa-derived BIP32 wallet interface.
+- Qaspa PQ CLI MVP: **3/10**; no complete native CLI PQ send/restore path, and fee/mass/dust estimation remains Schnorr-sized.
+- Stratum Bridge code availability: **7/10** as a reusable upstream-derived adapter with several ASIC protocol handlers.
+- Qaspa mainnet Bridge qualification: **3/10** until unique network ID, PQ coinbase payout, real hardware block acceptance and reward spending are proven.
+
+
+
+### 18.9 Flutter wallet is not a shortcut for the MVP
+
+The repository contains a substantial Flutter UI, but the prior component inventory counted 196 handwritten Dart files / 18,612 physical lines, while the native and web Rust bridge implementations each contain 52 `UnimplementedError` sites; the bridge factory does not yet create a working backend and the app module still defers Rust connection to a later phase. Its default configuration points to `mainnet.kaspa.org`.
+
+This reinforces the scope decision: **do not spend MVP time reviving Flutter**. The native Rust CLI is the intended first wallet surface, but it still needs the PQ account, signer, fee/mass, recovery and coinbase payout work documented above. Flutter can be revisited only after the same Rust wallet API is proven and the Qaspa network identity is implemented.
+
+
+## 23. Re-audit after the services monorepo restore on current master (2026-12-04)
+
+The initial sections above were written against the pre-restore audit baseline. Master now includes the services restoration from PR #17 at commit `d32b0316c63b20b87f9bd3341f498c777317cc72`. The prior statement that the Explorer/API existed only as plans is no longer accurate. This section supersedes the earlier repository-discovery and concise-status wording where they conflict.
+
+### 23.1 What now exists in tracked source
+
+- **Go REST API:** `services/api/` contains a Go HTTP API, PostgreSQL/SQLC schema and migrations, repositories/use-cases/handlers for blocks, transactions, addresses, stats, search, stealth and info, plus a Kaspad gRPC adapter and WebSocket broadcaster.
+- **Explorer frontend:** `services/explorer/` contains a React Router application, a Qaspa API client, configuration, unit tests and a Docker build. Its README is still the generic React Router starter README and does not establish production deployment.
+- **Indexer and socket:** Python indexer source and socket service are present. Current CI runs parser tests for the indexer, but only `compileall` for the socket service.
+- **Explorer full-stack test harness:** `services/e2e-tests/explorer/` contains pytest helpers/tests and a Docker Compose overlay for testnet + indexer + REST API. This is a tracked harness, not evidence that the complete suite has been run or is enforced in CI.
+
+### 23.2 What the current CI actually proves
+
+For restored master commit `d32b0316c63b20b87f9bd3341f498c777317cc72`, GitHub Actions returned these completed results:
+
+| Workflow | Result | Actual coverage |
+|---|---|---|
+| Services explorer — run `47381314529` | PASS | `npm ci`, `npm test`, `npm run typecheck`, `npm run build` |
+| Services API — run `47381314582` | PASS | Go short/unit tests (infrastructure integration excluded) and build |
+| Services Python — run `47381314658` | PASS | Indexer pytest suite; socket syntax compilation only |
+| Rust Tests — run `47381314879` | PASS | Existing Rust workspace checks/tests, WASM checks/build and lints |
+
+These are useful build/unit/parser checks. They do **not** prove the end-to-end path node → indexer → PostgreSQL → API → Explorer against an independent Qaspa network. The API root workflow calls `make test-unit` and `make build`; it does not call `make test-integration`. A second workflow file under `services/api/.github/workflows/test.yml` is nested inside the service directory rather than the repository's root `.github/workflows`, so it is not automatically discovered as a repository workflow. The full-stack pytest/Compose harness is not invoked by the current root service workflows.
+
+### 23.2.1 The tracked Explorer E2E harness is not yet a strict release gate
+
+A closer source read of `services/e2e-tests/explorer/` shows it is more useful than a README-only plan, but it must not be described as a qualified PQ payment E2E:
+- The Compose overlay expects an already-running devnet and an external Docker network with hard-coded node/database IPs. It sets `ENABLE_STEALTH_INDEXING=true` and uses development database credentials; it is not an independent Qaspa-mainnet rehearsal.
+- The Makefile's `up` target runs `make seed || echo "Warning: seed data could not be applied"` and still prints that the E2E environment is ready. Seed failure is therefore non-fatal and can leave tests running against incomplete fixtures.
+- The fixture's `wait_for_blocks` waits for at least 10 indexed blocks, but it does not itself mine blocks or prove the expected network identity.
+- Several tests skip when sample transactions/blocks are absent. The block-count and DAA-score progression tests assert only `current >= initial`, not that progress occurred. Coinbase-index tests skip when no suitable transaction is found.
+- The Python tests are marked legacy and point to Go unit/integration tests as replacements. The Go tests are not substitutes for node→indexer→DB→API→Explorer E2E.
+- The suite does not create a PQ invoice, receive a miner reward to a compact PQ output, mature it, spend it with ML-DSA, or assert cross-node propagation/reorg recovery.
+
+Thus the harness can provide useful Explorer/indexer integration coverage after its seed/readiness assertions are hardened, but it currently does not qualify the Genesis v1 PQ money path. Do not count skipped tests or an environment that continued after seed failure as complete E2E.
+
+
+The pool and faucet root workflows are `workflow_dispatch` only. Their current checks are limited to a pool unit subset/build and faucet library unit tests; neither proves share accounting/payout or faucet coinbase-to-spend qualification.
+
+### 23.3 API operational/security findings from source
+
+- `services/api/internal/platform/config/config.go` defaults HTTP host to `0.0.0.0`, CORS origins to `*`, WebSocket enabled, rate limiting enabled, stealth enabled, and Kaspad integration disabled. The wildcard CORS path logs a warning but does not fail startup. Production deployment must explicitly set trusted CORS origins and disable legacy stealth for PQ mainnet.
+- `services/api/internal/platform/kaspad/client.go` uses gRPC `insecure.NewCredentials()`. Keep this RPC hop on a trusted private network or add authenticated transport before exposing it across untrusted networks.
+- **P1: API per-IP rate limiting is spoofable.** `services/api/go.mod` pins `github.com/go-chi/chi/v5 v5.1.0`; `services/api/internal/platform/httpserver/server.go` installs `middleware.RealIP` unconditionally before the rate limiter, while `middleware.go` says `TrustProxy=false` and `getIP()` then trusts `RemoteAddr`. The legacy Chi middleware overwrites `RemoteAddr` from caller-controlled `X-Forwarded-For` / `X-Real-IP`, so the later `TrustProxy` check does not protect the rate-limit key or request log. This matches upstream advisory [GHSA-3fxj-6jh8-hvhx](https://github.com/go-chi/chi/security/advisories/GHSA-3fxj-6jh8-hvhx), which affects Chi through v5.2.1 and is fixed in v5.3.0; the [Chi v5 middleware docs](https://pkg.go.dev/github.com/go-chi/chi/v5/middleware) mark `RealIP` deprecated and vulnerable. **Required fix before public API exposure:** upgrade to a patched Chi release and remove `middleware.RealIP`; select `ClientIPFromRemoteAddr` for direct exposure or a trusted-proxy-aware middleware with explicit proxy CIDRs, then use the resolved client IP consistently for rate limiting and logs. Add regression tests proving spoofed XFF/X-Real-IP cannot create a new rate-limit bucket.
+- In `services/api/cmd/api/main.go`, Kaspad connection failure is logged and the API continues starting without the node adapter. `/ping` is a liveness response only. `/health` checks PostgreSQL but returns HTTP 200 even when its JSON body reports `status: unhealthy`; it does not verify Kaspad connectivity or the expected Qaspa chain identity. Do not use either endpoint alone as production readiness.
+- The Explorer's build-time defaults are `https://api.qaspa.org`, network label `qaspa-mainnet` and address prefix `qaspa`. These are configuration defaults, not proof that a live service is deployed or that the backend is connected to a unique Qaspa genesis. The current Rust address prefix maps `qaspa` as an alias of the inherited Mainnet prefix; a UI label cannot establish chain identity.
+- The API `.env.example` includes development database credentials and `ENABLE_STEALTH=true`. Never use these sample values in production; explicitly disable the legacy secp256k1 ECDH/Schnorr stealth API for a PQ-only mainnet profile.
+
+### 23.4 Corrected current readiness statement
+
+The repository now has more than design documents: it has a tracked Go API and React Explorer snapshot with successful isolated service CI, plus an indexer/socket source tree and a documented Compose-based E2E harness. The right conclusion is **implemented development components, not a production-qualified explorer stack**. Missing proof remains: deployment/configuration against the final independent Qaspa chain ID, real node RPC connectivity, indexer ingestion and reorg correctness, API/database consistency, WebSocket event behavior, Explorer end-to-end flows, privacy-safe output classification, and automated execution of the full-stack E2E suite.
+
+Do not repeat the old claim that the Explorer/API source does not exist. Equally, do not upgrade the readiness rating merely because source and unit workflows now exist.
