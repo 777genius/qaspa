@@ -16,7 +16,7 @@ testnet-up:
 
 # Stop testnet and remove dynamically-created miner containers
 testnet-down:
-	@docker ps -aq --filter "label=qaspa.cluster=testnet_local" --filter "label=qaspa.role=miner" | xargs -r docker rm -f
+	@docker ps -aq --filter "label=qaspa.cluster=testnet_local" --filter "label=qaspa.role=miner" --filter "name=e2e-miner-" | xargs -r docker rm -f
 	cd $(TESTNET_DIR) && make down
 
 # Start E2E services (assumes testnet is already running)
