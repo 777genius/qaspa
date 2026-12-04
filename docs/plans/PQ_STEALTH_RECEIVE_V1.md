@@ -951,6 +951,12 @@ Consequently, a Qaspa HRP alias is not proof of a separate network. Before any i
 
 **Do not launch with only the current `qaspa` string alias.** This decision is independent of the PQ invoice script and is a prerequisite for an independently operated Qaspa mainnet.
 
+**Chain-ID derivation must also be frozen before Genesis:** 
+- **A. Derive from the final genesis block hash** (optionally domain-separated with a fixed Qaspa tag). This is simple and deterministic, but two networks that intentionally share the same genesis state/hash also share the replay domain unless another unique value is included.
+- **B. Define an explicit 32-byte immutable Qaspa chain ID before genesis construction and commit it in genesis metadata/parameters; use the exact value in P2P handshake, RPC server info and ML-DSA signing preimage.** This supports an imported state snapshot or multiple Qaspa networks with similar genesis state, but requires a canonical generation/commitment rule and test vectors.
+
+**Recommendation:** B if imported state or same-genesis test networks remain possible; A is acceptable only if the final genesis hash is guaranteed unique for every network instance and all clients use that hash as the signing domain. Do not derive the chain ID from a mutable network label or HRP.
+
 **Owner decision — chain lineage**
 - **A. New independent Genesis:** clean supply/emission start, no inherited legacy outputs, and a simpler path to strict PQ-only policy.
 - **B. Import an existing Kaspa state snapshot:** preserves existing history/distribution, but requires an explicit transition policy for legacy Schnorr/ECDSA outputs before strict PQ-only spending can be enforced.
