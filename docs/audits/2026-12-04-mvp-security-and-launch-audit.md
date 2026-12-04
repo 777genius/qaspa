@@ -446,6 +446,8 @@ The following are easy to miss when reviewing modules independently. They must a
 | Explorer | React Router source snapshot, Qaspa API client, tests and service CI now exist; current CI builds/tests the frontend | Development snapshot only; no verified deployed endpoint, Qaspa chain identity or full-stack E2E in CI |
 | Go REST API | Tracked Go service, PostgreSQL migrations, SQLC, feature handlers and Kaspad adapter; short tests/build pass | Development snapshot; no full-stack E2E in CI, no strict node readiness/network-identity gate, production transport/configuration still required |
 | Indexer / socket | Python indexer and Socket.IO source restored | Indexer parser tests pass; socket CI is syntax-only; no PQ output/reorg behavior qualification |
+| Pool | TypeScript/Prisma/Stratum/share accounting/payout source and devnet E2E tests restored | Manual-only CI runs unit subset/build; E2E is not in PR CI and current stealth payout is classical, not PQ-safe |
+| Faucet | Rust/Axum API, database/Redis, rate limiting and testcontainers integration tests restored | Manual-only CI runs library tests only; current signer/secondary-key placeholder does not qualify PQ payouts |
 | Local devnet | Compose cluster, controller, txgen/miner profiles | Useful harness; fix test gaps/secrets before reuse |
 | Release | No GitHub release artifacts found | Build/release pipeline required |
 
@@ -689,6 +691,8 @@ The initial sections above were written against the pre-restore audit baseline. 
 - **Go REST API:** `services/api/` contains a Go HTTP API, PostgreSQL/SQLC schema and migrations, repositories/use-cases/handlers for blocks, transactions, addresses, stats, search, stealth and info, plus a Kaspad gRPC adapter and WebSocket broadcaster.
 - **Explorer frontend:** `services/explorer/` contains a React Router application, a Qaspa API client, configuration, unit tests and a Docker build. Its README is still the generic React Router starter README and does not establish production deployment.
 - **Indexer and socket:** Python indexer source and socket service are present. Current CI runs parser tests for the indexer, but only `compileall` for the socket service.
+- **Pool:** `services/pool/` contains a substantial TypeScript/Prisma/Stratum implementation, payment worker, share/reward accounting, PPLNS/PPS/Solo strategies, payout code and a separate Vitest devnet E2E suite. It is a restored development snapshot, not a qualified PQ payout service: current payouts use legacy secp256k1 ECDH/Schnorr stealth, and the E2E suite is not run by CI.
+- **Faucet:** `services/faucet/` contains a Rust/Axum API, migrations, Redis integration, rate limiting, idempotency and testcontainers-based integration tests. It still uses a classical transaction builder with a placeholder secondary-key derivation and cannot spend the proposed PQ invoice outputs.
 - **Explorer full-stack test harness:** `services/e2e-tests/explorer/` contains pytest helpers/tests and a Docker Compose overlay for testnet + indexer + REST API. This is a tracked harness, not evidence that the complete suite has been run or is enforced in CI.
 
 ### 23.2 What the current CI actually proves
@@ -717,7 +721,7 @@ A closer source read of `services/e2e-tests/explorer/` shows it is more useful t
 Thus the harness can provide useful Explorer/indexer integration coverage after its seed/readiness assertions are hardened, but it currently does not qualify the Genesis v1 PQ money path. Do not count skipped tests or an environment that continued after seed failure as complete E2E.
 
 
-The pool and faucet root workflows are `workflow_dispatch` only. Their current checks are limited to a pool unit subset/build and faucet library unit tests; neither proves share accounting/payout or faucet coinbase-to-spend qualification.
+The pool and faucet root workflows are `workflow_dispatch` only. The Pool workflow runs a unit subset and build (not its `test:e2e` devnet suite, type-check or lint); the Faucet workflow runs `cargo test --lib` only (not its testcontainers integration tests). Neither is a required PR check, and neither proves production share accounting/payout or faucet coinbase-to-spend qualification.
 
 ### 23.3 API operational/security findings from source
 
