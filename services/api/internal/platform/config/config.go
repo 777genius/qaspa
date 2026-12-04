@@ -7,6 +7,7 @@ import (
 )
 
 type Config struct {
+	NetworkName string
 	Database  DatabaseConfig
 	Server    ServerConfig
 	WebSocket WebSocketConfig
@@ -53,6 +54,7 @@ type FeaturesConfig struct {
 
 func Load() *Config {
 	return &Config{
+		NetworkName: getEnv("NETWORK_NAME", "qaspa-mainnet"),
 		Database: DatabaseConfig{
 			// DATABASE_URL must be set in environment - no default credentials
 			URL: getEnv("DATABASE_URL", ""),
