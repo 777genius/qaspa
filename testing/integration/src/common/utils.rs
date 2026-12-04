@@ -350,7 +350,9 @@ pub async fn mine_block(pay_address: Address, submitting_client: &GrpcClient, li
     // Discard notifications from previous blocks so this helper waits only for the block it submits.
     listening_clients.iter().for_each(|x| {
         x.block_added_listener().unwrap().drain();
-        x.virtual_daa_score_changed_listener().unwrap().drain();
+        if let Some(listener) = x.virtual_daa_score_changed_listener() {
+            listener.drain();
+        }
     });
 
     // Mine a block
