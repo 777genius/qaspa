@@ -50,7 +50,7 @@ The documents explicitly describe setup commands as steps to create/clone those 
 
 Important: do not claim the Qaspa explorer is implemented. For MVP start with a minimal read-only explorer that queries a Qaspa node/RPC and indexes only what is necessary. Do not implement stealth recipient tracing. Re-evaluate the proposed DB/indexer only after license and data-model review. A simple public block/transaction view is sufficient initially; address history can follow if it requires complex indexing.
 
-### 2.4 Mining software / pool
+### 2.4 Mining software / pool: initial audit baseline (superseded by Section 23)
 
 Found:
 - `bridge/` — Kaspa Stratum Bridge source and docs. Docs state support for IceRiver, Bitmain/Antminer/GodMiner, BzMiner and Goldshell protocol variants. This is the most promising route to reuse Kaspa-compatible Stratum clients.
@@ -61,7 +61,7 @@ Found:
 
 **Distinguish three things:** (1) ASIC/desktop miner speaks Stratum to a bridge, (2) bridge forwards valid work/block to Qaspa node, (3) a pool accounts shares and pays many miners. The repository has evidence for bridge code and a dev miner; it does not prove a live pool with reliable multi-user payout accounting. A solo Stratum bridge can support first launch but does not give pooled miners proportional payouts.
 
-### 2.5 Critical E2E false confidence
+### 2.5 Critical E2E false confidence in the legacy `tests/network_e2e.sh` harness
 
 `tests/network_e2e.sh` header says it tests ML-DSA transactions, but the body says:
 - Phase 3 only tests RPC calls;
