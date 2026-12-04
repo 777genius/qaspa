@@ -1055,3 +1055,44 @@ Two policy choices:
 **Recommendation:** A, given the project's stated mandatory PQ objective. But it affects multisig, generic script, address compatibility and possibly upstream transaction tooling, so it must be explicitly approved before the consensus policy is frozen.
 
 **Final rule:** do not call the v1 design implemented or audited until the 37-byte script, real ML-DSA spend, exact fee/mass, coinbase payout, wallet restore, pool payout and multi-node E2E all pass and an independent cryptographic reviewer approves the construction.
+
+
+## Owner decision matrix — ranked engineering options (estimates, not facts)
+
+The scores below are an engineering assessment to help choose scope. They are not cryptographic proof or a commitment. **Complexity**: 1 = simplest, 10 = hardest. **Reliability**: 10 = strongest expected operational/protocol reliability after implementation and testing. **Confidence**: 10 = high confidence in the estimate. LOC is a rough implementation + focused-test estimate across the affected Rust/Go/TypeScript/wallet code; it excludes generated bindings, broad refactors, independent audits and deployment operations.
+
+| Decision | Option | Complexity /10 | Reliability /10 | Confidence /10 | Rough LOC | Assessment |
+|---|---|---:|---:|---:|---:|---|
+| Chain identity | **A. Dedicated immutable 32-byte ChainId + first-class Qaspa network type/HRP** | 9 | 10 | 8 | 800–1,500 | Strongest independent-chain boundary; touches consensus, P2P, RPC, address, wallet and services |
+| Chain identity | B. Replay domain derived from final genesis hash + dedicated HRP | 7 | 9 | 8 | 450–900 | Smaller surface, but requires a guaranteed unique genesis hash and canonical hash use everywhere |
+| Chain identity | C. UI label/HRP alias only | 2 | 1 | 10 | 20–80 | Reject: not a cryptographic replay domain and does not establish an independent chain |
+| Mainnet PQ policy | **A. Strict PQ-only consensus from Genesis** | 9 | 10 | 8 | 700–1,400 | Matches “every spendable coin is PQ”; requires activation-gated output and coinbase policy plus migration decision |
+| Mainnet PQ policy | B. Mixed classical/PQ with explicit security labels | 5 | 7 | 9 | 250–600 | Easier compatibility; only supports the claim that Qaspa offers PQ-protected outputs |
+| Mainnet PQ policy | C. Time-limited legacy transition with a consensus sunset | 10 | 8 | 6 | 1,000–2,000 | Possible migration path, but adds activation, sunset and legacy-UTXO policy complexity |
+| ML-DSA suite | **A. ML-DSA-44** | 6 | 8 | 8 | 350–750 | Best v1 size/throughput trade-off; Category 2 claim requires approved RBG strength of at least 192 bits |
+| ML-DSA suite | B. ML-DSA-65 | 8 | 9 | 7 | 550–1,100 | Higher category, but larger signatures and coordinated verifier, mass, fees, script and wallet work |
+| ML-DSA suite | C. ML-DSA-87 | 9 | 9 | 6 | 750–1,400 | Highest listed category; disproportionate v1 resource cost and larger transaction footprint |
+| Invoice-key recovery | **A. Random keypair per invoice + encrypted journal/backup** | 5 | 9 | 8 | 300–700 | Simplest safe v1; every outstanding/unspent invoice key must be durably backed up before export |
+| Invoice-key recovery | B. Deterministic per-invoice HD derivation | 8 | 9 | 6 | 600–1,200 | Better batch recovery, but needs a versioned KDF, rollback-safe index and cross-language vectors |
+| Invoice-key recovery | C. One reusable receive key/address | 3 | 4 | 9 | 100–250 | Reject for receiver unlinkability: re-use links payments and defeats the one-time invoice goal |
+| Payment request | A. Bech32 address only | 3 | 9 | 9 | 50–150 | Lowest-risk Genesis cut; amount/label/expiry remain outside the protocol |
+| Payment request | **B. Strictly parsed `qaspa:` URI after ChainId/HRP freeze** | 5 | 8 | 7 | 150–350 | Better UX; metadata is unauthenticated unless a separate signed envelope is designed |
+| Payment request | C. Signed merchant request envelope | 8 | 9 | 5 | 500–1,200 | Stronger authenticity, but requires merchant identity, signing-key rotation and a separate protocol |
+| Standard transaction mass | **A. Keep 100,000 initially; chunk wallet/pool batches** | 3 | 9 | 9 | 100–250 | Conservative DoS boundary; wallet must calculate actual mass, not hard-code six inputs |
+| Standard transaction mass | B. Raise to 200,000 after benchmark/load evidence | 6 | 7 | 6 | 250–550 | More inputs per transaction, but larger transient resource and validation exposure |
+| Pool payout invoices | **A. Pre-generate batches; atomically reserve one per logical payout** | 6 | 9 | 8 | 300–700 | Supports offline miners and idempotent retries; pool stores public descriptors only |
+| Pool payout invoices | B. Request a fresh invoice online for each payout | 4 | 7 | 8 | 200–450 | Simpler initial state, but payout availability depends on the miner wallet being online |
+
+### Recommended coherent v1 bundle
+
+My current recommendation, subject to owner approval and independent cryptographic review:
+
+1. Dedicated immutable ChainId and first-class Qaspa network identity.
+2. Strict PQ-only consensus policy, with an explicit new-genesis decision and no ambiguous imported legacy UTXO transition.
+3. ML-DSA-44, hedged signing, fixed non-empty context, Qaspa-specific sighash domain and approved RBG strength documented for Category 2.
+4. Random per-invoice keys, encrypted durable journal/backup before invoice export.
+5. Address-only receive in the earliest Genesis cut; add the `qaspa:` URI only after HRP/ChainId and parser vectors are frozen.
+6. Keep standard mass at 100,000 until benchmark evidence justifies change.
+7. Pre-generated invoice batches for Pool, with unique reservation and idempotent payout accounting.
+
+The largest unresolved protocol risk is not the 37-byte output script; it is coordinating the new signing domain/opcode with address, consensus policy, wallet signing, mempool standardness, fees/mass, coinbase reward and all services. Do not begin a broad production implementation until the owner decisions and the independent review scope are clear.
