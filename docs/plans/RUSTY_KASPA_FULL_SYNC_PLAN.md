@@ -5401,3 +5401,48 @@ A commit marked SKIP-MVP still counts as reviewed and resolved. No commit may be
 9. **Qaspa preservation check:** ML-DSA, stealth, bridge, wallet, testnet and restored services have explicit decisions.
 10. **MVP boundary check:** defer unsafe or nonessential product features without deleting their history or allowing them to bypass PQ policy.
 
+
+
+## 111. Final ten-pass adversarial review after integrating PR #16 and full commit inventory
+
+These passes review the new sections 86–110 and the complete document as a migration plan. They do not claim that every upstream patch has already been semantically reviewed or that runtime migration is complete.
+
+| Pass | Adversarial question | Result / correction |
+|---|---|---|
+| 1. Evidence provenance | Are PR #16 findings mixed up with current HEAD or treated as merged? | PR #16 is explicitly identified as open documentation evidence based on older core SHA; every claim must be rechecked on current master. PR #17 service restoration is separately acknowledged as merged. |
+| 2. Commit counts | Are 172 and 197 incorrectly treated as unique feature counts or subtracted? | Corrected: complete compare commit lists are 172 upstream and 197 Qaspa-side; both contain merge ancestry. No subtraction is used to infer Qaspa-only commits. |
+| 3. File completeness | Is the 300-file Compare response treated as complete? | Explicitly rejected. Full local Git diff and per-commit parent analysis remain mandatory before implementation. |
+| 4. Upstream feature semantics | Are all current upstream consensus changes assumed to be generic maintenance? | Toccata/covenant/SeqCommit/SMT/tx v1/multidimensional mass is separated as a coherent consensus migration track. |
+| 5. Activation safety | Could upstream mainnet Toccata activation be copied to Qaspa? | Explicitly forbidden. Upstream DAA activation score is recorded only as evidence; Qaspa needs its own protocol decision. |
+| 6. PQ monetary path | Does the plan still assume direct ML-DSA coinbase payout works? | No. The 150-byte vs ~1,316-byte conflict is a P0 design gate. Coinbase-to-CLI PQ spend must be proven end-to-end. |
+| 7. Wallet correctness | Is a displayed ML-DSA master address mistaken for a spendable PQ wallet? | Corrected. Master/delegation account, normal PQ spend account, signer routing, fee/mass/dust, backup and restore are distinct tasks. |
+| 8. Test validity | Could a smoke test, ignored test or missing binary yield false PASS? | Explicit no-skip test rules, strict peer/txid/UTXO assertions and actual CLI wallet use are specified. |
+| 9. Mining/security | Is Stratum bridge treated as a pool or proof of 51% security? | Separated bridge, real ASIC qualification, pool accounting and hashpower risk. |
+| 10. MVP scope | Does "full sync" accidentally force all Toccata/privacy/UI/pool features into launch? | Corrected: every commit is reviewed, but only required technical changes are activated; unsafe stealth and nonessential UI/pool features are deferred without deleting their history. |
+
+### Final corrections made during these passes
+
+- Clarified that the 172/197 inventories are commit histories, not a complete file-level semantic audit.
+- Added the complete commit tables from the exact compare refs.
+- Added the separate Toccata consensus decision track and its dependency bundle.
+- Added the exact CLI signer/fee/mass/coinbase acceptance path.
+- Added a strict no-false-PASS E2E plan.
+- Added the local ignored `repos/` recovery sequence.
+- Added security review of test-only keys, Docker socket and development credentials.
+- Added quantitative kHeavyHash/hashpower go/no-go decision.
+- Kept the document-only PR separate from runtime implementation and mainnet release.
+
+### What is now sufficiently specified, and what still requires evidence
+
+The migration **procedure** is specified in detail. The following are intentionally not guessed and must be produced during implementation/audit:
+- complete local file-level diff beyond GitHub's 300-file preview;
+- patch-level classification for all 172 upstream and 197 Qaspa-side commits;
+- exact final NetworkType/NetworkId representation;
+- selected ML-DSA parameter set;
+- formal PQ coinbase output format;
+- Toccata adoption strategy;
+- recovery outcome for ignored local repositories;
+- real ASIC qualification;
+- independent cryptographic/consensus review.
+
+These are not missing plan sections; they are technical decisions and source/test evidence that cannot be honestly fabricated in a document. The implementation must not cross the corresponding gates until they are resolved.
