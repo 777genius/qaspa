@@ -1,4 +1,4 @@
-> **Qualification warning (2026-12-04):** This report describes ML-DSA master/delegation implementation status, not proof that every wallet spend is post-quantum. The existing stealth signer uses secp256k1/Schnorr; ML-DSA-signed delegation does not change the delegated spend algorithm. See [Genesis v1 PQ invoice protocol](plans/PQ_STEALTH_RECEIVE_V1.md) and do not claim mainnet-wide PQ protection until the new spend path and mainnet policy are implemented and tested.
+> **Qualification warning (2026-12-04):** This report describes ML-DSA master/delegation implementation status, not proof that every wallet spend is post-quantum. The existing stealth signer uses secp256k1/Schnorr; the normal wallet transaction signer also only handles 32-byte secp256k1 keys and does not sign ML-DSA UTXO inputs. ML-DSA-signed delegation does not change the delegated spend algorithm. See [Genesis v1 PQ invoice protocol](plans/PQ_STEALTH_RECEIVE_V1.md) and do not claim mainnet-wide PQ protection until the new spend path and mainnet policy are implemented and tested.
 
 # ML-DSA Implementation Status Report
 
