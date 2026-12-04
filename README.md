@@ -39,7 +39,7 @@ New features:
 - Privacy: legacy secp256k1 ECDH/Schnorr stealth address (not PQ-safe)
 - ML-DSA-44 consensus verification (ordinary wallet spend integration pending)
 - Privacy: random fees
-- Airgap делегации мастера → стелс (офлайн поток; см. `docs/guides/master_cold_storage.md`)
+- Legacy air-gapped ML-DSA master → secp256k1/Schnorr stealth delegation (not PQ-safe for spending; see `docs/guides/master_cold_storage.md`)
 
 ML-DSA-44: consensus opcode and direct P2PK script exist; ordinary wallet transaction signing is not integrated. Level 3/5 are not supported by the current consensus opcode.
 
