@@ -4070,7 +4070,7 @@ Pool workflow сейчас помечен как manual development checks и з
 4. merge commits and their parents;
 5. file-level changes and semantic overlaps.
 
-Record separate counts for unique commits, merge commits, changed paths and logical changesets. The previous 36 overlapping paths is only a sample-level observation from a capped diff and must not be treated as a complete overlap count.
+Record separate counts for unique commits, merge commits, changed paths and logical changesets. An earlier rough 36-path overlap estimate was incomplete. The later recursive Git tree comparison in section 115 is authoritative for the exact refs and finds 141 same-path changes.
 
 ## 88. Exact MVP product boundary derived from audit
 
@@ -4644,7 +4644,7 @@ Until those artifacts are produced, the plan is detailed and source-grounded but
 - upstream head: `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`;
 - Qaspa head: `d32b0316c63b20b87f9bd3341f498c777317cc72`.
 
-Compare API вернул полный commit list для обоих диапазонов: **172 upstream commits и 197 Qaspa-side commits**. File list при этом ограничен 300 entries на compare response. Поэтому commit inventory ниже полный для этих refs, а file inventory всё равно должен быть пересоздан локальным Git diff без API truncation.
+Compare API вернул полный commit list для обоих диапазонов: **172 upstream commits и 197 Qaspa-side commits**. File list при этом ограничен 300 entries на compare response. Этот пробел уже закрыт tree-based file inventory в section 115 и manifest files в `docs/plans/sync-inventory/`; они рассчитаны по трём полным recursive Git trees с `truncated=false`.
 
 Qaspa-side 197 commits — это достижимая история Qaspa от общего предка, включающая upstream merges, собственные Qaspa changes, historical sync merges и PR #17 service restoration. Это не 197 уникальных функций и не 197 файловых конфликтов. Аналогично 172 upstream commits включают merge ancestry. Не вычитать одно число из другого для получения Qaspa-only count.
 
@@ -5435,7 +5435,7 @@ These passes review the new sections 86–110 and the complete document as a mig
 ### What is now sufficiently specified, and what still requires evidence
 
 The migration **procedure** is specified in detail. The following are intentionally not guessed and must be produced during implementation/audit:
-- complete local file-level diff beyond GitHub's 300-file preview;
+- complete local file-level diff beyond GitHub's 300-file preview (the exact tracked-blob tree delta is now available in `docs/plans/sync-inventory/`; local Git is still needed for textual diff, rename detection and semantic review);
 - patch-level classification for all 172 upstream and 197 Qaspa-side commits;
 - exact final NetworkType/NetworkId representation;
 - selected ML-DSA parameter set;
@@ -5589,3 +5589,111 @@ The document now gives:
 - clear conditions under which implementation may safely proceed.
 
 No runtime code or protocol decision has been changed by this documentation PR.
+
+
+## 115. Complete recursive Git-tree file inventory — replaces the capped Compare file list
+
+### 115.1. Exact refs and integrity
+
+The earlier plan correctly identified that GitHub Compare's `files` array is capped at 300 entries. That limitation has now been bypassed for path inventory by fetching the complete recursive Git trees for the exact common base and both heads.
+
+| Tree | Repository | Commit | Tracked blobs | API truncated |
+|---|---|---|---:|---|
+| Common base | `kaspanet/rusty-kaspa` | `3be6630fea6eccc87c906b632f3cd1ec2152907a` | 1,212 | false |
+| Upstream head | `kaspanet/rusty-kaspa` | `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1` | 1,349 | false |
+| Qaspa head | `qaspa-org/qaspa` | `d32b0316c63b20b87f9bd3341f498c777317cc72` | 3,459 | false |
+
+Comparison uses only Git tree entries with `type=blob`; directories are excluded. Each path is compared by blob SHA against the common-base tree. This yields a complete tracked-file path/status inventory for these refs.
+
+### 115.2. Exact results
+
+<badge color="success">Complete tree path inventory</badge>
+
+| Delta | Added | Modified | Deleted | Total changed paths |
+|---|---:|---:|---:|---:|
+| Upstream vs common base | 168 | 470 | 31 | **669** |
+| Qaspa vs common base | 2,247 | 228 | 0 | **2,475** |
+| Same path changed on both sides | — | — | — | **141** |
+
+The 141 same-path set contains:
+- 139 paths modified by both upstream and Qaspa;
+- 2 paths deleted upstream but modified by Qaspa:
+  - `indexes/utxoindex/src/core/api/mod.rs`;
+  - `indexes/utxoindex/src/stores/indexed_utxos.rs`.
+
+This is a much more accurate conflict-risk queue than the previous rough 36-path estimate. It is a **same-path overlap set**, not a count of textual merge conflicts. Some paths may merge cleanly; others may have semantic/API/consensus incompatibilities even if the textual diff is small.
+
+### 115.3. Complete manifests committed with this plan
+
+The following machine-readable manifests are included in this PR:
+
+- `docs/plans/sync-inventory/README.md` — refs, methodology, counts and limitations.
+- `docs/plans/sync-inventory/upstream-changed-paths.tsv` — all 669 upstream changed paths with status and base/head blob SHAs.
+- `docs/plans/sync-inventory/qaspa-changed-paths.tsv` — all 2,475 Qaspa changed paths, including restored services, with status and base/head blob SHAs.
+- `docs/plans/sync-inventory/overlap-paths.tsv` — all 141 same-path overlaps, both side statuses and three blob SHAs.
+
+These are immutable snapshot manifests for the exact refs above. Rebuild them if either head moves. The manifest includes tracked generated files if present; classify generated/vendor/cache artifacts separately rather than assuming all entries are hand-written source.
+
+### 115.4. Overlap distribution by top-level component
+
+| Top-level path | Same-path overlaps |
+|---|---:|
+| wallet | 39 |
+| rpc | 28 |
+| consensus | 15 |
+| crypto | 11 |
+| indexes | 7 |
+| testing | 7 |
+| mining | 5 |
+| docker | 4 |
+| notify | 4 |
+| wasm | 4 |
+| cli | 3 |
+| kaspad | 2 |
+| rothschild | 2 |
+| .cargo | 1 |
+| .github | 1 |
+| Cargo.lock | 1 |
+| Cargo.toml | 1 |
+| check | 1 |
+| clippy.toml | 1 |
+| components | 1 |
+| database | 1 |
+| math | 1 |
+| protocol | 1 |
+| **Total** | **141** |
+
+### 115.5. Migration priority for the 141 overlap set
+
+Use the manifest as the authoritative path list. Initial order:
+
+1. **P0 consensus/script/network:** `consensus/**`, `crypto/txscript/**`, `crypto/addresses/**`, `indexes/utxoindex/**`, `mining/**`, `protocol/**`. Compare exact types, serialization, script rules, UTXO/mempool semantics and consensus activation.
+2. **P0 wallet/PQ:** `wallet/core/**`, `wallet/keys/**`, `wallet/native/**`, `cli/**`. Protect ML-DSA account/signing, wallet persistence, fee/mass and backup/restore while taking upstream wallet fixes.
+3. **P1 RPC/client compatibility:** `rpc/**`, `wasm/**`, `notify/**`, `components/**`, `rothschild/**`. Keep wire/API compatibility and adapt new fields deliberately.
+4. **P1 build/release/tooling:** `Cargo.toml`, `Cargo.lock`, `check`, `clippy.toml`, `.cargo/**`, `.github/**`, `docker/**`. Reconcile toolchain/dependency/security changes without erasing Qaspa-specific features.
+5. **P2 test-only and benchmark files:** inspect whether tests/benchmarks encode changed protocol semantics; retain Qaspa-specific regression coverage.
+
+### 115.6. Required per-path review record
+
+For each row in `overlap-paths.tsv`, implementation ledger must record:
+- upstream blob SHA and Qaspa blob SHA;
+- full textual diff from common base on both sides;
+- relevant upstream commit(s) and Qaspa commit(s);
+- semantic behavior change;
+- consensus/wire/storage/wallet/security classification;
+- decision: PORT / ADAPT / KEEP-QASPA / REPLACE / SKIP-MVP / REVIEW-REQUIRED;
+- exact tests proving the selected behavior;
+- reviewer and evidence links.
+
+Do not infer the responsible commit from path alone: one path may have multiple commits on each side. Use per-commit file lists and all merge parents to map commits to paths.
+
+### 115.7. Corrected confidence statement
+
+The path inventory is now complete for tracked blobs at the specified refs. Remaining uncertainty is no longer "we don't know which files changed"; it is the harder work:
+- textual diff and semantic review for all 669 upstream path changes;
+- preservation/replacement review for all 2,475 Qaspa path changes;
+- detailed reconciliation of the 141 same-path overlaps;
+- rename detection and cross-path API/dependency interactions;
+- current-source revalidation if either branch advances.
+
+This materially increases confidence in the *scope inventory*, but it does not yet prove that a migration implementation is conflict-free or consensus-safe.
