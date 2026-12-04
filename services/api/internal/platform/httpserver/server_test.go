@@ -6,9 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"go.uber.org/zap"
-
 	"github.com/qaspa-org/qaspa/services/api/internal/platform/config"
+	"go.uber.org/zap"
 )
 
 func newRateLimitTestServer(t *testing.T, trustedProxyCIDRs []string) *Server {
@@ -80,7 +79,6 @@ func TestRateLimiterWalksForwardedChainFromTrustedProxy(t *testing.T) {
 		}
 	}
 }
-
 
 func TestRateLimiterIgnoresForwardedChainFromUntrustedDirectPeer(t *testing.T) {
 	server := newRateLimitTestServer(t, []string{"10.0.0.0/8"})
