@@ -111,7 +111,7 @@ func main() {
 			// Don't fatal - continue without kaspad
 		} else {
 			defer kaspadClient.Close()
-			logger.Info("Connected to kaspad", zap.String("address", cfg.Kaspad.RPCAddress))
+			logger.Info("Kaspad client initialized; transport readiness is monitored", zap.String("address", cfg.Kaspad.RPCAddress))
 		}
 	}
 
