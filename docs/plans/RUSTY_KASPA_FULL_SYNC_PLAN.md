@@ -6273,3 +6273,32 @@ Upstream uses `checked_div` in both locations and falls back to the maximum targ
 ### Final result of this review
 
 The latest source-confirmed findings are tied to exact Qaspa/upstream blob SHAs and concrete acceptance tests. The UTXO scanner claim was corrected after direct call-path inspection. Security impact is distinguished from maintenance cleanup. No unsupported claim of implementation, test PASS or mainnet readiness is introduced.
+
+
+## 128. Source-line evidence index for confirmed high-priority deltas
+
+The exact blob SHAs are recorded in sections 116–126. This index adds line-level navigation for reviewers. Line numbers refer to the exact baseline refs stated in each section and will shift if the files change.
+
+| Finding | Qaspa source evidence | Upstream source evidence | Confirmed behavior |
+|---|---|---|---|
+| Stratum line buffer | `bridge/src/stratum_listener.rs:470` — direct `line_buffer.push_str` | `bridge/src/stratum_listener.rs:17–25, 493–496` — 64 KiB cap/helper | No equivalent line cap in the inspected Qaspa append path |
+| Coinbase mempool | `mining/src/mempool/validate_and_insert_transaction.rs:19–25` — calls unacceptance/validation without a coinbase-specific guard; helper at :114–121 checks only accepted-tx status | same path :24–29 — `is_coinbase()` then `RejectCoinbase` | Explicit guard missing in Qaspa's inspected admission function |
+| Prometheus block gauge | `bridge/src/prom.rs:590–605` — per-block nonce/blue-score/timestamp/hash labels and gauge set | `bridge/src/prom.rs:723–760` — retained label history and eviction; cap declared at :30 | Qaspa's per-block series are not evicted in the inspected recorder |
+| Bitmain extranonce | `bridge/src/default_client.rs:125, 356` — unchecked subtraction | same file :125, 362 — checked_sub with controlled error | Invalid overlong extranonce is not handled safely in Qaspa |
+| File descriptor budget | `bridge/src/inprocess_node.rs:18` — casts/subtractions | same file :17–23 — try_from and checked_sub | Oversized inputs/underflow are not checked in Qaspa |
+| Difficulty target division | `bridge/src/hasher.rs:74–80` and :168–174 (verify exact current line positions at the audited blob) — direct BigUint division | same file :74–82 and :187–195 — checked_div and max-target fallback | Small positive float can scale to zero denominator; upstream fallback is bounded |
+| Network identity | `consensus/core/src/network.rs:34–80` — four generic variants and Qaspa stealth-prefix alias | same file :39 onward — same four generic variants, no Qaspa variant | Neither side currently defines a distinct Qaspa NetworkType |
+| Qaspa params | `consensus/core/src/config/params.rs:193–224, 570–612` — ML-DSA activation, Qaspa mass and 150-byte coinbase limit | same file :234–243, 613–627 — upstream fields and different mass coefficients | Params require deliberate reconciliation, not wholesale replacement |
+| Qaspa mass | `consensus/core/src/mass/mod.rs:226–263, 693–777` — explicit signature-op mass and ML-DSA test | same file :204–252, 336–368 — block/lane limits and mass cofactors; no same constructor sig-op argument | The mass models are not drop-in equivalents |
+
+### 128.1. Evidence interpretation
+
+- A source-line match proves what is present in that exact file, not necessarily every call path in the entire repository.
+- For the mempool coinbase case, the finding is scoped to the inspected pre-validation admission function and its unacceptance helper. The required regression test must exercise all RPC/P2P/local admission entry points.
+- For Stratum and metrics, the finding is scoped to the exact recorder/listener functions inspected. The implementation must also inspect timeouts, disconnect behavior, metric registration and worker lifecycle.
+- For target conversion, preserve the exact arithmetic and fallback semantics; do not copy upstream max-target fallback without testing NaN, infinities, subnormals and ASIC-facing behavior.
+- The line evidence is a navigation aid; reviewers must read surrounding functions and callers before accepting a patch.
+
+### 128.2. Evidence status
+
+These findings are **source-confirmed deltas**, not runtime exploit demonstrations. The plan correctly classifies the required work as P0/P1 hardening and requires targeted tests before calling it fixed. No source patch has yet been applied by this documentation PR.
