@@ -43,8 +43,8 @@ use zeroize::Zeroize;
 ///
 /// ML-DSA supports three security levels:
 /// - **Level 2**: Recommended (1312-byte pubkey, 2420-byte signature)
-/// - Level 3: Higher security (1952-byte pubkey, 3293-byte signature)
-/// - Level 5: Maximum security (2592-byte pubkey, 4595-byte signature)
+/// - Level 3: Higher security (1952-byte pubkey, 3309-byte signature)
+/// - Level 5: Maximum security (2592-byte pubkey, 4627-byte signature)
 ///
 /// Level 2 provides 128-bit post-quantum security and is suitable for most applications.
 #[derive(Debug, Clone)]
