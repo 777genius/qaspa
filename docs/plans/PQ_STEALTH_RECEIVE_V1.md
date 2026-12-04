@@ -741,4 +741,4 @@ Two policy choices:
 
 **Recommendation:** A, given the project's stated mandatory PQ objective. But it affects multisig, generic script, address compatibility and possibly upstream transaction tooling, so it must be explicitly approved before the consensus policy is frozen.
 
-**Final rule:** do not call the v1 design implemented or audited until the 37-byte script, real ML-DSA spend, exact fee/mass, coinbase payout, wallet restore, pool payout and multi-node E2E all pass and an independent cryptographic reviewer approves the construction..
+**Final rule:** do not call the v1 design implemented or audited until the 37-byte script, real ML-DSA spend, exact fee/mass, coinbase payout, wallet restore, pool payout and multi-node E2E all pass and an independent cryptographic reviewer approves the construction.
