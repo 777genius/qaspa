@@ -23,7 +23,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
-- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Nineteen high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD paths have source-level dispositions; the remaining 122 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
+- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Twenty-two high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD paths have source-level dispositions; the remaining 119 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
 - `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 16 high-impact upstream commits and 5 Qaspa PQ/privacy/E2E history commits now have explicit review status/disposition/evidence notes; 327 of 369 rows remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
@@ -56,3 +56,5 @@ The service-restoration commits `c29980a4` and `d32b0316` are now dispositioned 
 The fourth overlap batch found a hard gRPC protobuf wire collision: Qaspa and upstream reuse field numbers 1114/1116/1118/1120/1122 for different request types. Reconcile field numbering or version the service before merging generated bindings; see reconciliation addendum §22.
 
 The fifth source-review batch also identifies the upstream covenant/SeqCommit opcode reassignments at `0xc0` and the `0xc4` OpTxPayloadLen collision; see reconciliation addendum §§18 and 23.
+
+The RPC review now follows the gRPC schema through server dispatch, generated message converters and Kaspad request/response registration; all must be reconciled together with the field-number fix (§24 of the reconciliation addendum).
