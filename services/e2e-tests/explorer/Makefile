@@ -11,11 +11,34 @@ install:
 testnet-up:
 	@echo "Building the miner-agent image required by the testnet controller..."
 	cd $(TESTNET_DIR) && make build-miner
-	@echo "Starting testnet with three mining agents..."
-	cd $(TESTNET_DIR) && make up-dag
+	@echo "Starting the devnet nodes, database and controller..."
+	cd $(TESTNET_DIR) && make up
+	@set -eu; \
+	api="http://localhost:8081/api/v1"; \
+	ready=0; \
+	for attempt in $(seq 1 90); do \
+		if curl --fail --silent "$api/nodes" | jq -e 'any(.[]; .name == "seed")' >/dev/null 2>&1; then ready=1; break; fi; \
+		sleep 2; \
+	done; \
+	if [ "$ready" -ne 1 ]; then echo "Controller/seed node did not become ready"; curl --fail --silent "$api/nodes" || true; exit 1; fi; \
+	seed_id=$(curl --fail --silent "$api/nodes" | jq -er '.[] | select(.name == "seed") | .id'); \
+	for index in 1 2 3; do \
+		curl --fail --silent --show-error -X POST "$api/miners" \
+			-H "Content-Type: application/json" \
+			-d "{\"target_node\": \"$seed_id\", \"payout_address\": \"kaspadev:qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq6cqmuuq4\", \"threads\": 2}" \
+			| jq -e '.id and .name' >/dev/null; \
+		done; \
+	miners_ready=0; \
+	for attempt in $(seq 1 30); do \
+		if curl --fail --silent "$api/miners" | jq -e 'length >= 3' >/dev/null 2>&1; then miners_ready=1; break; fi; \
+		sleep 2; \
+	done; \
+	if [ "$miners_ready" -ne 1 ]; then echo "Expected three miners to be registered"; curl --fail --silent "$api/miners" || true; exit 1; fi; \
+	echo "Devnet controller, seed node and three miner agents are registered."
 
-# Stop testnet
+# Stop testnet and remove dynamically-created miner containers
 testnet-down:
+	@docker ps -aq --filter "label=qaspa.role=miner" | xargs -r docker rm -f
 	cd $(TESTNET_DIR) && make down
 
 # Start E2E services (assumes testnet is already running)
