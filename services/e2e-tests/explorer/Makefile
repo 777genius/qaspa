@@ -9,7 +9,9 @@ install:
 
 # Start testnet only (if not already running)
 testnet-up:
-	@echo "Starting testnet..."
+	@echo "Building the miner-agent image required by the testnet controller..."
+	cd $(TESTNET_DIR) && make build-miner
+	@echo "Starting testnet with three mining agents..."
 	cd $(TESTNET_DIR) && make up-dag
 
 # Stop testnet
