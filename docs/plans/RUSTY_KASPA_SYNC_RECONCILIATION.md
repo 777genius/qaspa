@@ -140,7 +140,7 @@ The migration must remain one controlled integration campaign in the Qaspa repos
 - Qaspa master and Rusty Kaspa master still match the refs recorded in the inventory README at this reconciliation.
 - PR #18 is a documentation/inventory-only Draft with six changed files; no runtime or consensus changes are in its diff.
 - PR #17 is merged at Qaspa master and restored the services tree.
-- PR #16 remains a separate open audit; its base predates PR #17, so revalidate its source evidence against current master before implementation.
+- PR #16 is closed without merge; its base predates PR #17. Its findings remain historical evidence and are carried forward in the current-master audit/security PR #20.
 - PR #19 is a separate Draft proposal with a test-only VM proof of concept and 15 changed files; it explicitly disclaims full mempool, wallet, coinbase, multi-node and production proof.
 - The main inventory records 669 upstream paths, 2,475 Qaspa paths, 141 shared paths and 369 commit rows for its exact baseline refs.
 
@@ -448,3 +448,30 @@ The consensus files reinforce why Toccata must be treated as a coherent migratio
 
 - 15 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 126 overlap paths remain `NOT_REVIEWED`.
+
+
+## 20. Current-master API security follow-up: PR #20
+
+The final refresh of PR #16 uncovered a concrete P1 issue in the restored Go API, and direct inspection on Qaspa master `d32b0316` confirmed it:
+
+- `services/api/go.mod` pinned go-chi v5.1.0.
+- `services/api/internal/platform/httpserver/server.go` installed deprecated `middleware.RealIP` before the rate limiter.
+- `middleware.RealIP` rewrote `RemoteAddr` from caller-controlled `X-Forwarded-For` / `X-Real-IP`.
+- The local `TrustProxy=false` setting in `middleware.go` therefore did not protect rate-limit keys or request logs.
+
+The initial fix proposed in PR #20 upgraded to Chi v5.3.0 and replaced `RealIP` with `ClientIPFromXFF` behind configured CIDRs. A second source/security check found that this was still insufficient: Chi's `ClientIPFromXFF` had a separate direct-peer spoofing issue through v5.3.2, documented as [GHSA-j6qf-3m9c-vwj3 / CVE-2026-114437](https://github.com/advisories/GHSA-j6qf-3m9c-vwj3). The fix is in Chi v5.4.0, where the TCP peer is treated as the rightmost hop and XFF is ignored if that peer is not trusted.
+
+PR #20 was therefore updated to:
+- use go-chi v5.5.0 (includes both relevant security fixes);
+- remove deprecated `middleware.RealIP`;
+- use `ClientIPFromRemoteAddr` by default;
+- enable `ClientIPFromXFF` only when explicit trusted proxy CIDRs are configured;
+- test spoofed headers without proxy configuration, valid trusted proxy chains, and an untrusted direct peer attempting to inject a trusted-looking XFF hop.
+
+At the latest live refresh:
+- PR #16 is closed unmerged at final HEAD `a535d40038549b3af47c46744119a5cceae037d8`; it is historical evidence, not the current audit branch.
+- PR #20 is open, non-Draft, based on Qaspa master `d32b0316`, HEAD `5de24323690fe70e314a4bdc2932f55cbdd062f3`.
+- PR #20 CI runs `47411372546` (root Tests) and `47411372560` (Services API) were queued; no PASS is claimed.
+- PR #20 has no independent review or review threads at that check.
+
+**Migration-plan disposition:** preserve this as a separate P1 services-security work package and require it before public API exposure. It does not change Qaspa consensus/Genesis and does not make the API production-ready: Kaspad connectivity/readiness, TLS/private-network gRPC, CORS, service E2E and chain identity remain separate gates.
