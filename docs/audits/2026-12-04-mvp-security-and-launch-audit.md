@@ -444,7 +444,7 @@ The following are easy to miss when reviewing modules independently. They must a
 | Test miner agent | Solo gRPC + test Stratum client | Test tooling only, not production pool/miner |
 | Pool | No verified Qaspa payout service | Not in first MVP unless separately recovered |
 | Explorer | React Router source snapshot, Qaspa API client, tests and service CI now exist; current CI builds/tests the frontend | Development snapshot only; no verified deployed endpoint, Qaspa chain identity or full-stack E2E in CI |
-| Go REST API | Tracked Go service, PostgreSQL migrations, SQLC, feature handlers and Kaspad adapter; short tests/build pass | Development snapshot; no full-stack E2E in CI, no strict node readiness/network-identity gate, production transport/configuration still required |
+| Go REST API | Tracked Go service, PostgreSQL migrations, SQLC, feature handlers and Kaspad adapter; short tests/build plus four Testcontainers-backed block-handler E2E cases | Transaction/address/stealth handler E2E remains uncovered; API process/Kaspad are not started by Testcontainers tests; production chain identity/transport still required |
 | Indexer / socket | Python indexer and Socket.IO source restored | Indexer parser tests pass; socket CI is syntax-only; no PQ output/reorg behavior qualification |
 | Pool | TypeScript/Prisma/Stratum/share accounting/payout source and devnet E2E tests restored | Manual-only CI runs unit subset/build; E2E is not in PR CI and current stealth payout is classical, not PQ-safe |
 | Faucet | Rust/Axum API, database/Redis, rate limiting and testcontainers integration tests restored | Manual-only CI runs library tests only; current signer/secondary-key placeholder does not qualify PQ payouts |
