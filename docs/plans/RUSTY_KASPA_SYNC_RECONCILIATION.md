@@ -746,8 +746,8 @@ Required reconciliation:
 
 ### Updated overlap progress
 
-- The overlap manifest now has 26 of 141 source-reviewed paths; 115 remain `NOT_REVIEWED` (including the wallet master/delegation path reviewed in §33).
-- ScriptClass is separately tracked as a Qaspa-only divergence outside the 141-path overlap set; do not inflate overlap-review progress with this additional review.
+- The overlap manifest currently has 35 of 141 source-reviewed paths; 106 remain `NOT_REVIEWED`.
+- ScriptClass and `wallet/core/src/wallet/mod.rs` are separately tracked Qaspa-only divergences outside the 141-path overlap set; do not inflate overlap-review progress with these additional reviews.
 
 
 ## 33. Wallet mass, PSKT and signer review outside the overlap set
@@ -774,9 +774,9 @@ Before calling the wallet ready for Genesis v1 PQ receive/spend, one coherent E2
 
 ### Review accounting
 
-- The 141-path overlap ledger now stands at 26 reviewed / 115 unreviewed.
-- The separate non-overlap source-review sidecar contains 3 reviewed wallet paths (2 upstream-only deltas and 1 Qaspa-only delta).
-- These sidecar reviews do not inflate the 59/369 commit ledger count or the 25/141 overlap count.
+- The 141-path overlap ledger currently stands at 35 reviewed / 106 unreviewed.
+- The separate non-overlap source-review sidecar contains 5 reviewed paths: 2 upstream-only wallet deltas and 3 Qaspa-only deltas (generic signer, test-only stealth notification helper, and ML-DSA master wallet/delegation).
+- The commit ledger currently stands at 65/369 reviewed (52 upstream, 13 Qaspa); these sidecar reviews do not inflate commit or overlap counts.
 
 
 ## 34. Sixth source-level overlap batch: WASM addresses, ScriptBuilder, wRPC lifecycle and covenant index
