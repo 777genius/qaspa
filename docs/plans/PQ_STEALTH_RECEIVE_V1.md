@@ -113,6 +113,26 @@ The payer is not hidden from itself. The scheme does not provide sender anonymit
 
 ### 2.1 ML-DSA suite
 
+### Dependency qualification — critical PQ security requirement
+
+The inspected workspace manifest declares `ml-dsa = "0.1.0-rc.2"`, while the current `Cargo.lock` resolves `ml-dsa 0.1.0-rc.7`. This distinction matters:
+- RustCrypto advisory [GHSA-hcp2-x6j4-29j7](https://github.com/RustCrypto/signatures/security/advisories/GHSA-hcp2-x6j4-29j7) reports a timing side-channel in versions through `0.1.0-rc.2`, fixed in `rc.3`.
+- [GHSA-5x2r-hc65-25f9 / CVE-2026-24850](https://github.com/RustCrypto/signatures/security/advisories/GHSA-5x2r-hc65-25f9) reports repeated ML-DSA hint indices accepted by versions through `rc.3`, fixed in `rc.4`.
+- [GHSA-h37v-hp6w-2pp8](https://github.com/RustCrypto/signatures/security/advisories/GHSA-h37v-hp6w-2pp8) reports an off-by-two `UseHint` edge case through `rc.4`, fixed in `rc.5`.
+
+The currently locked `rc.7` is above those fixed-version boundaries, so these three published advisories do **not** establish that the currently locked build is vulnerable. However, the workspace manifest still advertises the stale `rc.2` prerelease constraint, and the lockfile's `rc.7` resolution is not the same as adopting the stable release line.
+
+As of this review, RustCrypto `ml-dsa 0.1.2` is available and implements final FIPS 204, but its own documentation explicitly says it has **never been independently audited**. Its API has moved to generic `SigningKey<MlDsa44>` / `VerifyingKey<MlDsa44>` types; Qaspa's current wrapper uses the older `generate_keypair`, `try_sign`, `MlDsaLevel`, `PublicKey` and `SecretKey` API. Do not bump the version string blindly.
+
+Before Genesis:
+1. Migrate the wrapper to a stable release (currently 0.1.2 or later) in a dedicated PR, or document a reviewed reason to retain the patched rc7 implementation.
+2. Pin the exact stable crate and lockfile; do not leave a prerelease manifest constraint.
+3. Preserve the FIPS 204 known-answer vectors for all supported levels and add Wycheproof valid/invalid ML-DSA verification vectors, including repeated-hint rejection and edge-case `UseHint` coverage.
+4. Run the test vectors against both signing and consensus verification paths.
+5. Obtain independent cryptographic implementation review/audit; a successful Rust CI build is not an audit.
+
+This is a dependency and assurance gate for every ML-DSA spend, not a feature specific to the new invoice script.
+
 Current consensus code supports ML-DSA-44 / Level 2 in `OP_CHECKSIGMLDSA`:
 - public key: 1,312 bytes;
 - private key: 2,560 bytes;
