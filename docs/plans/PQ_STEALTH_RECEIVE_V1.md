@@ -467,8 +467,9 @@ The canonical monorepo restores multiple services under `services/`. All compone
 
 ### 7.5 Socket — `services/socket`
 
-- Broadcast public block/transaction/output events only.
-- Do not create private wallet subscriptions that reveal invoice hashes by default.
+- The restored `sockets/stealth.py` currently emits aggregate output-count/amount statistics, not per-wallet ownership. Such aggregate public statistics may remain if their semantics are documented.
+- Do not broadcast invoice hashes, wallet ownership, invoice labels or private wallet subscriptions.
+- Do not use legacy ECDH view tags as the PQ wallet discovery mechanism.
 - Version event schemas and avoid invoice labels.
 
 ### 7.6 Mining pool — `services/pool`
@@ -490,10 +491,18 @@ Do not reinterpret `qs1` / `qstest1` legacy addresses as the new address type. K
 
 ### 7.7 Faucet — `services/faucet`
 
-- Keep testnet/devnet-only until placeholder key derivation is replaced and reviewed.
-- Add new invoice address support after node and CLI paths work.
+The restored faucet is not PQ-ready:
+- `TransactionBuilder` stores a secp256k1 `Keypair` and signs with the legacy `kaspa_consensus_core::sign::sign` path.
+- `KeyManagerImpl::add_secondary_key` explicitly creates a placeholder address by hashing key material and formatting a truncated value; it is not valid Qaspa address derivation.
+- Its fee estimator uses fixed legacy input/output sizes.
+
+Requirements:
+- Keep testnet/devnet-only until key/address derivation is replaced and reviewed.
+- Replace the secp256k1 payout signer with the approved ML-DSA-44 signer for PQ mainnet.
+- Fund the faucet from a PQ key-hash output and send to the new invoice address type.
+- Recalculate mass/fees using actual ML-DSA witness sizes.
 - Never accept/store user private keys.
-- Add faucet-to-PQ-wallet E2E.
+- Add faucet-to-PQ-wallet E2E, including restart/retry and UTXO locking.
 - No mainnet faucet funding before independent review.
 
 ### 7.8 Explorer E2E and CI
@@ -616,8 +625,10 @@ Inspected current source in the canonical monorepo:
 - `crypto/addresses/src/lib.rs`: address versions 0, 1, 2, 8 and 16 exist; version 3 is currently unused; payload vector already supports 1,312 bytes.
 - `wallet/core/src/tx/mass.rs`: fee/dust estimator uses a generic 66-byte signature estimate and 148-byte typical input assumption; it needs PQ-specific accounting.
 - `consensus/src/processes/coinbase.rs`: coinbase validates miner ScriptPublicKey length against a configurable maximum; current Qaspa audit identifies 150 bytes.
-- `wallet/core/src/tx/generator/stealth_signer.rs` and `crypto/stealth`: legacy stealth uses secp256k1 and Schnorr; not PQ-safe.
+- `wallet/core/src/tx/generator/stealth_signer.rs` and `crypto/stealth`: legacy stealth uses secp256k1 and Schnorr; not PQ-safe. Flutter also contains legacy stealth receive/send screens; they must not be presented as PQ-safe on mainnet. CLI remains the initial wallet UX.
 - `services/indexer/stealth_enricher.py`, Go API, Explorer and Pool: current stealth integration parses the legacy 66-byte ECDH output and must be kept separate.
+- `services/socket/sockets/stealth.py`: currently emits aggregate stealth counts/amounts only; preserve only aggregate public statistics, never invoice ownership or private wallet subscription data.
+- `services/faucet/src/features/claim/infrastructure/kaspa/tx_builder.rs`: current transaction builder uses secp256k1 `Keypair` and legacy signing. `services/faucet/src/features/keys/infrastructure/key_manager_impl.rs` also contains placeholder address derivation. Both are mainnet blockers for PQ faucet payouts.
 
 These findings are from source inspection, not from a compiled implementation of the proposed 37-byte script.
 
