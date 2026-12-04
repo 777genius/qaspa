@@ -46,7 +46,7 @@ async def test_get_block_resolves_node_name_to_controller_id():
         requested_paths.append(request.url.path)
         if request.url.path == "/api/v1/nodes":
             return httpx.Response(200, json=[{"id": "node-seed-uuid", "name": "seed"}])
-        if request.url.path == "/api/v1/nodes/node-seed-uuid/blocks/block-123":
+        if request.url.path == "/api/v1/nodes/node-seed-uuid/dag/blocks/block-123":
             return httpx.Response(200, json={"hash": "block-123"})
         return httpx.Response(404)
 
@@ -57,7 +57,7 @@ async def test_get_block_resolves_node_name_to_controller_id():
         block = await client.get_block("block-123")
 
     assert block["hash"] == "block-123"
-    assert "/api/v1/nodes/node-seed-uuid/blocks/block-123" in requested_paths
+    assert "/api/v1/nodes/node-seed-uuid/dag/blocks/block-123" in requested_paths
 
 
 @pytest.mark.asyncio
