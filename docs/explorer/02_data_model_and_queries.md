@@ -598,3 +598,32 @@ goose -dir db/migrations postgres "$DATABASE_URL" status
 - [ ] Тестовый dataset подготовлен для проверки
 - [ ] Производительность запросов измерена на тестовых данных
 
+
+
+---
+
+## Genesis v1: PQ one-time receive outputs
+
+The original `stealth_outputs` table and `view_tag / ephemeral_pubkey / destination_pubkey`
+columns describe legacy script version 16 only. They must not be reused for the new PQ
+invoice output.
+
+Follow [PQ one-time receive invoice specification](../plans/PQ_STEALTH_RECEIVE_V1.md).
+The data model must add a distinct typed output representation with:
+- `output_type` / `script_version`;
+- `suite_id`;
+- 32-byte `key_hash`;
+- amount;
+- transaction ID and output index;
+- block hash / DAA score / accepted state;
+- spent outpoint and reorg-safe state.
+
+Requirements:
+- never infer wallet ownership from the key hash;
+- do not store private keys, invoice labels or decrypted wallet metadata;
+- do not store view tags or ephemeral secp256k1 keys for the PQ output type;
+- index accepted outputs and roll back deterministically on DAG reorg;
+- unknown output versions must not be parsed as legacy stealth;
+- a public lookup by key hash leaks the caller's invoice interest to the API operator.
+
+Add a migration and cross-language fixtures generated from the Rust consensus reference implementation. Keep legacy v16 and PQ key-hash rows separate by output type/version.
