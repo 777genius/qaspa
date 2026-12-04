@@ -1,9 +1,6 @@
 import { useSocketRoom } from "./useSocketRoom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-// WebSocket sends outputs as [address, amount] tuples
-export type BlockOutputTuple = [string, string];
-
 export interface BlockOutput {
   address: string | null;
   amount: number | string;
@@ -23,13 +20,13 @@ export interface Block {
   totalAmount?: number;
   txs: {
     txId: string;
-    outputs: BlockOutputTuple[];
+    outputs: BlockOutput[];
   }[];
 }
 
-// Helper to get amount from output tuple
-export const getOutputAmount = (output: BlockOutputTuple): number => {
-  return Number(output[1]) || 0;
+// Both the Go API and Python Socket.IO service emit output objects.
+export const getOutputAmount = (output: BlockOutput): number => {
+  return Number(output.amount) || 0;
 };
 
 export const useIncomingBlocks = () => {
