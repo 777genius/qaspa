@@ -103,7 +103,7 @@ class TestnetClient:
         """Get block from kaspad node via controller."""
         node_id = await self._resolve_node_id(node)
         response = await self.client.get(
-            f"/api/v1/nodes/{node_id}/blocks/{block_hash}",
+            f"/api/v1/nodes/{node_id}/dag/blocks/{block_hash}",
         )
         response.raise_for_status()
         return response.json()
