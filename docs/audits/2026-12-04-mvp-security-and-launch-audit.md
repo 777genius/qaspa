@@ -35,7 +35,7 @@
 
 The tree includes `wallet/native`, `wallet/core`, `wallet/keys`, `wallet/wasm`, and `wallet/flutter`. `wallet/README.md` documents a native interactive shell via `cd wallet/native && cargo run`, with mnemonic-based local wallet creation. That is a usable starting interface, but its own README still describes basic operations as development instructions and the documented flow is Kaspa-style BIP32. Presence of `mldsa_master.rs` and `stealth.rs` account variants does not prove that the default CLI can receive a mining reward and spend it with ML-DSA. MVP should expose a deliberately small set of CLI commands and default to PQ-safe addresses; no Flutter work.
 
-### 2.3 Explorer: found the plan, not a finished Qaspa explorer
+### 2.3 Explorer: initial audit baseline (superseded by Section 23)
 
 The repo contains `docs/explorer/00_scope_and_nongoals.md` through `10_security_privacy.md`. They describe an intended stack:
 - frontend fork: `lAmeR1/kaspa-explorer-ng`
@@ -443,7 +443,7 @@ The following are easy to miss when reviewing modules independently. They must a
 | Stratum Bridge | Upstream-derived bridge code and ASIC protocol support | Preferred mining adapter; qualify on Qaspa |
 | Test miner agent | Solo gRPC + test Stratum client | Test tooling only, not production pool/miner |
 | Pool | No verified Qaspa payout service | Not in first MVP unless separately recovered |
-| Explorer | Detailed 11-document implementation plan | Minimal read-only explorer still required |
+| Explorer | React Router source snapshot, Qaspa API client, tests and service CI now exist; current CI builds/tests the frontend | Development snapshot only; no verified deployed endpoint, Qaspa chain identity or full-stack E2E in CI |
 | Local devnet | Compose cluster, controller, txgen/miner profiles | Useful harness; fix test gaps/secrets before reuse |
 | Release | No GitHub release artifacts found | Build/release pipeline required |
 
@@ -676,3 +676,44 @@ This is a P0 wallet usability/transaction-acceptance blocker and is now included
 The repository contains a substantial Flutter UI, but the prior component inventory counted 196 handwritten Dart files / 18,612 physical lines, while the native and web Rust bridge implementations each contain 52 `UnimplementedError` sites; the bridge factory does not yet create a working backend and the app module still defers Rust connection to a later phase. Its default configuration points to `mainnet.kaspa.org`.
 
 This reinforces the scope decision: **do not spend MVP time reviving Flutter**. The native Rust CLI is the intended first wallet surface, but it still needs the PQ account, signer, fee/mass, recovery and coinbase payout work documented above. Flutter can be revisited only after the same Rust wallet API is proven and the Qaspa network identity is implemented.
+
+
+## 23. Re-audit after the services monorepo restore on current master (2026-12-04)
+
+The initial sections above were written against the pre-restore audit baseline. Master now includes the services restoration from PR #17 at commit `d32b0316c63b20b87f9bd3341f498c777317cc72`. The prior statement that the Explorer/API existed only as plans is no longer accurate. This section supersedes the earlier repository-discovery and concise-status wording where they conflict.
+
+### 23.1 What now exists in tracked source
+
+- **Go REST API:** `services/api/` contains a Go HTTP API, PostgreSQL/SQLC schema and migrations, repositories/use-cases/handlers for blocks, transactions, addresses, stats, search, stealth and info, plus a Kaspad gRPC adapter and WebSocket broadcaster.
+- **Explorer frontend:** `services/explorer/` contains a React Router application, a Qaspa API client, configuration, unit tests and a Docker build. Its README is still the generic React Router starter README and does not establish production deployment.
+- **Indexer and socket:** Python indexer source and socket service are present. Current CI runs parser tests for the indexer, but only `compileall` for the socket service.
+- **Explorer full-stack test harness:** `services/e2e-tests/explorer/` contains pytest helpers/tests and a Docker Compose overlay for testnet + indexer + REST API. This is a tracked harness, not evidence that the complete suite has been run or is enforced in CI.
+
+### 23.2 What the current CI actually proves
+
+For restored master commit `d32b0316c63b20b87f9bd3341f498c777317cc72`, GitHub Actions returned these completed results:
+
+| Workflow | Result | Actual coverage |
+|---|---|---|
+| Services explorer — run `47381314529` | PASS | `npm ci`, `npm test`, `npm run typecheck`, `npm run build` |
+| Services API — run `47381314582` | PASS | Go short/unit tests (infrastructure integration excluded) and build |
+| Services Python — run `47381314658` | PASS | Indexer pytest suite; socket syntax compilation only |
+| Rust Tests — run `47381314879` | PASS | Existing Rust workspace checks/tests, WASM checks/build and lints |
+
+These are useful build/unit/parser checks. They do **not** prove the end-to-end path node → indexer → PostgreSQL → API → Explorer against an independent Qaspa network. The API root workflow calls `make test-unit` and `make build`; it does not call `make test-integration`. A second workflow file under `services/api/.github/workflows/test.yml` is nested inside the service directory rather than the repository's root `.github/workflows`, so it is not automatically discovered as a repository workflow. The full-stack pytest/Compose harness is not invoked by the current root service workflows.
+
+The pool and faucet root workflows are `workflow_dispatch` only. Their current checks are limited to a pool unit subset/build and faucet library unit tests; neither proves share accounting/payout or faucet coinbase-to-spend qualification.
+
+### 23.3 API operational/security findings from source
+
+- `services/api/internal/platform/config/config.go` defaults HTTP host to `0.0.0.0`, CORS origins to `*`, WebSocket enabled, rate limiting enabled, stealth enabled, and Kaspad integration disabled. The wildcard CORS path logs a warning but does not fail startup. Production deployment must explicitly set trusted CORS origins and disable legacy stealth for PQ mainnet.
+- `services/api/internal/platform/kaspad/client.go` uses gRPC `insecure.NewCredentials()`. Keep this RPC hop on a trusted private network or add authenticated transport before exposing it across untrusted networks.
+- In `services/api/cmd/api/main.go`, Kaspad connection failure is logged and the API continues starting without the node adapter. `/ping` is a liveness response only. `/health` checks PostgreSQL but returns HTTP 200 even when its JSON body reports `status: unhealthy`; it does not verify Kaspad connectivity or the expected Qaspa chain identity. Do not use either endpoint alone as production readiness.
+- The Explorer's build-time defaults are `https://api.qaspa.org`, network label `qaspa-mainnet` and address prefix `qaspa`. These are configuration defaults, not proof that a live service is deployed or that the backend is connected to a unique Qaspa genesis. The current Rust address prefix maps `qaspa` as an alias of the inherited Mainnet prefix; a UI label cannot establish chain identity.
+- The API `.env.example` includes development database credentials and `ENABLE_STEALTH=true`. Never use these sample values in production; explicitly disable the legacy secp256k1 ECDH/Schnorr stealth API for a PQ-only mainnet profile.
+
+### 23.4 Corrected current readiness statement
+
+The repository now has more than design documents: it has a tracked Go API and React Explorer snapshot with successful isolated service CI, plus an indexer/socket source tree and a documented Compose-based E2E harness. The right conclusion is **implemented development components, not a production-qualified explorer stack**. Missing proof remains: deployment/configuration against the final independent Qaspa chain ID, real node RPC connectivity, indexer ingestion and reorg correctness, API/database consistency, WebSocket event behavior, Explorer end-to-end flows, privacy-safe output classification, and automated execution of the full-stack E2E suite.
+
+Do not repeat the old claim that the Explorer/API source does not exist. Equally, do not upgrade the readiness rating merely because source and unit workflows now exist.
