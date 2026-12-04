@@ -6436,3 +6436,29 @@ This validates:
 - manifest status consistency.
 
 It does not validate semantic correctness of all 369 commits or all 3,144 path changes. Those remain patch/call-graph/test review work. The inventory itself is now internally consistent and source-ref complete.
+
+
+## 131. Important correction: upstream wallet mass and signer are also Schnorr-shaped
+
+The source comparison of the same wallet files at the selected upstream head found that the fixed-size assumption is not a Qaspa-only regression.
+
+### Upstream source evidence
+
+- Upstream `wallet/core/src/tx/mass.rs`, blob `0893a0c4e2a8073276d56bb5370d906761933c10`:
+  - still defines `SIGNATURE_SIZE = 1 + 64 + 1`;
+  - still adds 148 bytes for the typical P2PK input in dust/standard-output size estimates;
+  - uses this fixed signature size in unsigned signature mass estimation.
+- Upstream `wallet/core/src/tx/generator/signer.rs`, blob `e24ef653d537dc22a45bba40e74384abd8fca531`:
+  - still imports `sign_with_multiple_v2`;
+  - its generic signer derives 32-byte private keys and invokes the Schnorr signing path.
+
+### Consequence for synchronization
+
+Do not assume that porting upstream wallet code fixes Qaspa's PQ wallet. The current upstream wallet itself is not a generic ML-DSA spend implementation. The migration must:
+1. preserve useful upstream wallet/storage/API improvements;
+2. keep Qaspa ML-DSA key/crypto integration;
+3. add a script-aware PQ signer and spend account as a Qaspa adaptation;
+4. replace the shared fixed signature/dust estimator with signer/output-aware calculation;
+5. ensure the resulting wallet implementation does not regress upstream legacy signing for legacy/test-only funds.
+
+This is an explicit example of a change that should be ADAPT, not REPLACE-WITH-UPSTREAM: the upstream code is newer, but its current wallet signature assumptions do not satisfy Qaspa's PQ MVP requirement.
