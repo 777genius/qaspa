@@ -288,9 +288,29 @@ The inspected Qaspa admission function at baseline `d32b0316` did not have the e
 ### Review batch limits
 
 This batch establishes a first evidence-backed subset, not completion of the ledger:
-- 12 of 369 commit rows now have reviewed status and explicit dispositions;
-- 357 rows remain unreviewed;
+- 16 of 369 commit rows now have reviewed status and explicit dispositions;
+- 353 rows remain unreviewed;
 - the 55 merge-ancestry rows still require parent/merge topology accounting where not already covered by a reviewed feature bundle;
 - the 141 overlapping paths still require per-path textual and semantic reconciliation.
 
 The review statuses are deliberately split: `REVIEWED_SOURCE_PATCH` means the patch itself was inspected; `REVIEWED_SCOPE` means the commit's architectural coupling and safe migration disposition were assessed, but does not claim every transitive behavior/test has been fully qualified. No implementation or runtime port is claimed by this documentation PR.
+
+
+## 13. Second bounded source-patch review batch
+
+Four additional upstream commits were inspected at patch level and recorded in the ledger:
+
+| Upstream commit | Patch finding | Plan disposition |
+|---|---|---|
+| `3cef6ada` — Stratum incomplete-line bound | Adds a 64 KiB incomplete-line cap, bounded append helper and client disconnect on overflow, with exact boundary tests | Port/adapt after checking legitimate ASIC message sizes; test fragmented, exact-limit, over-limit, disconnect and buffer invariants |
+| `7de0d4ac` — bridge metrics/dashboard | Caps per-block gauge label history at 512, retaining lifetime total in a monotonic counter; also changes HTTP response handling and dashboard aggregation | Adapt bounded metric lifecycle; independently verify Qaspa metric labels, dashboard aggregation and HTTP behavior |
+| `bb738ee0` — mempool outpoint index cleanup | Removes the write-only pool UTXO collection and retains the active outpoint-spender index | No runtime security fix claimed; keep as maintenance cleanup only after checking current and recovered local consumers, preserving spender/reorg semantics |
+| `1fe3697b` — connection-manager shutdown | Replaces panic-on-closed-channel wakeup sends with non-panicking fire-and-forget sends in two shutdown-race paths | Port/adapt with AddPeer-vs-shutdown and already-closed-loop regression tests |
+
+The Stratum and metric findings correspond to the source comparisons already recorded in main-plan sections 118 and 123. The outpoint-index disposition is intentionally low urgency: the patch's own change removes an unused collection, not a demonstrated double-spend validation defect. The connection-manager change is a bounded availability/correctness hardening fix.
+
+### Updated ledger progress
+
+- 16 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 353 rows remain unreviewed.
+- This does not complete the full patch/merge-parent review or the 141-path semantic overlap review.
