@@ -440,3 +440,102 @@ The following are easy to miss when reviewing modules independently. They must a
 | Local devnet | Compose cluster, controller, txgen/miner profiles | Useful harness; fix test gaps/secrets before reuse |
 | Release | No GitHub release artifacts found | Build/release pipeline required |
 
+
+
+
+## 18. Additional critical findings from deeper whole-repo review
+
+### 18.1 `repos/` is intentionally Git-ignored — recovery target is now known
+
+The root `.gitignore` explicitly contains:
+
+```gitignore
+# Local forks/clones for explorer work (kept as separate git repos, not tracked here)
+repos/
+```
+
+Therefore the absence of `repos/` from the GitHub tree does **not** mean those repositories were never cloned or that the work was abandoned. The repo design intentionally keeps them as separate local Git repositories.
+
+The historical audit identifies these exact expected directories:
+- `repos/qaspa-explorer-ng`
+- `repos/qaspa-db-filler`
+- `repos/qaspa-socket-server`
+- `repos/qaspa-rest-api`
+- `repos/qaspa-pool`
+
+The strongest recovery target is the original Qaspa project directory on the development machine, specifically its ignored `repos/` subdirectory. The current connected GitHub source cannot read arbitrary ignored files on that computer. Do not recreate these repositories or overwrite the old directory until it is inspected and copied safely.
+
+The Makefile confirms that pool functionality was planned beyond a bare volume:
+- `build-pool` builds `../repos/qaspa-pool/docker/Dockerfile`;
+- `pool-dev` expects `npm run dev`;
+- `e2e-test`, `e2e-test-full`, and `e2e-real-test` execute npm E2E scripts from that directory;
+- `up-full` starts nodes + pool + miner in pool mode;
+- Compose expects `sql/init.sql`, pool app and Redis/Postgres services.
+
+So the accurate conclusion is: **a Qaspa pool implementation was clearly planned and wired into local orchestration/E2E commands, but its source code and test results are not available in the tracked public repository.** It is an unresolved local recovery item, not proof that no pool was ever implemented.
+
+### 18.2 Mainnet is still the Kaspa mainnet, not an independent Qaspa mainnet
+
+Direct source inspection confirms:
+- `MAINNET_PARAMS.net = NetworkId::new(NetworkType::Mainnet)`;
+- `MAINNET_PARAMS.genesis = GENESIS`;
+- `GENESIS` is the inherited Kaspa mainnet genesis (timestamp 1637609671037 and Kaspa checkpoint data in its coinbase payload);
+- the mainnet DNS seed list contains Kaspa-operated domains such as `kaspanet.org`, `kaspad.net`, `kaspa.ws`, and `kaspacalc.net`;
+- `NetworkType` currently has only Mainnet, Testnet, Devnet and Simnet;
+- conversion from NetworkType to address Prefix maps Mainnet to the existing Kaspa Mainnet prefix;
+- default RPC/P2P ports are the inherited Kaspa ports.
+
+This is a stronger finding than merely saying that the genesis needs replacement. Qaspa currently has no first-class independent mainnet identity in the shared network model. A safe mainnet requires a coherent Qaspa identity design spanning consensus serialization, network handshake, NetworkId, address prefix/checksum, CLI parsing, wallet network binding, data directories, RPC defaults, P2P ports, seed discovery, explorer and bridge config. A string label or changing DNS entries alone is not enough. This is a **P0 protocol design and implementation blocker**.
+
+### 18.3 Direct ML-DSA coinbase payout does not fit the current coinbase script limit
+
+The standard ML-DSA pay-to-address script is 1,315 bytes (pushdata opcode + 2-byte length + 1,312-byte public key + ML-DSA check opcode). However `MAINNET_PARAMS.coinbase_payload_script_public_key_max_len` is still 150 bytes. The ML-DSA script is therefore too large for the current direct coinbase miner payout field.
+
+This makes the earlier “mine a block directly to a PubKeyMLDSA address” plan unproven and likely invalid under current mainnet parameters. Do not simply raise the limit without assessing block/coinbase payload limits and serialization/DoS consequences.
+
+Potential compact solution to evaluate before changing consensus:
+- pay the coinbase to a short script-hash / commitment output;
+- make the redeem/spend script enforce ML-DSA signature verification and bind the intended public key/commitment;
+- ensure the wallet can derive, restore and spend it;
+- prove all nodes validate the same script and miner template;
+- benchmark script execution, mass and relay limits.
+
+An ML-DSA master anchor may be relevant, but the existing master account is a delegation/metadata account and must not be assumed to be a compact spendable coinbase script until its actual script semantics are demonstrated. This is a hard P0 dependency between miner payout, consensus and CLI wallet.
+
+### 18.4 Mainnet and devnet parameters differ in ways that can hide launch bugs
+
+Mainnet, testnet and devnet currently contain ML-DSA-related mass settings (`mass_per_script_pub_key_byte=2`, `mass_per_sig_op=800`, `max_block_mass=2,000,000`) but also retain the 150-byte coinbase miner script limit. Devnet has a custom genesis and ML-DSA master activation always on; that does not prove mainnet payout behavior.
+
+The local Compose cluster launches nodes with `--devnet`, `--enable-unsynced-mining` and `--nodnsseed`. It therefore cannot qualify the mainnet network identity, mainnet coinbase constraints, real DNS/P2P bootstrap or production sync path. A private rehearsal must use a dedicated Qaspa mainnet-like parameter set and fresh data directories after the final protocol design is fixed.
+
+### 18.5 The local pool path is a separate integration and security boundary
+
+Compose pool profile expects:
+- a PostgreSQL pool DB with a password defaulting to `pool_secret`;
+- SQL init mounted from ignored `repos/qaspa-pool`;
+- Redis and a pool app image built from the ignored repository;
+- Stratum ports 3333/3334/3335 and metrics/health on 9300;
+- miner agent configured for pool mode and Qaspa payout address.
+
+Before reusing recovered pool code, inspect:
+- share validation against Qaspa's exact PoW target and block template;
+- stale/duplicate share and vardiff behavior;
+- block candidate submission and block reward reconciliation;
+- durable share accounting and crash/restart idempotency;
+- payout batching, minimum thresholds and fee accounting;
+- SQL migrations, auth/admin API, rate limits and exposed metrics;
+- whether the test miner client is compatible with this pool's exact Stratum dialect;
+- secret handling: remove default passwords and do not reuse devnet credentials.
+
+If pool source cannot be recovered quickly, solo Bridge is a narrower launch option; do not advertise pooled payouts until this integration is qualified.
+
+### 18.6 Updated P0 launch blockers
+
+Add these explicit P0 gates to the earlier table:
+1. Define and implement a unique Qaspa NetworkType/NetworkId and address prefix; prevent any Qaspa node/wallet from silently connecting to Kaspa.
+2. Replace inherited mainnet genesis and all network identity constants as one reviewed protocol change.
+3. Resolve the 150-byte coinbase miner script limit vs 1,315-byte direct ML-DSA pay-to-address script; prove a compact PQ-safe payout path.
+4. Recover and inspect ignored local `repos/qaspa-pool` before deciding whether a pool can be included in MVP.
+5. Run mainnet-like multi-node E2E using the exact independent Qaspa identity and actual miner payout path, not only `--devnet`.
+
+These findings supersede any earlier wording that treated independent mainnet configuration or direct ML-DSA coinbase payouts as straightforward small changes.
