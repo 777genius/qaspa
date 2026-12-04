@@ -6302,3 +6302,96 @@ The exact blob SHAs are recorded in sections 116–126. This index adds line-lev
 ### 128.2. Evidence status
 
 These findings are **source-confirmed deltas**, not runtime exploit demonstrations. The plan correctly classifies the required work as P0/P1 hardening and requires targeted tests before calling it fixed. No source patch has yet been applied by this documentation PR.
+
+
+## 129. Confirmed native wallet mass and signer limitations — exact source evidence
+
+This section strengthens the wallet findings using the actual native wallet files rather than relying only on the separate MVP audit.
+
+### 129.1. Fixed Schnorr signature-size assumption in wallet mass calculator
+
+Source:
+- `wallet/core/src/tx/mass.rs`, blob `973537330d4a1a3dcae1609214f4e35921637b2e`, Qaspa `d32b0316`.
+
+Confirmed code:
+- `SIGNATURE_SIZE = 1 + 64 + 1` at line 13: one push opcode + 64-byte signature + one sighash byte.
+- `is_transaction_output_dust()` adds a fixed `148` bytes to output size at line 91; its comments explain this is a typical P2PK input estimate.
+- `STANDARD_OUTPUT_SIZE_PLUS_INPUT_SIZE` also adds 148 bytes at line 114.
+- `calc_compute_mass_for_signature()` multiplies the fixed `SIGNATURE_SIZE` by `mass_per_tx_byte` and minimum signatures at line 274.
+- `calc_signature_compute_mass_for_inputs()` uses the same fixed size for every input at line 278.
+- Unsigned transaction mass adds this estimated signature cost to the serialized unsigned transaction at lines 286–290.
+
+**Impact:** the current wallet's unsigned mass and dust/coin-selection assumptions are Schnorr/P2PK-shaped. A 2,420-byte ML-DSA signature script cannot be represented by the fixed 66-byte signature estimate. The Qaspa consensus test correctly includes a 2,424-byte ML-DSA signature script in the signed transaction, but that does not make the wallet's unsigned estimate PQ-aware.
+
+Required adaptation:
+1. Replace one global signature-size constant with a signer/output-script-aware size estimate.
+2. Include actual pushdata framing and selected ML-DSA parameter set.
+3. Derive input script size from the UTXO script type and signer, not from a default 64-byte signature.
+4. Make dust and coin selection use the spend cost of the actual output type.
+5. Prove estimated mass is never below actual signed mass for supported transaction types.
+6. Add boundary tests for one/multiple inputs, ML-DSA-44/65 candidates, change outputs and mixed input sets.
+7. Keep legacy estimator only for legacy spend types; do not silently apply it to PQ outputs.
+
+### 129.2. Native wallet signer is Schnorr-oriented
+
+Source:
+- `wallet/core/src/tx/generator/signer.rs`, blob `7d1a15d5b819a443f776f988b8b8af78ae7b63e6`.
+
+Confirmed:
+- imports `kaspa_consensus_core::sign::sign_with_multiple_v2` at line 7;
+- invokes it in the signer paths at lines 76 and 113;
+- imports BIP32 `PrivateKey`.
+
+This is not a generic ML-DSA signer dispatch. The CLI must select an ML-DSA signer for a PQ UTXO and fail closed if the correct key or implementation is unavailable. Adding a separate ML-DSA keypair type alone does not integrate the transaction generator.
+
+### 129.3. CLI account flow is not a normal PQ spend account
+
+Source:
+- `cli/src/modules/account.rs`, blob `38b8ea5f4fef98f7430593770dc9269b61e1a8cb`.
+
+Confirmed:
+- account creation defaults to `BIP32_ACCOUNT_KIND` at line 51;
+- a separate `MLDSA_MASTER_ACCOUNT_KIND` branch calls `create_mldsa_master` at lines 71–72;
+- import mnemonic help only advertises BIP32/legacy/multisig at lines 178 and 246;
+- account create help lists BIP32, legacy, multisig and stealth at line 369, not a normal ML-DSA spend account.
+
+**Impact:** the existence of an ML-DSA master account creation path is not proof of a standard spendable ML-DSA account that can create, restore, receive, estimate and send.
+
+Required:
+- define a first-class PQ spend account kind;
+- implement its storage/import/export and backup/restore;
+- make account selection explicit in CLI;
+- connect its signer and address/UTXO discovery to the normal transaction generator;
+- reject legacy signer fallback for PQ outputs.
+
+### 129.4. Existing ML-DSA E2E has false-pass and funding issues
+
+Source:
+- `crypto/txscript/tests/mldsa_transactions_e2e.rs`, blob `b21d74d4c7e2d85a01cc2060600675702fef56d4`, 600 lines.
+
+Confirmed:
+- tests are marked `#[ignore]` at lines 386, 518 and 534;
+- main funding test returns normally after printing "Skipping test..." if `./target/release/kaspad` is missing at lines 390–393;
+- it then attempts to mine coinbase blocks directly to an ML-DSA address at line 417;
+- the current coinbase script payload limit remains 150 bytes while the direct ML-DSA public-key script is 1,316 bytes;
+- propagation test also returns normally if kaspad is missing at lines 540–543;
+- after submission it sleeps three seconds, prints "(in mempool)" when a peer query returns none, and still prints a final success message without asserting peer receipt at lines 577–594.
+
+**Required correction:** convert missing binary to a hard failure in CI; use a valid PQ coinbase payout format; assert exact transaction/UTXO visibility on every peer with bounded retry; assert block confirmation, recipient balance and wallet restore. The test must not print a success message after failed propagation.
+
+### 129.5. Updated wallet E2E critical path
+
+1. Add a first-class ML-DSA spend account and deterministic backup/restore.
+2. Add script-aware address and UTXO discovery.
+3. Add ML-DSA signer dispatch and explicit no-downgrade errors.
+4. Make unsigned size/mass/dust estimate aware of the selected signer and output script.
+5. Mine an actual PQ-compatible coinbase reward.
+6. Wait for maturity and confirm UTXO in the real wallet.
+7. Estimate fee and build the transaction.
+8. Sign with ML-DSA and assert actual serialized size/mass is within the estimate.
+9. Submit through the real CLI to node A.
+10. Assert exact txid/UTXO propagation and confirmation on nodes B/C.
+11. Restore wallet to a clean profile and spend again.
+12. Prove Schnorr signer rejection for a PQ output.
+
+**Disposition:** P0. This is the minimum usable monetary wallet path for the first PQ mainnet; a cryptographic primitive test or custom helper wallet is not sufficient.
