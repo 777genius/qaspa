@@ -404,6 +404,8 @@ Benchmark signature verification CPU and mempool memory. Do not assume the curre
 
 The current UTXO plurality function uses a 63-byte fixed UTXO overhead and 100-byte storage units. A 37-byte PQ key-hash script makes the UTXO exactly 100 bytes and therefore keeps **plurality = 1**, the same as ordinary standard outputs. This avoids the large persistent storage-mass penalty of the 1,316-byte direct ML-DSA P2PK script (which occupies roughly 14 units). Confirm this with a regression test using `utxo_plurality` before finalizing the output format.
 
+The current mainnet `mass_per_sig_op` is 800 (the source comment says it was reduced from 1,000 while adding ML-DSA support). Do not assume one ML-DSA verification has the same CPU cost as one Schnorr verification merely because both count as one sigop. Benchmark ML-DSA-44 verification on minimum supported hardware, then calibrate a class-specific or global sigop mass so an attacker cannot submit many cheap-to-fee but expensive-to-verify PQ spends. Include worst-case block and mempool CPU budgets, not only byte/mass arithmetic.
+
 - The standard script parser must count `OP_CHECKSIGMLDSA` as one sigop (the current upper-bound counter already recognizes it).
 - Runtime sigop accounting must also consume one sigop.
 - Transaction mass must account for actual signature-script bytes.
