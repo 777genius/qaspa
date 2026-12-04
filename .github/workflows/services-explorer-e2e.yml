@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'services/e2e-tests/explorer/**'
+      - 'services/explorer/**'
       - 'services/api/**'
       - 'services/indexer/**'
       - 'services/socket/**'
@@ -92,6 +93,7 @@ jobs:
           for container in qaspa_seed qaspa_peer_1 qaspa_peer_2 qaspa_postgres qaspa_controller; do
             docker logs --tail=200 "$container" || true
           done
+          for miner in $(docker ps -aq --filter 'label=qaspa.role=miner'); do docker logs --tail=200 "$miner" || true; done
           docker ps -a --no-trunc
 
       - name: Stop E2E services and devnet
