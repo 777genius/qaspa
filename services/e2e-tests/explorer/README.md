@@ -33,8 +33,14 @@ explorer/
 # Установить Python зависимости
 make install
 
-# Запустить полный цикл тестов (up -> test -> down)
+# Поднять devnet, controller и 3 miner agents (создают живые блоки)
+make testnet-up
+
+# Запустить indexer + REST API и выполнить тесты на живых индексированных данных
 make test
+
+# После тестов остановить devnet (опционально, если он больше не нужен)
+make testnet-down
 ```
 
 ## Команды
