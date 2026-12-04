@@ -6253,3 +6253,23 @@ Upstream uses `checked_div` in both locations and falls back to the maximum targ
 6. Fuzz float-to-integer conversion boundaries and NaN/infinity behavior; explicitly reject or normalize non-finite inputs before conversion.
 
 **Disposition: P1 PORT/ADAPT.** This is a bounded arithmetic hardening fix. It does not alter Qaspa consensus rules, but it can affect Stratum target calculation and should be included in the bridge hardening batch.
+
+
+## 127. Final adversarial review of the latest source-confirmed additions
+
+| Check | Challenge | Result |
+|---|---|---|
+| 1. UTXO consumer accuracy | Does the native wallet actually call the script-version UTXO API? | Corrected: inspected scanner calls address-based RPC. Script-version API is preserved only if external consumer inventory proves a dependency. |
+| 2. Network identity | Does either current NetworkType enum already define Qaspa? | No. Both have four generic variants; Qaspa stealth-prefix aliases are not an independent chain identity. |
+| 3. Coinbase bound | Does a passing ML-DSA mass test prove coinbase payload accepts the script? | No. The 150-byte coinbase payload bound is separate and remains P0. |
+| 4. Stratum line cap | Is the Qaspa listener already bounded elsewhere in the inspected line-buffer path? | No equivalent cap was found; upstream's 64 KiB helper and disconnect behavior are concrete. |
+| 5. Coinbase mempool | Is the upstream guard present in Qaspa's inspected admission function? | No. The exact source diff confirms upstream early rejection and no matching Qaspa guard in that function. |
+| 6. Bridge arithmetic | Are the checked conversions/subtractions present in Qaspa's two compared files? | No. Both extranonce calculations and the FD budget are unchecked in Qaspa; upstream uses checked operations. |
+| 7. Prometheus cardinality | Does Qaspa evict old per-block gauge series? | No eviction was found in the inspected recorder; upstream caps retained block gauge labels at 512. |
+| 8. Target division | Can a positive float difficulty scale to a zero BigUint denominator? | Yes, at sufficiently small positive values; upstream uses checked division and max-target fallback. |
+| 9. Mempool cleanup priority | Is the old write-only UTXO collection a demonstrated runtime exploit? | No. Upstream removes unused bookkeeping; the plan explicitly classifies it as low-urgency maintenance. |
+| 10. Scope integrity | Did any of these findings cause runtime code, genesis or consensus parameters to change in this PR? | No. This remains a documentation/inventory Draft PR. |
+
+### Final result of this review
+
+The latest source-confirmed findings are tied to exact Qaspa/upstream blob SHAs and concrete acceptance tests. The UTXO scanner claim was corrected after direct call-path inspection. Security impact is distinguished from maintenance cleanup. No unsupported claim of implementation, test PASS or mainnet readiness is introduced.
