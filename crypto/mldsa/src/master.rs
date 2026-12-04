@@ -10,7 +10,7 @@ pub const MASTER_SEED_LEN: usize = 48;
 const MASTER_KDF_INFO: &[u8] = b"kaspa.mldsa.master";
 
 /// Deterministic ML-DSA master seed (48 bytes).
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "borsh", derive(BorshSerialize, BorshDeserialize))]
 #[serde(transparent)]
 pub struct MasterSeed {
