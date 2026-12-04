@@ -6466,13 +6466,13 @@ This is an explicit example of a change that should be ADAPT, not REPLACE-WITH-U
 
 ### 86.2. PR #16 latest snapshot rechecked
 
-At the latest cross-check:
-- PR #16 remains open, non-draft;
-- current PR #16 head is `01a39fc6cf4f2906924638f84494c9567ab1a150`;
-- its audit document is 677 lines;
+At the latest live refresh (2026-12-04):
+- PR #16 remains open and non-draft;
+- current PR #16 head is `78748ddb7bc9fef06cb0d22d875ff356a09476a7`;
+- its audit document is 678 lines at that ref;
 - PR #16 base remains `e671e73775ea1a82fd066b29a162589edf77770a`, before PR #17 service restoration;
-- PR #17 is merged at `d32b0316c63b20b87f9bd3341f498c777317cc72`, which is current Qaspa master.
+- PR #17 is merged at `d32b0316c63b20b87f9bd3341f498c777317cc72`, current Qaspa master.
 
-The latest PR #16 revision retains and expands the findings on CLI PQ readiness, 150-byte coinbase limit, Schnorr-sized wallet mass/dust estimator, ignored ML-DSA E2E false confidence, local ignored pool/explorer recovery, Stratum Bridge qualification, kHeavyHash risk and selective upstream maintenance. These findings are represented in sections 88–131.
+The latest PR #16 revision retains and expands findings on CLI PQ readiness, the 150-byte coinbase limit, Schnorr-sized wallet mass/dust estimator, ignored ML-DSA E2E false confidence, local ignored pool/explorer recovery, Stratum Bridge qualification, kHeavyHash risk and selective upstream maintenance. It also records the PR #19 one-time invoice proposal as a separate candidate, not an implementation.
 
-**Baseline rule:** when implementation begins from Qaspa master `d32b0316`, re-run the source checks on that exact HEAD. Do not copy old audit file/line numbers from PR #16; use the blob SHAs and line-level evidence recorded in this plan.
+**Baseline rule:** PR #16's audit base still predates PR #17. When implementation begins from Qaspa master `d32b0316`, re-run source checks on that exact HEAD. Do not copy old audit file/line numbers; use exact blob SHAs and line-level evidence recorded in this plan and the reconciliation addendum.
