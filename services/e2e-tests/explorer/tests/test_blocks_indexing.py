@@ -12,6 +12,27 @@ from helpers.api_client import QaspaAPIClient
 from helpers.testnet_client import TestnetClient
 
 
+async def _wait_for_new_block(api: QaspaAPIClient, initial_count: int, timeout: int = 90) -> tuple[int, int]:
+    """Wait for a genuinely new DAG block and return its block count and DAA score."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    last_count = initial_count
+    last_daa = 0
+
+    while loop.time() < deadline:
+        info = await api.get_blockdag_info()
+        last_count = int(info["blockCount"])
+        last_daa = int(info["virtualDaaScore"])
+        if last_count > initial_count:
+            return last_count, last_daa
+        await asyncio.sleep(2)
+
+    pytest.fail(
+        f"No new block was produced within {timeout}s: "
+        f"initial block count={initial_count}, latest={last_count}, DAA={last_daa}"
+    )
+
+
 @pytest.mark.e2e
 async def test_blocks_are_mined_and_indexed(
     api: QaspaAPIClient,
@@ -29,14 +50,12 @@ async def test_blocks_are_mined_and_indexed(
     initial_info = await api.get_blockdag_info()
     initial_count = int(initial_info["blockCount"])
 
-    await asyncio.sleep(10)
+    current_count, current_daa = await _wait_for_new_block(api, initial_count)
 
-    current_info = await api.get_blockdag_info()
-    current_count = int(current_info["blockCount"])
-
-    assert current_count >= initial_count, (
-        f"Block count decreased: was {initial_count}, now {current_count}"
+    assert current_count > initial_count, (
+        f"No new block was indexed: was {initial_count}, now {current_count}"
     )
+    assert current_daa > 0, f"Expected a positive virtual DAA score, got {current_daa}"
 
     blocks = await api.get_blocks(limit=10)
     assert len(blocks) > 0, "API returned no blocks"
@@ -51,12 +70,11 @@ async def test_block_daa_score_increases(
     info1 = await api.get_blockdag_info()
     daa1 = info1.get("virtualDaaScore", 0)
 
-    await asyncio.sleep(10)
+    block_count1 = int(info1["blockCount"])
+    block_count2, daa2 = await _wait_for_new_block(api, block_count1)
 
-    info2 = await api.get_blockdag_info()
-    daa2 = info2.get("virtualDaaScore", 0)
-
-    assert daa2 >= daa1, f"DAA score decreased: {daa1} -> {daa2}"
+    assert block_count2 > block_count1, "Expected at least one newly produced block"
+    assert daa2 > int(daa1), f"DAA score did not increase with a new block: {daa1} -> {daa2}"
 
 
 @pytest.mark.e2e
@@ -136,8 +154,8 @@ async def test_continuous_block_production(
         samples.append(int(info["blockCount"]))
         await asyncio.sleep(10)
 
-    assert samples[-1] >= samples[0], (
-        f"Block count did not increase: {samples[0]} -> {samples[-1]}"
+    assert samples[-1] > samples[0], (
+        f"Block count did not increase during the 60-second production window: {samples[0]} -> {samples[-1]}"
     )
 
     for i in range(1, len(samples)):
