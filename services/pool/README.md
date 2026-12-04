@@ -119,3 +119,12 @@ For PQ mainnet, follow [PQ one-time receive invoice specification](../../docs/pl
 - pool must support refill and duplicate/reuse warnings.
 
 The existing `STEALTH_PAYOUTS_ENABLED` flag controls the legacy ECDH flow only. It must default to disabled for PQ mainnet until a distinct invoice-batch implementation and live payout E2E are qualified. Do not reinterpret existing `qs1` addresses as PQ invoices.
+
+
+## Genesis v1 PQ payout direction
+
+The current `qs1` / `qstest1` stealth payout implementation uses secp256k1 ECDH and is **legacy/classical, not PQ-safe**. It must not be enabled or described as quantum-resistant on PQ mainnet.
+
+For PQ mainnet, follow [PQ one-time receive invoice specification](../../docs/plans/PQ_STEALTH_RECEIVE_V1.md). The proposed miner payout output is the compact 37-byte ML-DSA key-hash script; miner wallets generate fresh one-time invoices and retain private keys. The pool stores public invoice descriptors only, atomically consumes one unique invoice per payout, supports refill/idempotent retries, and never stores miner spend keys. Expiry is advisory; late payouts remain spendable.
+
+The existing `STEALTH_PAYOUTS_ENABLED` flag controls the legacy ECDH flow only. It must default to disabled for PQ mainnet until the distinct invoice-batch implementation and live payout E2E are qualified. Do not reinterpret existing `qs1` addresses as PQ invoices.
