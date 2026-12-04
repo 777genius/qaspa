@@ -80,10 +80,14 @@ func (r *Repository) GetCoinSupply(ctx context.Context) (*domain.CoinSupply, err
 // GetNetworkInfo retrieves network information.
 func (r *Repository) GetNetworkInfo(ctx context.Context) (*domain.NetworkInfo, error) {
 	info := &domain.NetworkInfo{
-		NetworkName:   "qaspa-mainnet",
+		NetworkName: r.networkName,
 		ServerVersion: "1.0.0",
-		IsUtxoIndexed: true,
-		IsSynced:      true,
+		// This adapter only reads PostgreSQL. It cannot prove node sync or
+		// whether the node's UTXO index is enabled, so report both as unknown
+		// rather than returning hard-coded success.
+		IsUtxoIndexed: false,
+		IsSynced:      false,
+		NodeStatusKnown: false,
 	}
 
 	// Get latest DAA score
