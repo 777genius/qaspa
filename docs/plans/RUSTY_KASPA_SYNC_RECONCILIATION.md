@@ -629,3 +629,37 @@ The current-master audit update in PR #20 adds a useful, source-grounded qualifi
 If the initial MVP uses solo mining through the Stratum Bridge, keep the pool outside that MVP and do not claim pool payout support. If pooled payouts are enabled, this becomes a P0 launch gate.
 
 This finding does not require rewriting the pool now. It prevents the migration plan from treating restored source presence or a successful `isSynced` check as independent-chain/PQ qualification.
+
+
+## 27. Dependency review and a confirmed Qaspa BIP32 equality bug
+
+Six additional upstream commits were inspected and dispositioned:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `4969c6c3` — Cargo audit/deny remediation | Large dependency graph refresh: removes/replaces crates and upgrades prost/tonic, RocksDB, Prometheus, Tokio and others | Review advisory/fix impact crate-by-crate; do not wholesale copy the 955-line lockfile delta or major API changes |
+| `5417ed03` — chacha20 0.10.2 | Lockfile-only crypto dependency update | Compare Qaspa's resolved version and affected dependency path; port only if Qaspa is affected, then run crypto_box and serialization vectors |
+| `68cf8a51` — upstream master dependency refresh | Broad current-upstream dependency update | Audit the exact Qaspa ML-DSA prerelease, signature trait, tonic/prost, RocksDB and target-specific feature graph; upstream master is not one safe dependency bump |
+| `778b21e2` — RPC/sync v2.0.1 | Bumps protocol version and changes RPC/IBD behavior | Defer with Qaspa network identity, header format, protobuf field allocation and old-peer compatibility |
+| `2ea8e9d1` — RocksDB LowIo preset | Adds optional 1 GiB cache/memory budget and RAM-scaled write buffers | Defer until target-hardware benchmarks, memory ceilings, staging/active consensus and pruning/IBD workloads justify it |
+| `c7d73f25` — BIP32 XPrv equality | Fixes a one-line constant-time equality bug | Port as a bounded correctness fix; Qaspa has the exact same defect |
+
+### Confirmed Qaspa BIP32 bug
+
+At Qaspa master `d32b0316`, `wallet/bip32/src/xprivate_key.rs:142–150`, `ct_eq(&self, other)` creates both temporary key buffers from `self.to_bytes()`. The second buffer must come from `other.to_bytes()`. As written, the secret-key byte comparison always compares the key with itself; two different extended private keys with matching metadata can therefore compare equal.
+
+Upstream commit `c7d73f25` fixes this exact line. This is a small, independent correctness fix and should not wait for the Toccata consensus bundle.
+
+Required tests:
+- identical extended private keys compare equal;
+- keys with matching depth/parent fingerprint/child number/chain code but different private key bytes compare unequal;
+- metadata differences still compare unequal;
+- temporary key buffers remain zeroized;
+- test the public equality path and the constant-time trait implementation.
+
+**Disposition:** PORT this bounded bug fix with its regression tests. This review is not a code patch; the runtime fix must be included in the implementation campaign.
+
+### Updated ledger progress
+
+- 48 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 321 rows remain unreviewed.
