@@ -6215,3 +6215,41 @@ The upstream commit's final patch removes the unused `pool_unspent_outputs` fiel
 - Add a focused test for parent-child mempool transactions and removal/revalidation to ensure the active spender index remains symmetric.
 
 **Disposition: REVIEW/ADAPT, low immediate runtime urgency, useful maintenance cleanup.** This is an example of why commit titles and patch summaries must be checked against actual consumers before assigning security priority.
+
+
+## 126. Confirmed checked-division delta in Stratum difficulty-to-target conversion
+
+A direct comparison of `bridge/src/hasher.rs` shows two Qaspa division expressions that upstream changed to checked division with a fallback.
+
+### Source evidence
+
+- Qaspa blob: `11e304e6fbe1c4c6e2663e1cbd2475b1a7ee96d4`, 585 lines.
+- Upstream blob: `7f61afe0cf2a5f94fc70a67f0f8b81523a9072ab`, 613 lines.
+- Related upstream arithmetic-safety commit: `2a47b2496b93160e91a064ad0cb1a9f40c8b12f2`.
+
+Qaspa uses direct division in:
+- `diff_to_target_alternative`: `max_target_big * 1_000_000 / difficulty_big`;
+- `diff_to_target_standard`: `max_target * 1e18 / diff_big`.
+
+Both functions return early for `diff <= 0.0`, but a small positive difficulty can still truncate to zero when scaled to an integer:
+- `diff * 1_000_000` can convert to zero for sufficiently small positive `diff`;
+- `diff * 1e18` can also convert to zero for sufficiently small positive `diff`.
+
+Upstream uses `checked_div` in both locations and falls back to the maximum target when the denominator is zero. The integer Stratum-specific conversion separately returns early for `stratum_diff == 0`.
+
+### Required adaptation
+
+1. Port checked division and a documented fallback policy to both floating-difficulty conversion paths.
+2. Ensure the fallback is exactly the intended maximum target, not zero and not a panic.
+3. Add tests for:
+   - negative and zero difficulty;
+   - smallest positive normal/subnormal values accepted by the public API;
+   - positive values that scale to zero at 1e6 and 1e18 precision;
+   - ordinary fractional difficulty;
+   - very large difficulty and conversion saturation;
+   - `stratum_diff == 0` and `stratum_diff == 1`.
+4. Verify target monotonicity for valid positive difficulty values.
+5. Verify ASIC-facing serialization remains unchanged for ordinary supported difficulty values.
+6. Fuzz float-to-integer conversion boundaries and NaN/infinity behavior; explicitly reject or normalize non-finite inputs before conversion.
+
+**Disposition: P1 PORT/ADAPT.** This is a bounded arithmetic hardening fix. It does not alter Qaspa consensus rules, but it can affect Stratum target calculation and should be included in the bridge hardening batch.
