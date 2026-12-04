@@ -59,7 +59,7 @@ Qaspa остаётся самостоятельной сетью и продук
 
 В частности, ранее открытый PR #17 по восстановлению сервисов был интегрирован в master. Это изменение обязательно учитывать: services, explorer/API/indexer/socket/pool/faucet и связанные файлы не должны потеряться в sync.
 
-PR #16 — отдельный открытый технический аудит MVP/PQ/mining/network identity. Его выводы нужно учитывать как входные evidence, но не смешивать документационный PR с implementation PR.
+PR #16 был закрыт без merge на старой базе; его audit findings сохранены как исторические evidence. Актуальная current-master редакция аудита и исправление API rate-limit spoofing продолжаются в PR #20. Не считать закрытие PR #16 исправлением его findings.
 
 ### 2.3. Обязательное обновление baseline перед реализацией
 
@@ -842,7 +842,7 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 
 - Документ создан в отдельной ветке от Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`, то есть после интеграции восстановления сервисов PR #17.
 - Документ не меняет runtime code, consensus parameters, dependencies или genesis.
-- PR #16 остаётся отдельным источником аудиторских findings; его исторический base SHA не используется как база этой ветки.
+- PR #16 закрыт без merge; его findings остаются историческим evidence. PR #20 переносит аудит на current master и включает API rate-limit fix.
 - Приведённые upstream/Qaspa SHAs в разделе 2 — исторические anchors предыдущего сравнения. Перед implementation требуется обновить оба HEAD и выполнить полный local Git inventory.
 - Десять ревизий документа не являются десятью ревизиями реализации и не заменяют независимое ревью кода.
 
@@ -5418,7 +5418,7 @@ These passes review the new sections 86–110 and the complete document as a mig
 
 | Pass | Adversarial question | Result / correction |
 |---|---|---|
-| 1. Evidence provenance | Are PR #16 findings mixed up with current HEAD or treated as merged? | PR #16 is explicitly identified as open documentation evidence based on older core SHA; every claim must be rechecked on current master. PR #17 service restoration is separately acknowledged as merged. |
+| 1. Evidence provenance | Are PR #16 findings mixed up with current HEAD or treated as merged? | PR #16 is closed unmerged and based on older core SHA; its claims are historical evidence. PR #20 provides the current-master audit refresh and a concrete API security fix. PR #17 service restoration is separately acknowledged as merged. |
 | 2. Commit counts | Are 172 and 197 incorrectly treated as unique feature counts or subtracted? | Corrected: complete compare commit lists are 172 upstream and 197 Qaspa-side; both contain merge ancestry. No subtraction is used to infer Qaspa-only commits. |
 | 3. File completeness | Is the 300-file Compare response treated as complete? | Explicitly rejected. Full local Git diff and per-commit parent analysis remain mandatory before implementation. |
 | 4. Upstream feature semantics | Are all current upstream consensus changes assumed to be generic maintenance? | Toccata/covenant/SeqCommit/SMT/tx v1/multidimensional mass is separated as a coherent consensus migration track. |
@@ -6473,15 +6473,27 @@ Do not assume that porting upstream wallet code fixes Qaspa's PQ wallet. The cur
 This is an explicit example of a change that should be ADAPT, not REPLACE-WITH-UPSTREAM: the upstream code is newer, but its current wallet signature assumptions do not satisfy Qaspa's PQ MVP requirement.
 
 
-### 86.2. PR #16 latest snapshot rechecked
+### 86.2. PR #16 historical audit status
 
 At the latest live refresh (2026-12-04):
-- PR #16 remains open and non-draft;
-- current PR #16 head is `78748ddb7bc9fef06cb0d22d875ff356a09476a7`;
-- its audit document is 678 lines at that ref;
+- PR #16 is **closed without merge**;
+- final PR #16 head is `a535d40038549b3af47c46744119a5cceae037d8`;
+- its audit document is 736 lines at that ref;
 - PR #16 base remains `e671e73775ea1a82fd066b29a162589edf77770a`, before PR #17 service restoration;
 - PR #17 is merged at `d32b0316c63b20b87f9bd3341f498c777317cc72`, current Qaspa master.
 
-The latest PR #16 revision retains and expands findings on CLI PQ readiness, the 150-byte coinbase limit, Schnorr-sized wallet mass/dust estimator, ignored ML-DSA E2E false confidence, local ignored pool/explorer recovery, Stratum Bridge qualification, kHeavyHash risk and selective upstream maintenance. It also records the PR #19 one-time invoice proposal as a separate candidate, not an implementation.
+PR #16's findings remain historical source evidence, not merged code or a current-master audit. Its later security findings were carried into the current-master-based PR #20. Do not treat closing PR #16 as resolving any issue.
 
-**Baseline rule:** PR #16's audit base still predates PR #17. When implementation begins from Qaspa master `d32b0316`, re-run source checks on that exact HEAD. Do not copy old audit file/line numbers; use exact blob SHAs and line-level evidence recorded in this plan and the reconciliation addendum.
+**Baseline rule:** PR #16's audit base predates PR #17. Revalidate every source claim against the exact implementation baseline before porting; use current blob SHAs and line evidence, not old line numbers.
+
+### 86.3. PR #20 current-master API security follow-up
+
+PR #20 is an open, non-Draft PR based on Qaspa master `d32b0316`. It carries the audit forward and adds a concrete fix for API client-IP/rate-limit spoofing:
+- replaces go-chi v5.1.0 `middleware.RealIP` usage;
+- the first proposed upgrade to v5.3.0 was found insufficient because `ClientIPFromXFF` remained vulnerable through v5.3.2 (GHSA-j6qf-3m9c-vwj3 / CVE-2026-114437);
+- the PR was updated to go-chi v5.5.0, which includes the v5.4.0 direct-peer validation fix;
+- default behavior uses the TCP peer; XFF is accepted only with configured trusted proxy CIDRs;
+- regression tests cover direct spoofed headers, valid trusted proxy chains and an untrusted direct peer attempting to spoof a trusted hop.
+
+At the latest refresh the PR head is `5de24323690fe70e314a4bdc2932f55cbdd062f3`; its eight changed files include API code, dependency lock, tests and the refreshed audit. CI runs `47411372546` and `47411372560` are queued; no PASS is claimed yet, and no independent review has been submitted. This is a bounded services-security work package, not proof of production API readiness.
+
