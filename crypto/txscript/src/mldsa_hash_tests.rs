@@ -206,3 +206,86 @@ fn compact_mldsa_key_hash_script_rejects_invalid_signature() {
         Err(TxScriptError::EvalFalse),
     );
 }
+
+#[test]
+fn compact_mldsa_key_hash_script_rejects_malformed_public_key_length() {
+    let keypair = generate_keypair(MlDsaLevel::Level2).expect("generate ML-DSA-44 keypair");
+    let valid_public_key = keypair.public_key.as_bytes();
+    let malformed_public_key = &valid_public_key[..valid_public_key.len() - 1];
+    let script_public_key = ScriptPublicKey::new(
+        0,
+        SmallVec::from_vec(key_hash_output_script(malformed_public_key)),
+    );
+    let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([10u8; 32]), 0);
+    let unsigned_input = TransactionInput::new(outpoint, vec![], 0, 1);
+    let unsigned_output = TransactionOutput::new(
+        900,
+        ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
+    );
+    let unsigned_tx = Transaction::new(
+        TX_VERSION,
+        vec![unsigned_input],
+        vec![unsigned_output],
+        0,
+        SUBNETWORK_ID_NATIVE,
+        0,
+        vec![],
+    );
+    let utxo_entry = UtxoEntry::new(1_000, script_public_key, 0, false);
+    let unsigned_populated = PopulatedTransaction::new(&unsigned_tx, vec![utxo_entry.clone()]);
+    let sighash = calc_schnorr_signature_hash(
+        &unsigned_populated,
+        0,
+        SIG_HASH_ALL,
+        &SigHashReusedValuesUnsync::new(),
+    );
+    let signature = try_sign(sighash.as_bytes(), &keypair.secret_key).expect("sign ML-DSA transaction hash");
+    let mut signature_with_hash_type = signature.as_bytes().to_vec();
+    signature_with_hash_type.push(SIG_HASH_ALL.to_u8());
+    let signature_script = push_signature_and_public_key(&signature_with_hash_type, malformed_public_key);
+
+    assert!(
+        execute_spend(signature_script, &utxo_entry, outpoint).is_err(),
+        "a key-hash commitment to a malformed ML-DSA public key must not be spendable"
+    );
+}
+
+#[test]
+fn compact_mldsa_key_hash_script_rejects_malformed_signature_length() {
+    let keypair = generate_keypair(MlDsaLevel::Level2).expect("generate ML-DSA-44 keypair");
+    let public_key = keypair.public_key.as_bytes();
+    let script_public_key = ScriptPublicKey::new(0, SmallVec::from_vec(key_hash_output_script(public_key)));
+    let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([11u8; 32]), 0);
+    let unsigned_input = TransactionInput::new(outpoint, vec![], 0, 1);
+    let unsigned_output = TransactionOutput::new(
+        900,
+        ScriptPublicKey::new(0, SmallVec::from_vec(vec![codes::OpTrue])),
+    );
+    let unsigned_tx = Transaction::new(
+        TX_VERSION,
+        vec![unsigned_input],
+        vec![unsigned_output],
+        0,
+        SUBNETWORK_ID_NATIVE,
+        0,
+        vec![],
+    );
+    let utxo_entry = UtxoEntry::new(1_000, script_public_key, 0, false);
+    let unsigned_populated = PopulatedTransaction::new(&unsigned_tx, vec![utxo_entry.clone()]);
+    let sighash = calc_schnorr_signature_hash(
+        &unsigned_populated,
+        0,
+        SIG_HASH_ALL,
+        &SigHashReusedValuesUnsync::new(),
+    );
+    let signature = try_sign(sighash.as_bytes(), &keypair.secret_key).expect("sign ML-DSA transaction hash");
+    let mut malformed_signature = signature.as_bytes().to_vec();
+    malformed_signature.pop();
+    malformed_signature.push(SIG_HASH_ALL.to_u8());
+    let signature_script = push_signature_and_public_key(&malformed_signature, public_key);
+
+    assert!(
+        execute_spend(signature_script, &utxo_entry, outpoint).is_err(),
+        "a truncated ML-DSA signature must not be spendable"
+    );
+}
