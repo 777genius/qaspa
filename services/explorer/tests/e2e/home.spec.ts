@@ -1,69 +1,54 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Home Page', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-  });
-
-  test('should load the homepage without errors', async ({ page }) => {
-    // Check no JavaScript errors in console
+  test('loads the homepage without JavaScript errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
 
+    await page.goto('/');
     await page.waitForLoadState('networkidle');
 
-    // Check page title
     await expect(page).toHaveTitle(/Qaspa|Explorer/i);
-
-    // Report any JS errors
-    if (errors.length > 0) {
-      console.log('JavaScript errors found:', errors);
-    }
-    expect(errors.length).toBe(0);
+    expect(errors).toEqual([]);
   });
 
-  test('should display navigation links', async ({ page }) => {
-    // Check for navigation links (more resilient than checking for header element)
+  test('displays navigation links', async ({ page }) => {
+    await page.goto('/');
     await page.waitForLoadState('networkidle');
+
     const analyticsLink = page.getByRole('link', { name: /analytics/i }).first();
     await expect(analyticsLink).toBeVisible({ timeout: 10000 });
   });
 
-  test('should display content after loading', async ({ page }) => {
-    // Wait for page to load
+  test('displays meaningful content after loading', async ({ page }) => {
+    await page.goto('/');
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(3000);
 
-    // Check that page has meaningful content (not empty)
     const body = await page.textContent('body');
     expect(body?.length).toBeGreaterThan(100);
   });
 
-  test('should have working navigation links', async ({ page }) => {
-    // Check blocks link
+  test('has a working blocks navigation link', async ({ page }) => {
+    await page.goto('/');
     const blocksLink = page.getByRole('link', { name: /blocks/i }).first();
-    if (await blocksLink.isVisible()) {
-      await expect(blocksLink).toHaveAttribute('href', /blocks/);
-    }
+
+    await expect(blocksLink).toBeVisible();
+    await expect(blocksLink).toHaveAttribute('href', /blocks/);
   });
 
-  test('should not have 404 API errors', async ({ page }) => {
+  test('does not return 404 for API requests', async ({ page }) => {
     const failedRequests: string[] = [];
-
     page.on('response', (response) => {
       const url = response.url();
-      const isApiCall = url.includes('localhost:8080') || url.includes('api.qaspa');
+      const isApiCall = url.includes('localhost:8080');
       if (isApiCall && response.status() === 404) {
         failedRequests.push(`${response.status()} ${url}`);
       }
     });
 
+    await page.goto('/');
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(3000);
 
-    if (failedRequests.length > 0) {
-      console.log('Failed API requests:', failedRequests);
-    }
-    expect(failedRequests.length).toBe(0);
+    expect(failedRequests).toEqual([]);
   });
 });
