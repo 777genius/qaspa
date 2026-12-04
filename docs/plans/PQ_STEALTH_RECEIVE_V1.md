@@ -243,6 +243,9 @@ Before Genesis freeze:
 
 Do not silently change sighash semantics after mainnet Genesis.
 
+
+The inspected hasher uses the generic `TransactionSigningHash` domain separator, not a Qaspa-specific chain identifier. The message commits to tx version, previous outpoints, sequences, sigop counts, current input outpoint, previous UTXO script/version and amount, current sequence/sigop count, outputs according to sighash mode, lock time, subnetwork, gas, payload hash and hash type. This protects the specific UTXO/script spend context, but does **not** provide cross-chain replay protection by itself. Qaspa's unique chain ID must be bound into the signing hash (or replay must be prevented by a different rigorously specified mechanism) before Genesis, especially if importing any shared UTXO state. Add cross-chain replay vectors for the selected chain-lineage option.
+
 ### 2.7 Per-invoice key derivation and recovery — unresolved design
 
 The current `crypto/mldsa/src/master.rs` exposes a 48-byte `MasterSeed` and derives one deterministic ML-DSA keypair using HKDF-SHA3-512 with a fixed `kaspa.mldsa.master` info string. That helper does not currently derive a distinct keypair for each invoice.
@@ -354,6 +357,8 @@ This must be confirmed with a real coinbase template test using the exact Qaspa 
 ## 5. Consensus, script and transaction requirements
 
 ### 5.1 Address/script integration
+
+Implementation detail from the current `ScriptClass` enum: it derives Borsh serialization with `repr(u8)` and `borsh(use_discriminant = true)`. When adding `PubKeyMLDSAHash`, **append the new variant after all existing variants** (or assign explicit stable discriminants) so existing `NonStandard`, `PubKey`, `PubKeyECDSA`, `PubKeyMLDSA`, `ScriptHash` and `Stealth` serialized values do not shift. Update `from_script`, the string parser/display, `From<Version>`, `version()`, and exhaustive tests. Add a serialization compatibility test asserting the existing variant bytes remain unchanged.
 
 - Add `Version::PubKeyMLDSAHash` with exact 32-byte payload validation.
 - Map it to ScriptPublicKey version 0 and the exact 37-byte script.
