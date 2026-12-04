@@ -6395,3 +6395,44 @@ Confirmed:
 12. Prove Schnorr signer rejection for a PQ output.
 
 **Disposition:** P0. This is the minimum usable monetary wallet path for the first PQ mainnet; a cryptographic primitive test or custom helper wallet is not sufficient.
+
+
+## 130. Cross-validation of commit and file manifests against GitHub source refs
+
+The inventory files were not only checked for row counts. Their contents were cross-validated against fresh GitHub compare/tree-derived source data for the exact refs in the README.
+
+### 130.1. Commit ledger set equality
+
+Fresh Compare API responses returned:
+- upstream: 172 commits, ahead_by 172;
+- Qaspa: 197 commits, ahead_by 197.
+
+The 369-row `commit-review-ledger.tsv` was parsed and compared by full SHA:
+- upstream ledger SHA set: 172 unique; missing 0; extra 0;
+- Qaspa ledger SHA set: 197 unique; missing 0; extra 0;
+- every row contains parent SHA data;
+- 56 rows have more than one parent and are therefore merge commits by parent topology.
+
+**Result:** commit ledger exactly matches both compare commit sets for the selected refs. Review status remains NOT_REVIEWED; set equality is inventory validation, not semantic review.
+
+### 130.2. File manifest set equality
+
+The path manifests were parsed and reconciled:
+- upstream paths: 669 unique;
+- Qaspa paths: 2,475 unique;
+- overlap manifest: 141 unique;
+- computed intersection of upstream and Qaspa path sets: 141;
+- overlap path list equals the computed intersection exactly;
+- all 141 overlap status pairs match the corresponding source manifest rows.
+
+**Result:** the overlap manifest has no missing, extra or status-mismatched paths relative to the two complete path lists.
+
+### 130.3. Evidence level
+
+This validates:
+- full SHA coverage of the compare commit sets;
+- exact tracked path coverage at the three recursive tree refs;
+- exact same-path intersection;
+- manifest status consistency.
+
+It does not validate semantic correctness of all 369 commits or all 3,144 path changes. Those remain patch/call-graph/test review work. The inventory itself is now internally consistent and source-ref complete.
