@@ -32,7 +32,7 @@ use kaspa_mldsa::{
 use kaspa_utils::hex::ToHex;
 use sha3::Sha3_512;
 use std::fmt;
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroize;
 
 /// ML-DSA (post-quantum) keypair for wallet use.
 ///
@@ -43,10 +43,13 @@ use zeroize::{Zeroize, Zeroizing};
 ///
 /// ML-DSA supports three security levels:
 /// - **Level 2**: Recommended (1312-byte pubkey, 2420-byte signature)
-/// - Level 3: Higher security (1952-byte pubkey, 3293-byte signature)
-/// - Level 5: Maximum security (2592-byte pubkey, 4595-byte signature)
+/// - Level 3: Higher security (1952-byte pubkey, 3309-byte signature)
+/// - Level 5: Maximum security (2592-byte pubkey, 4627-byte signature)
 ///
-/// Level 2 provides 128-bit post-quantum security and is suitable for most applications.
+/// ML-DSA-44 is NIST Category 2 when the approved RBG provides at least 192-bit
+/// security strength. FIPS 204 requires at least 128 bits and recommends 192 bits;
+/// NIST IR 8547 reduces the category to 1 when the RBG is below 192 bits. The
+/// parameter-set name alone does not establish the deployment's security category.
 #[derive(Debug)]
 pub struct MlDsaKeypair {
     /// The underlying crypto keypair
@@ -230,7 +233,9 @@ fn derive_master_seed_from_bip39(root_seed: &[u8], account_index: u32) -> Result
         .expand(&info, &mut *okm)
         .map_err(|_| Error::custom("failed to derive MLDSA master seed"))?;
 
-    MasterSeed::from_slice(&*okm).map_err(|err| Error::custom(format!("invalid MLDSA master seed: {err}")))
+    let master_seed = MasterSeed::from_slice(&okm).map_err(|err| Error::custom(format!("invalid MLDSA master seed: {err}")));
+    okm.zeroize();
+    master_seed
 }
 
 impl std::fmt::Display for MlDsaKeypair {
