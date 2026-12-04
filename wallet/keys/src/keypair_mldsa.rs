@@ -32,7 +32,7 @@ use kaspa_mldsa::{
 use kaspa_utils::hex::ToHex;
 use sha3::Sha3_512;
 use std::fmt;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 /// ML-DSA (post-quantum) keypair for wallet use.
 ///
@@ -225,14 +225,12 @@ fn derive_master_seed_from_bip39(root_seed: &[u8], account_index: u32) -> Result
     info[..BIP39_TO_MASTER_INFO_PREFIX.len()].copy_from_slice(BIP39_TO_MASTER_INFO_PREFIX);
     info[BIP39_TO_MASTER_INFO_PREFIX.len()..].copy_from_slice(&account_index.to_be_bytes());
 
-    let mut okm = [0u8; MASTER_SEED_LEN];
+    let mut okm = Zeroizing::new([0u8; MASTER_SEED_LEN]);
     Hkdf::<Sha3_512>::new(Some(BIP39_TO_MASTER_SALT), root_seed)
-        .expand(&info, &mut okm)
+        .expand(&info, &mut *okm)
         .map_err(|_| Error::custom("failed to derive MLDSA master seed"))?;
 
-    let master_seed = MasterSeed::from_slice(&okm).map_err(|err| Error::custom(format!("invalid MLDSA master seed: {err}")));
-    okm.zeroize();
-    master_seed
+    MasterSeed::from_slice(&*okm).map_err(|err| Error::custom(format!("invalid MLDSA master seed: {err}")))
 }
 
 impl std::fmt::Display for MlDsaKeypair {
