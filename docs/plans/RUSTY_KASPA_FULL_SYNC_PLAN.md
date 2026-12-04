@@ -5999,3 +5999,46 @@ No equivalent coinbase check was found in the inspected Qaspa `validate_and_inse
 8. Preserve Qaspa's PQ payout format work: coinbase output construction remains block-only, and coinbase maturity/spending semantics are unchanged.
 
 **Disposition: P0 PORT/ADAPT.** This generic correctness/security invariant is independent of Toccata activation and should be in the first upstream hardening batch.
+
+
+## 120. Per-commit implementation review ledger
+
+The tree manifests answer "which tracked files changed". The commit inventory answers "which commits exist". To connect those two views during implementation, this PR also adds:
+
+`docs/plans/sync-inventory/commit-review-ledger.tsv`
+
+### 120.1. Contents
+
+- 172 upstream commits from the verified compare range;
+- 197 Qaspa-side commits from the verified compare range;
+- 369 rows total plus header;
+- commit SHA, author date, merge marker, all parent SHAs, preliminary subject category and full subject;
+- explicit initial values:
+  - `review_status=NOT_REVIEWED`;
+  - `disposition=UNDECIDED`;
+  - `tests_evidence=NOT_LINKED`;
+  - `reviewer=UNASSIGNED`.
+
+The ledger deliberately does not pre-fill a PORT/KEEP/SKIP decision from the commit title. A commit may span multiple subsystems and merge commits must be reviewed with all parents.
+
+### 120.2. Required update protocol
+
+For each row:
+1. Open the exact commit patch and every parent relevant to the change.
+2. Map its changed files to the tree manifests.
+3. Identify behavior/API/consensus/storage/wallet/security changes.
+4. Inspect associated tests and whether they actually run.
+5. Set `review_status=REVIEWED` only after patch-level inspection.
+6. Set one disposition: `PORT`, `ADAPT`, `KEEP_QASPA`, `REPLACE`, `SKIP_MVP`, or `REVIEW_REQUIRED`.
+7. Record rationale and evidence links in the detailed implementation decision log.
+8. Link the tests that prove the chosen behavior.
+9. For merge commits, inspect every parent and avoid double-counting commits already represented in the upstream list.
+10. Do not close a work package while any P0/P1 row in its dependency set remains `NOT_REVIEWED` or `UNDECIDED`.
+
+### 120.3. Why two ledgers are necessary
+
+- File ledger catches path-level overlap and preserved Qaspa-only files.
+- Commit ledger catches changes that were later renamed, reverted, merged or spread across multiple paths.
+- Semantic work package ledger catches cross-path behavior that neither commit nor file list can prove.
+
+All three are required for high-confidence synchronization. The new TSV is an execution ledger template, not a claim that 369 patches have already received semantic review.
