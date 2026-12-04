@@ -24,7 +24,10 @@ explorer/
     ├── test_api_endpoints.py     # Тесты API endpoints
     ├── test_blocks_indexing.py   # Тесты индексации блоков
     ├── test_transactions.py      # Тесты транзакций
-    └── test_data_consistency.py  # Тесты консистентности данных
+    ├── test_data_consistency.py  # Сверка live node / indexer / API
+    └── test_live_devnet.py       # Реальные miners и coinbase
+
+services/explorer/tests/e2e/home.spec.ts содержит Playwright-проверки: Socket.IO new-block, block → transaction → address и homepage smoke.
 ```
 
 ## Быстрый старт
@@ -133,7 +136,7 @@ make testnet-down
 - `test_transaction_search_returns_matching` - поиск работает
 
 ### test_data_consistency.py
-Тесты консистентности данных:
+Тесты независимой консистентности live node → indexer → PostgreSQL → REST API:
 - `test_block_count_matches_db` - live node count/sink согласованы с DB/API
 - `test_transactions_linked_to_blocks` - транзакции привязаны к блокам
 - `test_no_duplicate_blocks` - нет дубликатов блоков
