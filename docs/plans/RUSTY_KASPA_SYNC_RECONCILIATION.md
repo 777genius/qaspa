@@ -337,3 +337,23 @@ This batch reinforces two non-equivalences:
 - 21 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 348 rows remain unreviewed.
 - This still does not complete all merge-parent, cross-path or 141-overlap semantic review.
+
+
+## 15. Third bounded upstream review batch: network parameters, txid and relay policy
+
+Five more upstream commits were inspected at patch level:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `998ba4fb` — wallet network params | Adds Kaspa Testnet-12 wallet maturity/stasis settings | Skip the network-specific value; Qaspa maturity must be set from Qaspa's own chain policy |
+| `d3830f48` — use v0 for most tx hashing tests | Corrects fixtures that had been unintentionally using transaction version 1 | Preserve explicit v0 compatibility vectors; add v1 vectors only if/when Qaspa approves a versioned txid protocol |
+| `7743351c` — remove mempool tx-version check | Removes a duplicate mempool standardness version gate, relying on consensus validation | Defer until Qaspa proves all ingress paths pass the same consensus version validation and policy |
+| `285fe070` — transaction v1 txid | Adds version-dispatched v0/v1 transaction IDs, distinct Blake3 domains and payload-exclusion semantics | Defer as a protocol/identity change; require Qaspa replay, serialization, activation, wallet/RPC/P2P vectors |
+| `ab4c51af` — relay fee and gas selection | Raises relay fee and changes lane-local gas normalization, fee estimation and wallet calculations | Defer with multidimensional mass/Toccata policy; do not copy upstream fee constants independently |
+
+The transaction-v1 change is especially important: it is not a harmless hash refactor. Transaction identity changes affect outpoints, mempool indexing, wallet history, P2P/RPC serialization, reorg behavior and replay/activation compatibility. Preserve Qaspa's current v0 behavior unless a separate Qaspa protocol decision explicitly introduces a new version.
+
+### Updated ledger progress
+
+- 26 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 343 rows remain unreviewed.
