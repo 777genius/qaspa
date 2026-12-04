@@ -5775,12 +5775,12 @@ Upstream at `68cf8a51` reorganizes the module and exposes, in addition:
 - `OrderedUtxoEntriesPage`;
 - `OrderedCovenantUtxoEntriesPage`.
 
-It no longer exposes Qaspa's `get_utxos_by_script_version` API in this trait. This matters because Qaspa uses script-version-based scanning for PQ wallet/stealth discovery. The upstream pagination APIs are not drop-in replacements: DAA-score range/cursor and covenant ID filtering have different semantics.
+It no longer exposes Qaspa's `get_utxos_by_script_version` API in this trait. This matters because Qaspa exposes a script-version query in its UTXO-index API. However, the native wallet scanner inspected in `wallet/core/src/utxo/scan.rs` calls `get_utxos_by_addresses`; this source inspection does not establish that the core CLI PQ wallet depends on `get_utxos_by_script_version`. The upstream pagination APIs are not drop-in replacements: DAA-score range/cursor and covenant ID filtering have different semantics.
 
 **Required ADAPT design:**
-1. Keep the upstream paginated DAA-score API for scalable wallet UTXO discovery.
-2. Preserve a Qaspa-compatible script-version scan API if the PQ wallet still depends on it; alternatively adapt its caller to a proven DAA-paged query with explicit script-version filtering and bounded work.
-3. Do not remove script-version scanning until the ML-DSA wallet scanner, stealth-deferred behavior and restored service consumers are migrated.
+1. Keep the upstream paginated DAA-score API for scalable UTXO discovery, and retain the address-based RPC path used by the current native wallet scanner.
+2. Preserve a Qaspa-compatible script-version query only if the repository-wide consumer inventory proves current RPC, service, explorer or external SDK callers depend on it; do not describe it as a core CLI PQ wallet dependency without a call-site.
+3. Do not remove the script-version API until all current external service/RPC/SDK consumers are inventoried and migrated. The core native wallet scanner currently uses address-based UTXO retrieval; its PQ account integration still needs its own end-to-end proof.
 4. Keep covenant ID pagination only if the Toccata/covenant bundle is adopted; do not expose a partial covenant API against a pre-Toccata consensus.
 5. Add RPC/SDK compatibility tests for page ordering, cursor resume, duplicate-free continuation, empty filters and limit/budget semantics.
 
@@ -5821,14 +5821,14 @@ Before adopting the upstream UTXO index:
 
 1. Open an existing Qaspa UTXO index database created before the sync.
 2. Verify circulating supply, tips and script-public-key balances.
-3. Query all UTXOs for a Qaspa ML-DSA script version and compare against the pre-sync result.
+3. If the script-version query remains supported, compare its complete result and ordering against the pre-sync behavior as an API compatibility test.
 4. Query the same set using DAA-score pagination; verify no omission/duplication across cursor boundaries.
 5. Restart during or after resync and verify deterministic recovery.
 6. Apply add/remove UTXO diffs across a reorg and verify all indexes agree.
 7. If covenant support is enabled, migrate covenant index from a legacy DB and verify all covenant-ID pages.
 8. If covenant support is deferred, ensure no partially initialized covenant index or new covenant RPC leaks into the MVP.
 9. Verify restored services/indexer consumers still receive the expected UTXO update notifications.
-10. Verify a PQ wallet can discover a matured coinbase output and spend it after the index migration.
+10. Verify the native PQ wallet discovers a matured coinbase output through its actual address-based UTXO retrieval path and spends it after the index migration.
 
 **Disposition:** `ADAPT`, not blind file replacement. These two paths are P0/P1 depending on whether the UTXO index is enabled for the CLI MVP, but the PQ wallet's UTXO discovery makes the script-version behavior a P0 dependency.
 
