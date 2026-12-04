@@ -1,48 +1,51 @@
 # Privacy & Quantum Resistance Strategy
 
-## Overview
-Our goal is to build a high-performance DAG (based on Kaspa) that offers **Quantum Resistance** and **Privacy by Default**, without sacrificing the high TPS and low latency characteristics of the protocol.
+> **Status (2026-12-04):** This file is a historical strategy snapshot. Its earlier “Master & Commander”, ECC delegation, secp256k1 ECDH stealth and “view tag” descriptions are NOT a valid post-quantum mainnet design. Do not use them as implementation requirements for PQ-protected funds.
 
-### MLDSA master plan reference
-- Detailed plan for Phase 2 (master key, anchor, delegation): `docs/plans/phase2/Phase2_MLDSA_master_key.md`.
-- Wallet flag `enable_mldsa_master` (see `wallet/core/src/settings.rs`) controls auto-derivation/storage of the MLDSA master; default is `true`, can be disabled in test/dev.
-- **Статус Iteration 8:** активация мастер-рута управляется консенсусным флагом `mldsa_master_activation` (dev/sim/test/mainnet включены); RPC `GetServerInfo` сообщает `mldsa_master_enabled` и `mldsa_master_activation_daa` (для `always` это `0`), кошелёк отражает сетевой статус и предупреждает о расхождениях.
+## Canonical Genesis v1 decision
 
-## The "Smart" Architecture: Hybrid Approach
+The selected privacy target is **receiver unlinkability with transparent amounts**.
 
-Instead of using heavy Post-Quantum (PQ) signatures for every transaction (which would kill throughput), we adopt a tiered key management and privacy approach.
+The current protocol proposal is:
+- a fresh one-time ML-DSA keypair for every receive invoice;
+- a compact, domain-separated 32-byte hash of the one-time ML-DSA public key in a dedicated PQ key-hash output;
+- reveal the public key only when spending;
+- consensus verifies both the key hash and ML-DSA signature;
+- no Schnorr/ECDSA fallback for this output type;
+- no ML-KEM in the interactive one-time invoice flow.
 
-### 1. Quantum Resistance: The "Master & Commander" Model
-**Problem:** Pure Post-Quantum signatures (like MLDSA/Dilithium) are large (~2.5KB - 5KB). Using them for every transaction reduces TPS by 10-20x and bloats the chain.
-**Solution:** **Hierarchical Deterministic PQ + Ephemeral Keys.**
+The full normative proposal, including wallet, consensus, RPC, explorer, indexer, pool, faucet and E2E requirements, is:
 
-*   **Master Key (Root of Trust):** Users generate a cold MLDSA (Dilithium) keypair. This is their long-term identity/vault.
-*   **Ephemeral Keys (Daily Driver):** The Master Key is used *only* to authorize/delegate permissions to lightweight, standard ECC keys (Schnorr/Ed25519).
-    *   Or, even better: **One-Time Keys (Stealth Addresses)** are derived mathematically. The Master Key is never exposed to the network for daily spending.
-*   **Forward Secrecy:** Since keys are one-time (or short-lived), even if a Quantum Computer breaks the current ephemeral key, past transactions remain secure, and the Master Key remains hidden (hashed).
+- [PQ one-time receive invoice protocol — Genesis v1](plans/PQ_STEALTH_RECEIVE_V1.md)
 
-### 2. Receiver Privacy: Stealth Addresses
-**Goal:** Hide *who* is receiving money.
-**Mechanism:**
-*   Sender uses the Recipient's Public Master Key to generate a unique, random one-time address (`P_temp`) for the transaction.
-*   To the outside world, `P_temp` looks like random noise. Only the Recipient can mathematically derive the private key for `P_temp` and spend the funds.
-*   **Benefit:** Complete unlinkability of addresses. A user has one public ID, but millions of unlinked addresses on-chain.
+This is a proposed design, not yet implemented or independently audited.
 
-### 3. Mobile Performance: View Tags
-**Problem:** With Stealth Addresses, a wallet doesn't know which transactions belong to it. It must try to decrypt *every* transaction in a block, which drains mobile battery.
-**Solution:** **View Tags (1 byte).**
-*   Sender calculates a shared secret `S` and adds `Tag = Hash(S)[0]` to the transaction.
-*   Recipient's phone calculates the expected Tag. If it doesn't match the transaction's Tag, it skips it immediately.
-*   **Result:** Reduces CPU load by ~256x, making mobile syncing fast again.
+## What v1 privacy means
 
-## Roadmap to "Monero-Level" Privacy (Future)
-To achieve full anonymity (hiding Sender and Amounts), we plan to implement:
+It hides the relationship between a recipient's persistent identity and individual one-time outputs from chain-only observers, provided invoices are fresh and shared privately.
 
-1.  **Sender Anonymity:** **Curve Trees** (Next-gen replacement for Ring Signatures).
-    *   Allows proving membership in the set of all UTXOs without revealing which one is being spent.
-    *   Unlike Ring Signatures, scales with log(N) and supports efficient pruning.
-2.  **Amount Privacy:** **Confidential Transactions (Bulletproofs++ / BP++)**.
-    *   Hides transaction amounts using Pedersen Commitments and Range Proofs.
-3.  **Performance Optimization:** **Batch Verification**.
-    *   Verifying proofs in parallel (batches of 100-1000) to keep DAG sync speed high.
+It does NOT hide:
+- amounts;
+- sender inputs or transaction graph;
+- timing and block inclusion;
+- network origin/IP metadata;
+- information from the payer, public invoice publication, RPC/indexer/pool logs or compromised endpoints.
 
+Use the product description **“post-quantum one-time receive invoices with receiver unlinkability and transparent amounts.”** Do not claim full anonymity or confidential transactions.
+
+## Important correction: ML-DSA master/delegation
+
+A cold ML-DSA master that delegates spending to Schnorr/Ed25519 keys does not make those delegated spends post-quantum. A future quantum attacker can break the ECC spending key. Master/delegation may be used for wallet policy or PQ-safe authority, but every spend of funds marketed as PQ-protected must be authorized by ML-DSA under consensus.
+
+## Legacy stealth implementation
+
+The existing `crypto/stealth` and wallet stealth account use secp256k1 ECDH, view tags, public-key tweaks and Schnorr spending. Keep it separate for legacy/testnet compatibility if needed. Do not enable it as PQ-safe on Qaspa mainnet and do not reuse script version 16 for the new PQ key-hash output.
+
+## Future privacy roadmap
+
+- Reusable payment convenience using batches of one-time invoices can be added at wallet/application/pool level while reusing the same consensus output.
+- A fully non-interactive KEM-based static payment code needs a separate protocol design and key-anonymity analysis. If it introduces new on-chain ciphertext/output semantics, assume a consensus upgrade/hard fork unless old-node compatibility is proven.
+- Confidential amounts and sender anonymity require commitments/proofs and consensus changes. Assume a hard fork and migration plan.
+- Network-layer privacy is a separate node/network concern.
+
+No future privacy upgrade should be promised as a wallet-only update until compatibility with the exact old consensus rules has been demonstrated.
