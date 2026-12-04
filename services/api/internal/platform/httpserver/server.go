@@ -27,9 +27,14 @@ func NewServer(cfg *config.Config, logger *zap.Logger) *Server {
 
 	// Global middleware
 	r.Use(middleware.RequestID)
-	// Do not install middleware.RealIP: it blindly trusts forwarding headers and
-	// overwrites RemoteAddr. getIP() below uses the socket peer by default and
-	// only reads proxy headers when TrustProxy is explicitly enabled.
+	// Resolve client IP from the socket peer by default. Only trust X-Forwarded-For
+	// when explicit proxy CIDRs are configured; Chi walks the chain from the
+	// socket peer and skips only those trusted proxy ranges.
+	if len(cfg.Server.TrustedProxyCIDRs) > 0 {
+		r.Use(middleware.ClientIPFromXFF(cfg.Server.TrustedProxyCIDRs...))
+	} else {
+		r.Use(middleware.ClientIPFromRemoteAddr)
+	}
 	r.Use(middleware.Recoverer)
 	r.Use(RequestLogger(logger))
 	r.Use(SecurityHeaders)
