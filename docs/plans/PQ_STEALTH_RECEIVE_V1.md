@@ -173,6 +173,8 @@ For each invoice:
 
 The current ML-DSA key generation API obtains a 32-byte seed using `getrandom` and derives a keypair. Wallet backup must preserve sufficient seed/private-key material to restore all outstanding and historical unspent invoice keys. Do not assume the existing ML-DSA master account automatically backs up every independently generated invoice key; implement and test that relationship explicitly.
 
+**Additional source-level keygen finding:** `crypto/mldsa/src/keypair.rs::try_generate_keypair` currently initializes a stack `[u8; 32]`, calls `getrandom::getrandom(&mut seed)?`, and only then explicitly calls `seed.zeroize()`. If the RNG call returns an error after partially modifying the buffer, the early-return path skips that explicit wipe. Use a zeroizing guard from initialization so all return paths wipe the buffer. Also remove or constrain the manual `MlDsaKeypair::clone` implementation that duplicates secret bytes; the adjacent comment currently says the type is explicitly not Clone, contradicting the implementation. The existing wrapper already notes generic `Serialize` and key cloning risks in Section 6.4; keep plaintext serialization prohibited at the wallet boundary.
+
 ### 2.3 Key-hash formula
 
 Candidate v1 formula:
