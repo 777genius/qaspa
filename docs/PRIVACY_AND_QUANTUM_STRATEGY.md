@@ -53,3 +53,8 @@ No future privacy upgrade should be promised as a wallet-only update until compa
 ## Mempool/fee qualification caveat
 
 The proposed 37-byte output is not yet spendable through current standard relay policy: its ML-DSA signature script is about 3,739 bytes, while the current mempool standard signature-script cap is 2,500 bytes. The protocol proposal therefore includes a required 4,000-byte standard scriptSig cap, new output classification, PQ-aware dust/unsigned-fee estimation and multi-input transient-mass tests. Until those changes are implemented, do not claim the compact output is wallet-usable or relayable.
+
+
+## Independent chain identity is a separate Genesis blocker
+
+The current source still uses Kaspa `MAINNET_PARAMS`, the Kaspa mainnet `GENESIS`, Kaspa DNS seeders and maps the `qaspa` address prefix alias to the same `Prefix::Mainnet` enum as `kaspa`. A different HRP alone does not create an independent network or protect against transaction replay. Genesis launch planning must include a unique Qaspa network identity, genesis, P2P/RPC configuration, address prefix and transaction-signature chain domain. See the detailed decision in [PQ one-time receive invoice protocol](plans/PQ_STEALTH_RECEIVE_V1.md).
