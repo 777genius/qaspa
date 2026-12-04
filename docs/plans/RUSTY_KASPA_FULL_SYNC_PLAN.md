@@ -6502,6 +6502,6 @@ At the latest refresh the PR head is `5de24323690fe70e314a4bdc2932f55cbdd062f3`;
 
 ### 86.4. P1 RPC cursor allocation bound
 
-The current Qaspa script-version UTXO cursor deserializer reads an untrusted `u32 key_len` and allocates `vec![0; key_len]` before validating the length. The wRPC server's 128 MiB frame limit does not prevent a short frame from declaring a multi-gigabyte cursor allocation. The UTXO index key format bounds a valid cursor to 46 bytes of fixed fields plus the 10,000-byte maximum script public key, i.e. 10,046 bytes.
+The current Qaspa script-version UTXO cursor deserializer reads an untrusted `u32 key_len` and allocates `vec![0; key_len]` before validating the length. The wRPC server's 128 MiB frame limit does not prevent a short frame from declaring a multi-gigabyte cursor allocation. The UTXO index key format bounds a valid cursor to 46–10,046 bytes: 46 bytes of fixed fields plus a script public key of 0–10,000 bytes.
 
-Before exposing `GetUtxosByScriptVersion` to untrusted clients, reject oversized cursor lengths before allocation and add maximum/over-limit/truncated/`u32::MAX` deserialization tests plus a wRPC integration test proving bounded failure. See reconciliation addendum §25 for source evidence and acceptance criteria.
+Before exposing `GetUtxosByScriptVersion` to untrusted clients, reject cursor lengths below 46 or above 10,046 bytes before allocation and add maximum/over-limit/truncated/`u32::MAX` deserialization tests plus a wRPC integration test proving bounded failure. See reconciliation addendum §25 for source evidence and acceptance criteria.
