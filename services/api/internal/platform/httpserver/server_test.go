@@ -80,3 +80,30 @@ func TestRateLimiterWalksForwardedChainFromTrustedProxy(t *testing.T) {
 		}
 	}
 }
+
+
+func TestRateLimiterIgnoresForwardedChainFromUntrustedDirectPeer(t *testing.T) {
+	server := newRateLimitTestServer(t, []string{"10.0.0.0/8"})
+
+	// A public client must not be able to claim a trusted proxy hop in XFF.
+	// The direct TCP peer is outside the trusted CIDRs, so XFF must be ignored.
+	for i, forwardedFor := range []string{
+		"198.51.100.10, 10.0.0.7",
+		"198.51.100.11, 10.0.0.8",
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/rate-limit-test", nil)
+		req.RemoteAddr = "203.0.113.25:43210"
+		req.Header.Set("X-Forwarded-For", forwardedFor)
+
+		recorder := httptest.NewRecorder()
+		server.Router().ServeHTTP(recorder, req)
+
+		want := http.StatusNoContent
+		if i == 1 {
+			want = http.StatusTooManyRequests
+		}
+		if recorder.Code != want {
+			t.Fatalf("request %d from untrusted peer with X-Forwarded-For %q: got status %d, want %d", i+1, forwardedFor, recorder.Code, want)
+		}
+	}
+}
