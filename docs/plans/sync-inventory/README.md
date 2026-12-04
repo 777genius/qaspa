@@ -41,7 +41,7 @@ These manifests correct the earlier capped Compare API view. GitHub Compare retu
 
 ## Semantic review progress
 
-The reconciliation addendum records eleven bounded source-inspected upstream batches (70 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
+The reconciliation addendum records twelve bounded source-inspected upstream batches (76 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
 
 
 The first overlap review batch is recorded in the reconciliation addendum §17. It preserves the Qaspa-specific network identity and mass model, and explicitly rejects a blind copy of upstream Toccata script/mempool limits.
@@ -99,3 +99,5 @@ The ninth upstream review batch covers covenant VM stack-extraction/public APIs,
 The tenth upstream review batch records the Toccata pre/post script-limit, resource-meter, block-version and activation changes as a single deferred consensus-fork package; see reconciliation addendum §41.
 
 The eleventh upstream review batch records the DB meta-version, SMT no-op IBD flag, selected-parent SeqCommit validation context, pre-activation P2P relay-fee policy, and covenant-gated stack-signature/non-minimal-boolean opcodes; see reconciliation addendum §42.
+
+The twelfth upstream review batch covers KIP-17 covenant script/API changes, KIP-21 SeqCommit/SMT stores and IBD migration, plus ZK precompile hardening; these remain atomic deferred consensus packages (§43).
