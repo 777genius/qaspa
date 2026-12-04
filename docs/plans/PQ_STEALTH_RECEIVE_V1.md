@@ -126,7 +126,7 @@ NIST FIPS 204 currently lists an errata/potential-updates spreadsheet (planning 
 
 The repository's own [`crypto/mldsa/src/params.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/mldsa/src/params.rs) records the exact parameter sizes:
 
-| Suite | NIST category | Public key | Signature | Key-hash witness scriptSig (incl. sighash + push prefixes) | Current 2,500-byte element cap |
+| Suite | NIST category | Public key | Signature | Key-hash signature-script size (incl. sighash + push prefixes) | Current 2,500-byte element cap |
 |---|---:|---:|---:|---:|---|
 | ML-DSA-44 | 2 | 1,312 B | 2,420 B | 3,739 B | Fits both elements |
 | ML-DSA-65 | 3 | 1,952 B | 3,309 B | 5,268 B | Signature element does not fit |
@@ -202,7 +202,7 @@ This order is source-verified from [`data_stack.rs`](https://github.com/qaspa-or
 
 Output script size: **37 bytes**. Transaction output value remains transparent.
 
-### 2.5 Spend witness / signature script
+### 2.5 Spend signature script
 
 The input signature script is push-only and contains:
 1. ML-DSA-44 signature plus one sighash-type byte: 2,421 bytes;
@@ -210,7 +210,7 @@ The input signature script is push-only and contains:
 
 Use canonical minimal push encodings. Approximate signature-script serialized size is 3,739 bytes including push prefixes. Each individual pushed element fits the current `MAX_SCRIPT_ELEMENT_SIZE = 2,500`; the complete script fits the current `MAX_SCRIPTS_SIZE = 10,000`.
 
-**Critical mempool finding (inspected current source):** consensus permits signature scripts up to the configured 10,000-byte `max_signature_script_len`, and the script engine permits complete scripts up to 10,000 bytes, but the mempool's `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` is currently set to `MAX_SCRIPT_ELEMENT_SIZE` (2,500 bytes). That is enough for the existing direct-P2PK ML-DSA signature push, but **not** for this key-hash design because the witness must reveal both the 2,421-byte signature+sighash element and the 1,312-byte public key. The canonical push-only scriptSig is 3,739 bytes (2,424 + 1,315), so a valid spend would be consensus-valid in principle but rejected as non-standard by current mempool relay.
+**Critical mempool finding (inspected current source):** consensus permits signature scripts up to the configured 10,000-byte `max_signature_script_len`, and the script engine permits complete scripts up to 10,000 bytes, but the mempool's `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` is currently set to `MAX_SCRIPT_ELEMENT_SIZE` (2,500 bytes). That is enough for the existing direct-P2PK ML-DSA signature push, but **not** for this key-hash design because the signature script must push both the 2,421-byte signature+sighash element and the 1,312-byte public key. The canonical push-only scriptSig is 3,739 bytes (2,424 + 1,315), so a valid spend would be consensus-valid in principle but rejected as non-standard by current mempool relay.
 
 Genesis v1 must therefore include a mempool policy change before this output is usable in ordinary wallets:
 - raise the standard signature-script cap from 2,500 to at least 3,739 bytes; proposed cap: **4,000 bytes** (still below the 10,000-byte consensus/script limit);
@@ -396,7 +396,7 @@ Benchmark signature verification CPU and mempool memory. Do not assume the curre
 
 - The standard script parser must count `OP_CHECKSIGMLDSA` as one sigop (the current upper-bound counter already recognizes it).
 - Runtime sigop accounting must also consume one sigop.
-- Transaction mass must account for actual signature and public-key witness bytes.
+- Transaction mass must account for actual signature-script bytes.
 - Dust calculation must use a PQ spend-size estimate, not the current generic 148-byte Schnorr/P2PK input assumption.
 - Wallet fee estimator must match consensus mass exactly.
 - Pool payout batching must account for multiple 3.7 KB inputs and 37-byte outputs.
@@ -428,11 +428,11 @@ Required implementation:
 1. Introduce a named standard signature-script cap of at least 3,739 bytes; proposed 4,000 bytes, with a regression test for exact boundary behavior. Do not raise the per-element cap.
 2. Add `ScriptClass::PubKeyMLDSAHash` and use it in the mempool output classifier.
 3. Calculate the dust spend-size estimate from the exact canonical 3,739-byte PQ scriptSig and the transaction serialization rules. Avoid reusing the direct-MLDSA 2,466-byte estimate or the legacy 148-byte fallback.
-4. Update wallet unsigned-signature mass estimation: `wallet/core/src/tx/mass.rs` currently uses `SIGNATURE_SIZE = 66` in its estimated-signature helpers and a 148-byte dust assumption. This also underestimates existing direct `PubKeyMLDSA` spends (2,420-byte signature plus sighash/push framing). The new key-hash input additionally requires the public key and its push prefix. Make estimates script-class-aware and use the exact canonical witness lengths.
+4. Update wallet unsigned-signature mass estimation: `wallet/core/src/tx/mass.rs` currently uses `SIGNATURE_SIZE = 66` in its estimated-signature helpers and a 148-byte dust assumption. This also underestimates existing direct `PubKeyMLDSA` spends (2,420-byte signature plus sighash/push framing). The new key-hash input additionally requires the public key and its push prefix. Make estimates script-class-aware and use the exact canonical signature-script lengths.
 5. Verify standard compute mass, transient mass, sigop count, relay fee and block inclusion with the consensus mass calculator for one and multiple PQ inputs.
 6. Keep consensus `max_signature_script_len=10,000`, `MAX_SCRIPTS_SIZE=10,000`, and `MAX_SCRIPT_ELEMENT_SIZE=2,500` unless measurements reveal another justified change. The two pushed elements are 2,421 and 1,312 bytes respectively.
 
-This is a newly discovered **must-fix** for the proposed output, not optional tuning. Without it, the wallet can create a valid witness that normal peers will not relay.
+This is a newly discovered **must-fix** for the proposed output, not optional tuning. Without it, the wallet can create a valid signature script that normal peers will not relay.
 
 ## 6. Wallet and CLI requirements
 
@@ -578,7 +578,7 @@ Requirements:
 - Keep testnet/devnet-only until key/address derivation is replaced and reviewed.
 - Replace the secp256k1 payout signer with the approved ML-DSA-44 signer for PQ mainnet.
 - Fund the faucet from a PQ key-hash output and send to the new invoice address type.
-- Recalculate mass/fees using actual ML-DSA witness sizes.
+- Recalculate mass/fees using actual ML-DSA signature-script sizes.
 - Never accept/store user private keys.
 - Add faucet-to-PQ-wallet E2E, including restart/retry and UTXO locking.
 - No mainnet faucet funding before independent review.
@@ -628,11 +628,11 @@ Before Genesis, reserve address versioning and document upgrade activation. Do n
 
 - Invoice payload: 32-byte hash plus small metadata.
 - Output script: 37 bytes.
-- Spend witness: 2,421-byte signature item plus 1,312-byte public-key item and push framing (approximately 3.7 KB).
+- Spend signature script: 2,421-byte signature item plus 1,312-byte public-key item and push framing (approximately 3.7 KB).
 - Output is small; spend transaction is larger than Schnorr because the ML-DSA signature is larger.
 - Confirmation latency is not inherently proportional to signature size, but bandwidth, storage, mempool footprint and signature verification CPU increase.
 - Wallet must use exact mass and fee accounting for PQ inputs, not the current Schnorr-sized `SIGNATURE_SIZE = 66`.
-- Dust calculation must account for the PQ witness size.
+- Dust calculation must account for the PQ signature-script size.
 
 Benchmarks:
 - one and multiple PQ inputs;
@@ -654,7 +654,7 @@ Benchmarks:
 - Script stack order is verified by a real transaction.
 - Wrong key fails at `OP_EQUALVERIFY`.
 - Correct key and invalid signature fail.
-- Schnorr/ECDSA witness fails.
+- Schnorr/ECDSA signature script fails.
 - Malformed key/signature lengths fail.
 - Non-canonical key encoding fails.
 - ScriptSig push-only and minimal-push checks pass.
@@ -753,7 +753,7 @@ This is a planning range, not a line-count target. It must be revised after a co
 |---|---:|---:|
 | Address version + script template/classification | 150–350 | 200–400 |
 | CLI invoice/key lifecycle and secure storage | 250–600 | 250–500 |
-| PQ signer, witness serialization and fee/mass | 250–650 | 300–600 |
+| PQ signer, signature-script serialization and fee/mass | 250–650 | 300–600 |
 | Coinbase/miner reward path | 100–250 | 150–300 |
 | Explorer/API/indexer/socket | 300–700 | 350–700 |
 | Pool invoice batch payout | 250–600 | 300–650 |
@@ -814,12 +814,12 @@ This excludes independent cryptographic audit, upstream merge conflicts, deploym
 
 ### Standard PQ transaction input count — policy/performance decision
 
-The new witness is approximately 3,739 bytes per input, plus 52 bytes of transaction input framing. The current transient-mass factor is 4 and the standard transaction mass cap is 100,000. This puts the practical maximum at roughly six PQ inputs per standard transaction; seven exceed the cap before other transaction overhead.
+The new signature script is approximately 3,739 bytes per input, plus 52 bytes of transaction input framing. The current transient-mass factor is 4 and the standard transaction mass cap is 100,000. This puts the practical maximum at roughly six PQ inputs per standard transaction; seven exceed the cap before other transaction overhead.
 
 - **A. Keep current 100,000 cap (recommended initially):** smaller mempool/DoS surface, but wallets must consolidate no more than six PQ inputs per transaction and batch operations need chunking.
 - **B. Raise standard transaction mass (e.g. 200,000) after benchmarks:** allows more PQ inputs per transaction but increases per-transaction transient memory and validation work; requires load tests, fee review and explicit anti-DoS analysis.
 
-Do not raise the consensus block mass or standard transaction cap simply to hide the 3.7 KB witness cost. Measure first.
+Do not raise the consensus block mass or standard transaction cap simply to hide the 3.7 KB signature-script cost. Measure first.
 
 ### Independent Qaspa chain identity — critical Genesis blocker
 The current `GENESIS` constant in the inspected source is inherited from Kaspa mainnet. The launch plan must decide whether Qaspa starts from a new genesis state or imports a snapshot of an existing chain state. This affects the PQ policy: an imported state may contain outputs created under Schnorr/ECDSA or generic scripts, so a strict PQ-only spend rule needs a defined transition or migration treatment for those outputs.
