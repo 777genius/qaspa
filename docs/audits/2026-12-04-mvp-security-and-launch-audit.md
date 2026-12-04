@@ -539,3 +539,20 @@ Add these explicit P0 gates to the earlier table:
 5. Run mainnet-like multi-node E2E using the exact independent Qaspa identity and actual miner payout path, not only `--devnet`.
 
 These findings supersede any earlier wording that treated independent mainnet configuration or direct ML-DSA coinbase payouts as straightforward small changes.
+
+
+
+### 18.7 ML-DSA master account can display a PQ receive address, but that is not proof it can spend it
+
+A more precise wallet finding from `wallet/core/src/account/variants/mldsa_master.rs`:
+- `MldsaMasterAccount::receive_address()` returns a `Version::PubKeyMLDSA` address for Level2 (and rejects Level3/5 because the current address version is fixed to the Level2 public-key length).
+- The account's purpose and methods are explicitly master anchor / metadata / delegation signing.
+- The generic wallet `Signer` in `wallet/core/src/tx/generator/signer.rs` derives secp256k1 secret keys and calls `sign_with_multiple_v2`; it does not sign ML-DSA.
+- The account implementation does not provide a demonstrated ML-DSA `create_address_private_keys` spend path.
+- Separately, the coinbase script length limit (150 bytes) prevents treating this 1,315-byte direct ML-DSA script as a proven miner payout.
+
+Thus the CLI can create a master account and display a PQ address, but **the end-to-end path “mine to this address → mature → spend with ML-DSA” is not established and appears incomplete**. This is the exact acceptance test, not something to infer from the address display.
+
+### 18.8 Clarification: some mainnet ML-DSA mass parameters are already changed
+
+The audit should not imply every ML-DSA consensus parameter is untouched on mainnet. `MAINNET_PARAMS` already has `mass_per_script_pub_key_byte=2`, `mass_per_sig_op=800`, and `max_block_mass=2,000,000`, with comments describing ML-DSA optimization. The critical remaining mainnet issues identified here are the inherited network/genesis identity and the 150-byte coinbase miner-script limit, plus proof of the actual PQ spend path. Keep the favorable existing mass changes, but benchmark and independently review them before launch.
