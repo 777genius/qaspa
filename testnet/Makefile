@@ -69,8 +69,8 @@ COMPOSE_FILE = compose/docker-compose.devnet.yml
 COMPOSE = docker compose -f $(COMPOSE_FILE)
 
 up:
-	$(COMPOSE) up -d
-	$(COMPOSE) --profile controller up -d
+	$(COMPOSE) up -d --wait --wait-timeout 180
+	$(COMPOSE) --profile controller up -d --wait --wait-timeout 60
 
 down:
 	$(COMPOSE) --profile controller down
@@ -203,7 +203,10 @@ add-miners:
 up-dag: up
 	@echo "Waiting for controller API and all three nodes to become ready..."
 	@for attempt in $$(seq 1 90); do \
-		if curl -fsS $(API_URL)/nodes >/tmp/qaspa-nodes.json 2>/dev/null \
+		if [ "$(docker inspect -f '{{.State.Health.Status}}' qaspa_seed 2>/dev/null)" = "healthy" ] \
+			&& [ "$(docker inspect -f '{{.State.Health.Status}}' qaspa_peer_1 2>/dev/null)" = "healthy" ] \
+			&& [ "$(docker inspect -f '{{.State.Health.Status}}' qaspa_peer_2 2>/dev/null)" = "healthy" ] \
+			&& curl -fsS $(API_URL)/nodes >/tmp/qaspa-nodes.json 2>/dev/null \
 			&& jq -e 'any(.[]; .name == "seed") and any(.[]; .name == "peer-1") and any(.[]; .name == "peer-2")' /tmp/qaspa-nodes.json >/dev/null; then \
 			break; \
 		fi; \
