@@ -93,7 +93,7 @@ This is **receiver unlinkability against chain-only observers**, assuming:
 - If an invoice is published publicly (website, donation page, social media), the resulting output can be associated with that public identity.
 - Amounts are transparent.
 - Sender inputs, transaction graph, timing and block inclusion are public.
-- When spent, the public key is revealed and the spend is linked to the previous UTXO. This does not by itself reveal a real-world identity, but later transactions can create graph correlations.
+- When spent, the public key is revealed and the spend is linked to the previous UTXO. This does not by itself reveal a real-world identity, but later transactions can create graph correlations. If a wallet co-spends multiple one-time invoice outputs in one transaction, the common-input heuristic can directly cluster those outputs; receiver unlinkability is therefore not a guarantee against spend-time wallet clustering.
 - IP address, peer propagation, wallet fingerprinting and RPC query metadata are not hidden.
 - Pool worker identity and payout metadata are not hidden.
 - A compromised wallet, endpoint, invoice transport or backup can reveal ownership.
@@ -340,6 +340,8 @@ The minimal invoice contains:
 Amount and expiry are wallet/payer policy, not consensus fields. A late payment to an expired invoice remains valid and spendable.
 
 The invoice should be compact enough for ordinary QR scanners. Generate QR test vectors for desktop and mobile scanners before freezing the URI format.
+
+**Integrity is not authenticity:** the address checksum detects accidental corruption; it does not authenticate the invoice issuer or protect optional amount, expiry or label metadata against a malicious replacement. The 32-byte key-hash destination is the spend commitment, but amount/expiry/label remain payer-side metadata and are not consensus-enforced. Wallet UX must display the resolved network, destination and amount clearly and require payer confirmation. Do not describe a checksum-valid invoice as a signed merchant payment request. If authenticated payment requests become a product requirement, specify a separate signed invoice envelope and identity/key-rotation model; do not overload the ML-DSA spend key or silently add a second key hierarchy to Genesis v1.
 
 ### 3.3 No reusable static address in v1
 
