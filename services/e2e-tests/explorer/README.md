@@ -1,6 +1,6 @@
 # Qaspa Explorer E2E Tests
 
-End-to-end тесты для Qaspa Explorer. Тесты проверяют чтение уже добытых и проиндексированных блоков/транзакций через REST API. Harness не создаёт тестовые fixture-транзакции и не гарантирует майнинг: сначала подними devnet с активным miner/tx generator и дождись, пока indexer заполнит базу.
+End-to-end тесты для Qaspa Explorer. Тесты проверяют реальный прогресс майнинга, индексацию и чтение блоков/транзакций через REST API. Harness не создаёт synthetic fixture-транзакции: `make testnet-up` ждёт healthy seed/peer/controller, создаёт три miner agents и проверяет, что их контейнеры запущены; pytest требует новые блоки и рост DAA, а не только старые записи в БД.
 
 ## Требования
 
