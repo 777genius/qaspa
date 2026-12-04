@@ -179,23 +179,19 @@ func registerRoutes(server *httpserver.Server, database *db.PostgresDB, cfg *con
 	})
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
+		databaseErr := database.Health(r.Context())
+		nodeConnected := kaspadClient != nil && kaspadClient.IsConnected()
+		status, dbStatus, nodeStatus, statusCode := serviceReadiness(databaseErr, cfg.Kaspad.Enabled, nodeConnected)
 
-		status := "healthy"
-		dbStatus := "connected"
-
-		if err := database.Health(ctx); err != nil {
-			status = "unhealthy"
-			dbStatus = "disconnected"
-		}
-
-		httpserver.JSON(w, http.StatusOK, map[string]interface{}{
+		httpserver.JSON(w, statusCode, map[string]interface{}{
 			"status":   status,
 			"database": dbStatus,
+			"node":     nodeStatus,
 			"version":  "1.0.0",
 			"features": map[string]bool{
 				"stealth":   cfg.Features.EnableStealth,
 				"websocket": cfg.WebSocket.Enabled,
+				"kaspad":    cfg.Kaspad.Enabled,
 			},
 		})
 	})
