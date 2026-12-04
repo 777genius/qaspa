@@ -2,10 +2,10 @@ name: Services explorer
 on:
   push:
     branches: [master]
-    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml', 'docs/monorepo.md']
+    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml', 'docs/monorepo.md', 'docs/audits/2026-12-04-mvp-security-and-launch-audit.md']
   pull_request:
     branches: [master]
-    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml', 'docs/monorepo.md']
+    paths: ['services/explorer/**', '.github/workflows/services-explorer.yml', 'docs/monorepo.md', 'docs/audits/2026-12-04-mvp-security-and-launch-audit.md']
   workflow_dispatch:
 permissions:
   contents: read
