@@ -716,9 +716,10 @@ A closer source read of `services/e2e-tests/explorer/` shows it is more useful t
 - The fixture's `wait_for_blocks` waits for at least 10 indexed blocks, but it does not itself mine blocks or prove the expected network identity.
 - Several tests skip when sample transactions/blocks are absent. The block-count and DAA-score progression tests assert only `current >= initial`, not that progress occurred. Coinbase-index tests skip when no suitable transaction is found.
 - The Python tests are marked legacy and point to Go unit/integration tests as replacements. The Go tests are not substitutes for node→indexer→DB→API→Explorer E2E.
+- The new Playwright stage covers homepage load, navigation visibility, meaningful content, JavaScript page errors and 404 API responses. It is a browser smoke test, not deep block/transaction/address-detail or live socket-update coverage.
 - The suite does not create a PQ invoice, receive a miner reward to a compact PQ output, mature it, spend it with ML-DSA, or assert cross-node propagation/reorg recovery.
 
-Thus the harness can provide useful Explorer/indexer integration coverage after its seed/readiness assertions are hardened, but it currently does not qualify the Genesis v1 PQ money path. Do not count skipped tests or an environment that continued after seed failure as complete E2E.
+Thus the harness now covers devnet → indexer → PostgreSQL → REST API plus basic browser smoke, but it still does not qualify the Genesis v1 PQ money path. The Makefile no longer pretends to seed fixtures and waits for API container health; tests must still fail if live indexed data is absent. Do not count skipped tests or a basic homepage smoke as complete E2E.
 
 
 The pool and faucet root workflows are `workflow_dispatch` only. The Pool workflow runs a unit subset and build (not its `test:e2e` devnet suite, type-check or lint); the Faucet workflow runs `cargo test --lib` only (not its testcontainers integration tests). Neither is a required PR check, and neither proves production share accounting/payout or faucet coinbase-to-spend qualification.
@@ -734,7 +735,7 @@ The pool and faucet root workflows are `workflow_dispatch` only. The Pool workfl
 
 ### 23.4 Corrected current readiness statement
 
-The repository now has more than design documents: it has a tracked Go API and React Explorer snapshot with successful isolated service CI, plus an indexer/socket source tree and a documented Compose-based E2E harness. The right conclusion is **implemented development components, not a production-qualified explorer stack**. Missing proof remains: deployment/configuration against the final independent Qaspa chain ID, real node RPC connectivity, indexer ingestion and reorg correctness, API/database consistency, WebSocket event behavior, browser-level Explorer flows, privacy-safe output classification, and a successful completed run of the newly added full-stack devnet E2E workflow.
+The repository now has more than design documents: it has a tracked Go API and React Explorer snapshot with successful isolated service CI, plus an indexer/socket source tree and a documented Compose-based E2E harness. The right conclusion is **implemented development components, not a production-qualified explorer stack**. Missing proof remains: deployment/configuration against the final independent Qaspa chain ID, real node RPC connectivity, indexer ingestion and reorg correctness, API/database consistency, WebSocket event behavior, deep browser-level block/transaction/address and live socket flows, privacy-safe output classification, and a successful completed run of the newly added full-stack devnet E2E workflow.
 
 Do not repeat the old claim that the Explorer/API source does not exist. Equally, do not upgrade the readiness rating merely because source and unit workflows now exist.
 
