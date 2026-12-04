@@ -2,9 +2,9 @@
 
 > **Important:** The earlier “Monero 2.0 speedrun” plan below is not an approved implementation plan. Its proposed ECC stealth, delegated Schnorr spending, Curve Trees, Bulletproofs++ and TPS estimates were not validated as a coherent Qaspa protocol. Do not implement those items by copying this document.
 
-## Current selected direction
+## Current proposal for owner review
 
-Qaspa Genesis v1 targets **PQ receiver unlinkability with transparent amounts** using one-time ML-DSA key-hash invoices.
+The current Qaspa Genesis v1 proposal targets **PQ receiver unlinkability with transparent amounts** using one-time ML-DSA key-hash invoices.
 
 Canonical proposal:
 - [PQ_STEALTH_RECEIVE_V1.md](PQ_STEALTH_RECEIVE_V1.md)
