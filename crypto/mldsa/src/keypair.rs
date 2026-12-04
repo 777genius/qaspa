@@ -236,30 +236,34 @@ pub fn generate_keypair(level: MlDsaLevel) -> Result<MlDsaKeypair> {
 }
 
 pub(crate) fn keypair_from_seed_bytes(seed: &[u8; 32], level: MlDsaLevel) -> MlDsaKeypair {
-    use ml_dsa::KeyGen;
-
     let seed_bytes = Zeroizing::new(*seed);
 
+    // Avoid ml_dsa::KeyPair::from_seed here: the rc.7 KeyPair retains an
+    // additional raw seed field without ZeroizeOnDrop. Construct the
+    // zeroizing SigningKey directly, then derive the public key from it.
     let (pk, sk) = match level {
         MlDsaLevel::Level2 => {
-            let keypair = ml_dsa::MlDsa44::from_seed((&*seed_bytes).into());
-            let pk_encoded = keypair.verifying_key().encode();
+            let signing_key =
+                ml_dsa::SigningKey::<ml_dsa::MlDsa44>::from_seed((&*seed_bytes).into());
+            let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
-            let sk_encoded = keypair.signing_key().to_expanded();
+            let sk_encoded = signing_key.to_expanded();
             (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
         }
         MlDsaLevel::Level3 => {
-            let keypair = ml_dsa::MlDsa65::from_seed((&*seed_bytes).into());
-            let pk_encoded = keypair.verifying_key().encode();
+            let signing_key =
+                ml_dsa::SigningKey::<ml_dsa::MlDsa65>::from_seed((&*seed_bytes).into());
+            let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
-            let sk_encoded = keypair.signing_key().to_expanded();
+            let sk_encoded = signing_key.to_expanded();
             (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
         }
         MlDsaLevel::Level5 => {
-            let keypair = ml_dsa::MlDsa87::from_seed((&*seed_bytes).into());
-            let pk_encoded = keypair.verifying_key().encode();
+            let signing_key =
+                ml_dsa::SigningKey::<ml_dsa::MlDsa87>::from_seed((&*seed_bytes).into());
+            let pk_encoded = signing_key.verifying_key().encode();
             #[allow(deprecated)]
-            let sk_encoded = keypair.signing_key().to_expanded();
+            let sk_encoded = signing_key.to_expanded();
             (pk_encoded[..].to_vec(), sk_encoded[..].to_vec())
         }
     };
