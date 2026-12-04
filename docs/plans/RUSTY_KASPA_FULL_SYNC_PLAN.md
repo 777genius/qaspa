@@ -6496,7 +6496,7 @@ PR #20 is an open, non-Draft PR based on Qaspa master `d32b0316`. It carries the
 - default behavior uses the TCP peer; XFF is accepted only with configured trusted proxy CIDRs;
 - regression tests cover direct spoofed headers, valid trusted proxy chains and an untrusted direct peer attempting to spoof a trusted hop.
 
-At the latest refresh (2026-12-04), PR #20 HEAD is `7772ac3aa2d7b77e65a8e8dfca168d9b2d8b7fb6`; it has 33 changed files covering the API fix, service readiness, API Testcontainers E2E, devnet/indexer/API/Explorer E2E, test harness hardening, and refreshed audit/docs. Current runs are all queued: `Services API` `47422197413`, root `Tests` `47422197442`, `Services explorer` `47422197411`, `Services Explorer Full-Stack E2E` `47422197459`, and `Services Python` `47422197460`. No PASS is claimed and no independent review has been submitted. The full-stack harness now requires healthy seed/peer nodes and controller, three running miner containers, connected DB/Kaspad readiness, and strict fresh block/DAA progress; browser coverage remains homepage smoke only. This is a bounded services-security/E2E work package, not proof of production API or mainnet readiness.
+At the latest refresh (2026-12-04), PR #20 HEAD is `ee5ae76bb215a46c247f5b9c24bbe907bf68c2b1`; it has 39 changed files covering the API fix, service readiness, API Testcontainers E2E, devnet/indexer/API/Explorer E2E, test harness hardening, Explorer cleanup and ML-DSA secret-lifetime hardening. Current runs are all queued: `Services explorer` `47422987230`, root `Tests` `47422988015`, `Services API` `47422987342`, `Services Python` `47422987281`, and `Services Explorer Full-Stack E2E` `47422987433`. No PASS is claimed and no independent review has been submitted. The full-stack harness now requires healthy seed/peer nodes and controller, three running miner containers, connected DB/Kaspad readiness, and strict fresh block/DAA progress; browser coverage remains homepage smoke only. This is a bounded services-security/E2E work package, not proof of production API or mainnet readiness.
 
 
 
@@ -6533,3 +6533,8 @@ Before Genesis v1 wallet qualification, require a typed script-class-aware ML-DS
 Qaspa's \`rpc/wrpc/server/src/service.rs\` starts the listener in a detached task. Bind/listen errors are logged, but the \`AsyncService::start\` future continues waiting for shutdown and does not receive the listener failure. The supervisor can therefore treat wRPC as running while no socket is bound. Upstream currently panics on these errors, which exposes failure but is not a suitable typed lifecycle contract.
 
 Before production use, return or publish a typed serve result, propagate bind/listen failure into service readiness and shutdown, and test port-in-use, invalid bind address, unexpected listener termination and graceful shutdown. Keep this separate from the P1 unbounded RPC cursor allocation bound in §86.4.
+
+
+### 86.9. ML-DSA secret-lifetime hardening is partial
+
+PR #20 removes implicit Clone from crypto/wallet ML-DSA keypairs and MasterSeed, uses \`Zeroizing\` for key-generation seed buffers and enables the ML-DSA crate's \`zeroize\` feature. Keep this hardening, but do not claim secret storage is qualified: \`SecretKey\`, \`MlDsaKeypair\` and \`MasterSeed\` still expose generic Serde (and optional Borsh) serialization. Trace every serialization call site and prove an authenticated encrypted storage envelope, tamper rejection, backup/restore and no plaintext logging/export path before mainnet. See reconciliation addendum §35.
