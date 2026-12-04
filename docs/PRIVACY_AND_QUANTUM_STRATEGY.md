@@ -18,7 +18,7 @@ The preferred compact implementation uses:
 - ML-DSA-only spending, with no Schnorr/ECDSA fallback for these outputs;
 - transparent amounts.
 
-The current script engine already contains the required opcodes and currently verifies ML-DSA-44. The 37-byte script is a source-grounded proposal that could fit the 150-byte coinbase miner-script limit, but it is not yet implemented or proven by E2E.
+The current script engine contains the hash/stack primitives and a legacy ML-DSA-44 verifier, but that verifier uses an empty FIPS 204 context and generic sighash. Genesis requires a new context-aware, chain-bound ML-DSA opcode (candidate name `OP_CHECKSIGMLDSA_QASPA_V1`). The resulting 37-byte template could fit the 150-byte coinbase miner-script limit, but it is not yet implemented or proven by E2E.
 
 ## What the privacy claim means
 
