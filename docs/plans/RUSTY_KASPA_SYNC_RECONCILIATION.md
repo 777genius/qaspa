@@ -775,7 +775,7 @@ Before calling the wallet ready for Genesis v1 PQ receive/spend, one coherent E2
 ### Review accounting
 
 - The 141-path overlap ledger currently stands at 35 reviewed / 106 unreviewed.
-- The separate non-overlap source-review sidecar contains 5 reviewed paths: 2 upstream-only wallet deltas and 3 Qaspa-only deltas (generic signer, test-only stealth notification helper, and ML-DSA master wallet/delegation).
+- The separate non-overlap source-review sidecar contains 6 reviewed paths: 2 upstream-only wallet deltas and 4 Qaspa-only deltas (generic signer, test-only stealth notification helper, ML-DSA master wallet/delegation, and BIP39 entropy provenance).
 - The commit ledger currently stands at 65/369 reviewed (52 upstream, 13 Qaspa); these sidecar reviews do not inflate commit or overlap counts.
 
 
