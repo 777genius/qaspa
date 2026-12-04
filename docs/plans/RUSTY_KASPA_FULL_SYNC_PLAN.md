@@ -3321,3 +3321,32 @@ Generic signer API не должен silently downgrade. Добавить тес
 Если upstream реализация лучше и полностью совместима — использовать её. Если Qaspa содержит уникальное необходимое поведение — сохранить и адаптировать. Если изменение меняет consensus или PQ trust model — не принимать автоматически. Если функция не нужна MVP — явно отложить, не создавая её альтернативную реализацию.
 
 Так достигается полная синхронизация без механического переноса всего подряд и без переписывания проекта ради самого процесса миграции.
+
+
+## 68. Десять adversarial проходов по исполнимым runbooks (52–67)
+
+Эти проходы проверяют, что расширенная инструкция действительно применима инженером и не предлагает опасные или лишние операции.
+
+1. **Recovery safety:** проверено, что bundle создаётся до destructive operations, отдельно восстанавливается и не смешивается с secrets/ignored user data. Уточнено, что `git status`, stash, worktree, submodule и ignored source inventory проверяются до integration.
+2. **Git history correctness:** merge-base может быть множественным; commit ancestry и merge parents сохраняются; локальный diff нужен вместо ограниченного GitHub preview.
+3. **Workspace reproducibility:** toolchain, lockfile, features и targets фиксируются; unrelated dependency refresh не требуется.
+4. **Network identity:** добавлена отдельная миграция consumers, enum/Borsh/WASM risk и negative cross-network tests; нельзя ограничиваться одним enum edit.
+5. **Consensus freeze:** genesis не генерируется до решений по PQ payout, economics и network identity; параметры всех сетей сравниваются, а не только mainnet.
+6. **PQ spend correctness:** script/output, sighash, opcode cost, cache identity, signer routing, coinbase и UTXO lifecycle связаны в одном проверяемом денежном пути.
+7. **State/data rollback:** database migration отделена от consensus activation; после activation rollback бинарника может вызвать split, поэтому нужна upgrade policy.
+8. **IBD and P2P adversarial behavior:** chunk ordering, partial writes, retry, malformed sizes, decompression and peer disconnect включены в тестовый план.
+9. **Mining reality check:** Stratum handshake не считается mining success; требуется принятый блок, Qaspa coinbase, maturity и PQ spend.
+10. **Scope economy:** runbooks используют стандартные Git/Cargo/test tools, один decision ledger, одну integration campaign и не требуют нового migration framework или отдельного PR на каждую фазу.
+
+### Исправления и итог
+
+- Уточнено, что команды — шаблоны, а не слепо исполняемый скрипт для любого checkout.
+- Добавлены manifest/recovery verification steps.
+- Добавлена проверка всех branches, worktrees, stashes, submodules и ignored sources.
+- Добавлена migration ledger schema и status lifecycle.
+- Добавлен порядок логических commits с разрешением объединять их для reviewability.
+- Добавлен playbook conflict resolution до/во время/после ручного разрешения.
+- Network identity, genesis, ML-DSA, stealth, UTXO, IBD, RPC/services и Stratum получили отдельные пошаговые runbooks.
+- Добавлены concrete gates перед первым integration commit, consensus integration, wallet/mining integration и ready-for-review.
+- Никаких runtime changes и consensus policy changes не внесено.
+
