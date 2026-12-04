@@ -145,6 +145,8 @@ The crate has wrappers for ML-DSA-44, -65 and -87, but the current consensus opc
 
 NIST FIPS 204 currently lists an errata/potential-updates spreadsheet (planning note 2026-07-31). Review the current errata and the exact RustCrypto `ml-dsa` crate version before freezing the mainnet suite. Do not implement custom lattice arithmetic.
 
+NIST's October 2026 transition report (NIST IR 8547) lists ML-DSA-44 as Category 2 / 128-bit classical strength, ML-DSA-65 as Category 3 / 192-bit, and ML-DSA-87 as Category 5 / 256-bit. It explicitly notes that ML-DSA-44 falls to Category 1 when the approved random bit generator provides less than 192 bits of security strength. Therefore the v1 decision is not just "use Level 2": key generation must be backed by a qualified RBG with at least 192-bit security strength, and the wallet must fail closed if a supported platform cannot provide the required entropy. Record the RNG construction, entropy source and platform qualification in the security target; do not infer the RBG security strength merely from a 32-byte seed buffer or the operating system API name. The FIPS 204 errata remain potential updates, not an amended final standard; track them explicitly during dependency and cryptographic review.
+
 The repository's own [`crypto/mldsa/src/params.rs`](https://github.com/qaspa-org/qaspa/blob/d32b0316c63b20b87f9bd3341f498c777317cc72/crypto/mldsa/src/params.rs) records the exact parameter sizes:
 
 | Suite | NIST category | Public key | Signature | Key-hash signature-script size (incl. sighash + push prefixes) | Current 2,500-byte element cap | Rough max PQ inputs at current transient cap |
