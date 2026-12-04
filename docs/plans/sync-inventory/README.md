@@ -12,7 +12,15 @@ This is a machine-generated, source-tree snapshot manifest for migration plannin
 - Qaspa changed paths: 2475 (added 2247, modified 228, deleted 0)
 - Paths changed on both sides: 141
 
-Files:
+## Reconciliation documents
+
+- [Full synchronization plan](../RUSTY_KASPA_FULL_SYNC_PLAN.md)
+- [Reconciliation addendum for PR #16 and PR #19](../RUSTY_KASPA_SYNC_RECONCILIATION.md)
+
+The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a candidate design, not an approved or production-qualified payment path. It reconciles script/output/witness sizes, mempool and mass constraints, key lifecycle, signing domain, privacy limits and owner decision gates.
+
+## Inventory files
+
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
 - `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs. These are the first manual conflict/reconciliation queue, not proof of textual conflicts.
@@ -27,4 +35,4 @@ Important limitations:
 - Generated/vendor/cache files are included if tracked. Classify them before implementation rather than treating every path as hand-written source.
 - Rebuild these manifests if either baseline ref moves.
 
-These manifests correct the earlier capped Compare API view. GitHub Compare returned at most 300 file entries; the tree-based inventory is complete for the three refs above.
+These manifests correct the earlier capped Compare API view. GitHub Compare returned at most 300 file entries; the tree-based inventory is complete for the tracked paths at the three exact refs above.
