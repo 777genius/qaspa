@@ -4633,3 +4633,541 @@ The plan can become precise enough to execute when the following artifacts exist
 
 Until those artifacts are produced, the plan is detailed and source-grounded but cannot honestly claim certainty about every code change. The implementation campaign must produce these artifacts as its first gates, not treat them as assumptions.
 
+
+
+## 104. Полный commit inventory от общего предка до проверенных HEAD
+
+### 104.1. Источники и метод
+
+Использован GitHub Compare API с точными refs:
+- base: `3be6630fea6eccc87c906b632f3cd1ec2152907a`;
+- upstream head: `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`;
+- Qaspa head: `d32b0316c63b20b87f9bd3341f498c777317cc72`.
+
+Compare API вернул полный commit list для обоих диапазонов: **172 upstream commits и 197 Qaspa-side commits**. File list при этом ограничен 300 entries на compare response. Поэтому commit inventory ниже полный для этих refs, а file inventory всё равно должен быть пересоздан локальным Git diff без API truncation.
+
+Qaspa-side 197 commits — это достижимая история Qaspa от общего предка, включающая upstream merges, собственные Qaspa changes, historical sync merges и PR #17 service restoration. Это не 197 уникальных функций и не 197 файловых конфликтов. Аналогично 172 upstream commits включают merge ancestry. Не вычитать одно число из другого для получения Qaspa-only count.
+
+Категории ниже — preliminary title triage по subject. Они помогают навигации, но commit может затрагивать несколько подсистем. Финальное решение PORT/ADAPT/KEEP-QASPA/REPLACE/SKIP/REVIEW требует чтения полного patch, parent commits, связанных PR и тестов.
+
+### Upstream: kaspanet/rusty-kaspa
+
+Всего commits: **172**. Категория — предварительная triage по subject; она не заменяет чтение patch.
+
+| Категория | Количество |
+|---|---:|
+| DOCS_OTHER | 36 |
+| MERGE | 28 |
+| P2P_SYNC | 5 |
+| TX_MEMPOOL | 7 |
+| CONSENSUS | 75 |
+| WALLET | 4 |
+| DEPENDENCIES_CI | 9 |
+| RPC_SDK | 5 |
+| MINING | 2 |
+| STORAGE | 1 |
+
+#### DOCS_OTHER (36)
+
+| SHA | Commit subject |
+|---|---|
+| `e2b77bb88a8eaa8eedefe677ed21994e3dea024d` | KIP 17 implementation (#797) |
+| `889abddf7338bb00c7d795dfeb4ff41b06a1c7fd` | Adding testnet 12 (#802) |
+| `0a90c69a7dabe4c485b48c367fe9f36b8ee20f83` | testnet12.md fixes (#804) |
+| `0add22c457f68ca1f1783d36134f7468a466edd9` | Update testnet12.md (#805) |
+| `10a4af3bea9e4befac63826195740a3891effd22` | KIP-16 (#775) |
+| `ef56208673e432cd54f94a044fe454865265abe8` | chore(dnsseeder): add for tn-12 (#873) |
+| `7eee1db43495cb4fc5e669a5723ee6659a2e5708` | Update TN12 doc (#874) |
+| `e76968e3e1de2d2b115fba20cc8071a351119b0d` | Add Windows workaround for risc0-zkvm-platform linking errors (#879) |
+| `2833bd65e334e035c84d7b3d2402f6c760635403` | Rename `OpCovOutCount` to `OpCovOutputCount` (#915) |
+| `2cfb9be9c6f51c329ff571dc0e70c214b732592c` | Allow non-minimal i32 encoding (#938) |
+| `592aef59d57d519e82f2ac4e4e964acfeb5204d4` | Implement OpCheckSigFromStack and OpCheckSigFromStackECDSA (#926) |
+| `337df1c78c7e352e4c2ab06b8b2c05ba508de66c` | Covpp reset2 blake (#945) |
+| `acdd9b9a91a1fa917c4c3b2edea1bfc7f830590d` | Propagate upstream control ID check (#957) |
+| `fd6b386aa41e591c0d00e639e5f66ec00274fa24` | Kip21 impl (#943) |
+| `e17d2a6e7a9aadc688f1a637ebe76108c1b9ba27` | Fix slo promotion (#968) |
+| `477027df5de4d34498ada4016ef28a24452f04ba` | aDBptation (#956) |
+| `366e8379e382c565689e44c2d8942ac89309fc39` | Allow non-minimal bool encoding in OpIf/OpNotIf (#974) |
+| `85e3eb6f24792e8806486f0cc6acf6afee4469a7` | Update genesis for TN12 launch 3 (#975) |
+| `1cad10c61bd3d4b055e0a9a6f8df9f83e5c9dd03` | supertypo seeder + minor const fix + version bump to 1.1.1-toc.1 (#977) |
+| `42b734f16e2e09078175028ab33158a9f75e91cf` | DNS seeders: add a tn12 & rename a tn10 (#982) |
+| `7b1e18cc6e7098d83927049781c91740b90e7754` | Add configurable user agent admission rules (#981) |
+| `d7f9b1590ca68c95ebe9f7242b822ecdf867de7e` | dashboard session (#1015) |
+| `a07d8b38d45f38a02a1f35f601e874358f6c7846` | fix  IPv4-looking worker labels display as unnamed-asic (#1014) |
+| `78fc1c16d9ae99f7ae788c52a6f88ef7ebc0c03d` | fix/zero-share-worker-ui-retention (#1016) |
+| `34b6c3fe93edc765cd40af01d4a6c30dc7c55cad` | SPM calculation Fix (#1033) |
+| `72f814edb91419dee5bda0d503f85a3f95d0afa6` | Integrate finalized ZK hardening and KIP-21 shortcut (#1027) |
+| `bac62c25d2ad7437257ae8107b4d63dac63a2499` | Sig refactor (#1035) |
+| `04b0d135f8c8023676ea74dcf496c99d5d0bc2a5` | chore: 1.3.0 pre-release (#1037) |
+| `ae51b8a5072ed42984b58d32032569be9d2f7d22` | Reenable TN10 (#1038) |
+| `98a4ccd8d200853787f227bd4536ac540cf34957` | fix(windows/zk): remove syscall symbol def (#1064) |
+| `a41a333b08848f41bf737b72592e463a6011b8ac` | Add append_r0_groth16_verifier_dynamic_image_id (#1067) |
+| `2a47b2496b93160e91a064ad0cb1a9f40c8b12f2` | Arithmetic safety and more (#1138) |
+| `01b532e8b553523216471682649693af92f0fd16` | Bump version to v2.1.0 (#1139) |
+| `91888a4a25ddeb941124ceaa05d7357fe72fe3d5` | Fix workspace packaging for future crates.io releases (#1154) |
+| `24854ef83998a6da29f4012fb6d2a8e225685702` | Include .asm files in published crates (#1153) |
+| `338d13c13826531ccbf9b29df4c2bdaeef895900` | Add SECURITY.md (#1171) |
+
+#### MERGE (28)
+
+| SHA | Commit subject |
+|---|---|
+| `6cc329eafc528f332d4653cc0fc0c3a134f3febf` | Merge remote-tracking branch 'origin/master' into covpp |
+| `4e2a1f7a47d9d5d99cec490fe8fbd72e9a5dabe8` | Merge remote-tracking branch 'origin/master' into covpp |
+| `6de9b799fdbe9b8937789d24d886b87323bfa3b6` | Merge remote-tracking branch 'origin/master' into covpp |
+| `399ebb57c7abf4957748343586b3987af14d4c64` | Merge remote-tracking branch 'origin/master' into covpp |
+| `e7d8e58899819800443b08fa0f2502ac3e6ebc90` | Merge remote-tracking branch 'origin/master' into covpp |
+| `a552e408fae4e4dedefb58538cf574c7478efd5d` | Merge remote-tracking branch 'origin/master' into covpp |
+| `668d44a97d9c3e476186242f3d08162ea048c89a` | Merge branch 'master' into covpp |
+| `c28f04248c0d50e59893590ea89ac05994516118` | Merge branch 'master' into covpp |
+| `258d344e7a191e94bd526883472a0cae2c5f8143` | Merge branch 'master' into covpp |
+| `14a62cca748012c29bfca3e82270de6c34bc5474` | Merge branch 'master' into covpp-reset1 |
+| `f643baf49ce7e35c30f22e1f29c7f10774fb1c34` | Merge branch 'master' into covpp-reset1 |
+| `caef861f039c78606fd2b1a5952d9ebd6717b5af` | Merge remote-tracking branch 'origin/master' into covpp-reset1 |
+| `fe95b68b4458cf0edae4f0b4d115cc3ebf690d79` | Merge branch 'master' into covpp-reset1 |
+| `f5f527668cbe507628a8986c8679ecfe1bcb2fd0` | Merge branch 'master' into covpp-reset1 |
+| `c6aa186537f0177ce84e33d0ea2597d2113eb42b` | Merge branch 'master' into covpp-reset1 |
+| `a666855272a56402a65731e91488d92d139b62c4` | Merge branch 'master' into tn12 |
+| `84ef5d2797fbc0bf8ccb4e0652659d978e8bd6ae` | Merge branch 'master' into tn12 |
+| `9a3af4e3f2ab941cf421dcf472f93da4ab03cef8` | Merge branch 'master' into tn12 |
+| `3f0ab55228dc1011e2a9919969ae40e8a9df142c` | Merge branch 'master' into tn12 |
+| `1748defcb82f5d7384f7ca77a3729bb922531550` | Merge branch 'tn12' into covpp-reset2 |
+| `9b185f80cd2a5f6fbb3ca6c7ae5c3bb6385352ef` | Merge branch 'master' into tn12 |
+| `cbb0fdb1a729922afdfa1b1729340d81efa3abe3` | Merge branch 'tn12' into covpp-reset2 |
+| `8c8d0366df910367e40ea7095977d0a3e8e1fe56` | Merge branch 'master' into tn12 |
+| `d3bf177869d6c01548e25908dd2a96c6d8eb0250` | Merge branch 'tn12' into covpp-reset2 |
+| `b8146b472d9fc40dbc8d20a548427884e1972d1e` | Merge master into tn12 |
+| `b97d1089993b6466148e412c8c0a96ce671f9758` | post-merge toccata-specific audit cleanup: arkworks 0.6 (#978) |
+| `6dea2bd7cc011f8e20809c71e76aa54f719128e6` | Finalize Toccata cleanup before master merge (#1036) |
+| `0ae28f939e61994a11eb8eb6dd775255e2924afb` | Merge remote-tracking branch 'origin/master' into toccata |
+
+#### P2P_SYNC (5)
+
+| SHA | Commit subject |
+|---|---|
+| `998ba4fb4b2227b8b1f41d9ac07938291d6566a2` | fix(wallet/core): network params (#803) |
+| `ab4c51afde90dc6e0bce3f782d0a18af5da29434` | Raise the network minimum relay fee and refine mempool gas selection (#1004) |
+| `1fe3697b4ebf5d5ceac33fbe3b73b8d3348b3325` | fix(connectionmanager): don't panic on wakeup send during shutdown (#989) (#1029) |
+| `778b21e2700f458e24b93ece53346643763b5d12` | Bump version to v2.0.1 + RPC and sync improvements (#1053) |
+| `f2f87ff69af66403c35d56ad1492bb99bb6db3e2` | Split headers to 20 MiB chunks during IBD (#1136) |
+
+#### TX_MEMPOOL (7)
+
+| SHA | Commit subject |
+|---|---|
+| `d3830f48a2cdae3202af83c2b906949f45a71e35` | Use v0 for most tx hashing tests (#816) |
+| `7743351c592cb3b4db4a2d22a25599618f64b49a` | Remove tx version check from mempool (#847) |
+| `285fe070109d6e3ccd05046135bf401bb7cf5d64` | introduce new method of calculation txid for transaction of version 1 (#849) |
+| `580fa8b5d5a66b55db368cd47781784b8b631222` | fix(wasm): mempool entries request args are required (#951) |
+| `b2d8759c5408cdea9c6ce4306d0285e4cdafa0d2` | feat(roth): generate tx targeting user lanes (#1021) |
+| `cfafeb4c093fa37a303f1b9f19c58f986b870ce3` | fix(wasm/client): transaction v0 deserialization (#1052) |
+| `bb738ee0d789344234666e4497864a2086f0f4a2` | fix(mempool): remove the actually-spent outpoint in add_transaction (#1160) |
+
+#### CONSENSUS (75)
+
+| SHA | Commit subject |
+|---|---|
+| `3d33ae16d413fef929f989e886a7df0fc3ff15c3` | Covenant id scheme + Seq commit opcode (#813) |
+| `65121fb058a6696786c9e7de152431773dbe4f84` | Add Covenant Related fields in Transactions, UTXOs, PSKT, RPC, and JS Bindings; Resolve Related TODOs (#835) |
+| `26b2c65e968ea597555f5a9dcd26d845828119e6` | Temporary increase MAX_OPS_PER_SCRIPT to 2010 (#845) |
+| `93b641bef5ba5e60f2d27992edae64d4daf3a4a7` | More Covenant ID related opcodes (#837) |
+| `66c91ce1c7a8d48115a0d81e01a93b9094690605` | Update covenant genesis hashing to include all auth outputs (#848) |
+| `d0c5196a906b921fffe2aacdc7c113b60ef153c6` | change ChainSeqCommitment  calculation algo (#834) |
+| `728ac8b56f536350bf7f97514bd7acca8315316c` | Allow retrieving script engine stacks (without final check) (#851) |
+| `c9f21362b70b12fee07992c13240bc5b0cf4cef0` | Expose TxScriptEngine fns (#853) |
+| `16526b41d1092f111cdafbcbbc569bd6d9e7dfd6` | Sync pruning-point chain segment for seqcommit validation (#859) |
+| `a692d5780d2af94d653a76c2c7157cb4154f0eba` | Enable OpTxInputDaaScore (#861) |
+| `690cf0a94603280d650f7daf9a46be55d9c5040c` | Multidimensional mass (#868) |
+| `596f37c2f724efddec0943fc3f1992662d0ece4a` | Fix Covenant RPC serialization + feat(rothschild) which adds covenant id and new tx version (#839) |
+| `c6819f3b3fe37f712acd88dafbb583297e2ef938` | Expose script i64 serialization (#890) |
+| `c11f7a610065ae138d31c58994f69c4b0cfc4516` | Add API for covenant genesis ID computation & output population (#885) |
+| `8b13ce7778d83a1b6cb24419939e027503da2bb4` | Add intropsections ops for tx covenant fields (#920) |
+| `07cbcb419c7dc9aac363bb775ee6100bb365e967` | Disable minimal data encoding policy after covenants activation (#913) |
+| `ae36a9419fa8d8ab08f054c811ba427ec557a9c9` | Change consensus-client TransactionOutput to use consensus-client CovenantBinding (#924) |
+| `bd6d582f7b35bfb80ee9c1244bb0ba3a1172a759` | feat: Lower maximum standard transaction mass to 500,000 in mempool standards (#942) |
+| `a97d238fdadbd986d7397a6a09b328b7038947b9` | Add more granular script pricing and compute_budget field for v1 transactions (#884) |
+| `42282a2fba449a623c64a205af1a7754f6d848fb` | Coinbase transaction version should be 1 after Toccata activation (#952) |
+| `2eca0d00025d1c7a5f13f01da6814754d0d2df6f` | Refactor txscript runtime metering into versioned resource meters (#955) |
+| `d312fd6ae1349dab579c3c6a43ec522be47251d6` | Fix optional tx input mass validation rejecting protobuf default values (#958) |
+| `3a8e9f00f748b2e0ac94c43efd7a0699800f1866` | fix(indexes/utxoindex): spk key pre-allocation (#964) |
+| `d1e3761328c76efc63e25cd532c72914aae567e4` | Add Toccata lane/gas limits to consensus and implement corresponding mempool policies  (#963) |
+| `9fd353426e32e3b2cc5b907f314a482dbc94733d` | SMT: fix incorrect blue score during ibd (kip21-impl followup) (#966) |
+| `f1370755bf695778616a340279a3cc6c447ce36a` | Add script pricing benchmarks and price hash opcodes (#971) |
+| `08d41eb5ee8e06296fb42843e933c3aaff21823d` | SMT: bound prune branch deletes by per-block max touched depth (#972) |
+| `b32d832b555594a339e3f9da6385a033464e90e4` | Finalize txscript limits, benchmark tuning, and TODO cleanup (#976) |
+| `d290179438511ac3ee145339f4f23d0542c2e657` | reject pruning point anticone request if pruning point is genesis (#980) |
+| `4cf828f9a32e05ae2bb49052f6dd4aa89ddb0bd0` | Add activation logic for script engine consts (#987) |
+| `53cb0f3e7d91a9f52fd41d422af74aff8d3bd21c` | Toccata transient mass activation and mempool policy refinement (#995) |
+| `c5cd6be3d944ee802a5b814147f01c43af78c7c1` | Bump the header version for Toccata (#998) |
+| `530402be4824a50d2f5914af96246df27f207121` | stabilize daemon utxo propagation notifications (#1003) |
+| `f94053a097981276318663949be83fe9d32933de` | Bump P2P protocol version and guard Toccata IBD (#997) |
+| `439bbf54612c97bc2a87668b003942de10492675` | Some cleanup + Toccata logger (#1001) |
+| `5ff8c8c6817dac24e8846ec92f64f8a7efd69490` | Toccata (#1005) |
+| `aea66c80c61ba3c53b72ebf703c2f1a24ab8acd5` | chore(tn10/toccata): hard fork (#1006) |
+| `44ffdd25b86950b44540ffd5fef0d825dbf08586` | fix(consensus/db): bump meta version (#1007) |
+| `97415b689462bec8a1a36f1665302529ea8a3108` | fix(ibd): raise smt flag in pre-toccata no-op sync (#1008) |
+| `7a582973959d7ffe564d613707632d7656ac47c9` | Clarify seqcommit tx validation contexts (#1011) |
+| `ee018ee6a04fd218db0cba02d63c64f73cc0ef6a` | feat(mempool): allow p2p relayed tx with low fees before toccata activation (#1022) |
+| `af1b97244a98fc95583b8cbfc67df365ed6d93cd` | Toccata (#1000) |
+| `770e3e9d4fd29e56869646193308bf39aeeac3e2` | feat(rpc): get block reward by hash (#927) |
+| `a9451167d721fd9760582eedf34cec7b51c4f36a` | Rename tx.mass -> tx.storage_mass (#1039) |
+| `c26d517a80aaaf52b80cbb426355abbae3a470b6` | Rename input.mass -> input.compute_commit, TxInputMass -> ComputeCommit (#1040) |
+| `9bd6581b9c25cb0940856d136924b1c644e4042e` | Make storage_mass a required field in RpcTransaction when decoding JSON (#1043) |
+| `36126503b812a5ea2e1a673cd3beea111a715e35` | clean: remove consensus get current block color (#1042) |
+| `c1d8189303cd9cacbb39ef326ac4aa23a5971a70` | feat(wasm/txscript): allows passing script builder flags (#999) |
+| `bbadf5e5717042ad30634f389505a3e2f8b6902a` | fix(wallet/generator): include covenant bindings (#896) |
+| `b8deb638dab0b60806e1c32b3b9d53f1b07a78a1` | Set Toccata to activate on mainnet (#1044) |
+| `4e8f3135828d9c77146469424ba5a0801ea626e3` | Fix script engine handling of unknown script versions (#1046) |
+| `90dbf074275d60c1fe74a3491883196f110970c0` | Add Toccata upgrade guide (#1045) |
+| `895766fd6e882e5ebf1ede74f9de610d616afa14` | feat(wallet/core): smt sync event handling (#1047) |
+| `c53a83bf4829d430d5179fd02f6d756dab782028` | Change consensus-client CovenantBinding's inner type (#935) |
+| `4e9252fb0ca67eb538116cfb53266dfe7c1abbed` | Add rocknroll SMT prune scanner (#990) |
+| `9fdbaf1b1886fb5742783d2da73c36239bd6f272` | fix(rpc/vspcv2): covenant field was missing from tx outputs (#1056) |
+| `46bf884387f5941e32b3740ae844763070fcbb27` | docs(toccata): enhanced guide (#1059) |
+| `78257f273a26c4be085bab0f79437dee99ca8835` | fix(windows): enable export-syscalls in kaspa-txscript to resolve LNK2019 (#1071) |
+| `34ff1e4bebf02c77cd2bc5c2eb938b7156539acb` | Toccata Cleanup - Part 1 (#1082) |
+| `887fd5f6206db5602fdb8fb0db7fbbb2353ed3bf` | Toccata Cleanup - Part 2 (#1083) |
+| `bbf12cd67e12bfb8319d6e6a80cd081a0b5da70e` | Toccata Cleanup - Part 3 (#1084) |
+| `02dcf442e6a33e275760af02c025addb027bf18b` | Toccata Cleanup - Part 4 (#1086) |
+| `059d61ec093d2696232d12e4375ec33e21f896f6` | Toccata Cleanup - Part 5 (#1087) |
+| `593399eb0187764c11f7f5c3729ae63d4c8e6505` | Toccata Cleanup - Part 6 (#1089) |
+| `c338d495bec29e4dc8b5149f99e8db6fa916ed4a` | Toccata cleanup - P2P follow-ups (#1101) |
+| `eb0a856d4e1ef9d884c5997bc43408091f5a5632` | Explicitly reject coinbase transactions from mempool (#1137) |
+| `ecb9b1f5974baf3b8f2acf98a55c6f61273e967f` | fix: report output counts in txscript errors (#1096) |
+| `a92c4f9f31c72d135da3399880f355702ee98ae1` | consensus: replace accepted_id_digests Vec with SeqCommit (#1099) (#1142) |
+| `67686482511d8f4518d10cb38d4b113f90b109b6` | compute commit, mass calculation and generator fixes (#1074) |
+| `7cc22feadb36cbb9678bffed5896aebe1a30b14d` | UtxoIndex: Key UTXOs by DAA score, adds pagnated and cursor-based api, exposes this via `get_utxos_by_addresses_v2` RPC (#991) |
+| `f7d7877363fb97c2ec6871be0e8cbc351d44df10` | Consensus core nostd (#1060) |
+| `b85380d16514e65136001530e7c717eef304e654` | docs(rpc): get utxos by addresses v2 cursor comment reflects reality (#1159) |
+| `af6ff23a0b3e8271407da3203ce4017dd188d7ec` | UtxoIndex: covenant id index, adds paginated GetUtxosByCovenantIds RPC (#1152) |
+| `4863866fce8439d0305b410fc4d802e7261d54d0` | rpc: add GetTransactionsByAcceptingBlock (#1164) |
+| `68bd2e91cddbdcdca5e59357344c7e26f2d6d97b` | Update the R0 G16 SDK while preserving native STARK consensus behavior (#1176) |
+
+#### WALLET (4)
+
+| SHA | Commit subject |
+|---|---|
+| `2aec19dbbb9579474a2338192c0294197266eab5` | Add #[inline] annotations and fix `seq_commit_accessor` assignment in `EngineContext` (#856) |
+| `4969c6c31bec6a1a31e17c2e8a43532e17834240` | chore(deps): address cargo audit/deny advisories (#970) |
+| `c7d73f25883123e3f7ba8a7c8a3d45380a230e84` | fix(wallet/bip32): xprv eq (#1072) |
+| `12db0f35d4bba48cf9962f59cc27d5adb5ae6324` | Add --allow-non-sighashall flag to pskb signing (#1135) |
+
+#### DEPENDENCIES_CI (9)
+
+| SHA | Commit subject |
+|---|---|
+| `d575bc08671dd6a1ce9cb29e29fc750fc5b6545b` | update succinct js example (#872) |
+| `388f93bc78024d25bfd6bd0278e88be42be9e2dc` | Add `test_r0_succinct_not_field_elem` to validate execution failure f… (#881) |
+| `e45141f805a8e3f1e9c64a6a8abf2fb42afe3e16` | Use kaspanet workflow-perf-monitor (#965) |
+| `2d7d5ec0aab191e06740b1f3eafbfdd2c36ede57` | refactor: isolate git build.rs into its own crate (closes #1002) (#1010) |
+| `f1d1a1ae6a4131a3d6124fef443192323c1c382f` | Bump risc0 deps and remove redundant external checks (#1012) |
+| `d5205cc72ab7b811e88a23595dfac5b9facdeece` | chore(docker): bump alpine rust version to 1.91 (#984) |
+| `da2a3d137a37e8cd112801d5093130351149a724` | test(math): exercise overflowing_shr instead of overflowing_shl twice (#1161) |
+| `5417ed03f4732459cdd594ee0d1bb868c3838bde` | Update locked chacha20 dependency to 0.10.2 (#1169) |
+| `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1` | chore(deps): update dependencies (#1182) |
+
+#### RPC_SDK (5)
+
+| SHA | Commit subject |
+|---|---|
+| `5e2fd7bd14bb9783e9ead229e89eddf9df35834c` | add kip-17 opcodes to wasm struct (#880) |
+| `2787953efb84d58f5cdda282953e60bea7da253b` | Add get_seq_commit_lane_proof RPC (gRPC + wRPC) (#961) |
+| `a8951cd4063f1b02ec670735c6ef860f817b39ce` | Zk sdk (#953) |
+| `3563f06ba48428de831e7b9d6b0d09beee89afd1` | fix(wasm): sighash type mapping (#1085) |
+| `4edcbbccb449f84832afb1ca157904b35f37d006` | workflow-rs v0.19.0 (maintenance release update) + Client SDK wRPC TLS features (#1065) |
+
+#### MINING (2)
+
+| SHA | Commit subject |
+|---|---|
+| `3cef6adaf2c79cfa34704070a49fe10d712b5729` | Fixes #1017 — unbounded Stratum input buffer allowing remote memory exhaustion (#1023) |
+| `7de0d4ac4013b2081f3c3c924109a8f2e7824432` | fix(bridge/web): keep dashboard available under load & bound /metrics cardinality (#1079) |
+
+#### STORAGE (1)
+
+| SHA | Commit subject |
+|---|---|
+| `2ea8e9d171ef614c20568c8730993656d24818f2` | Add lowio RocksDB preset (#1148) |
+
+
+### Qaspa: qaspa-org/qaspa
+
+Всего commits: **197**. Категория — предварительная triage по subject; она не заменяет чтение patch.
+
+| Категория | Количество |
+|---|---:|
+| WALLET | 23 |
+| CONSENSUS | 29 |
+| DOCS_OTHER | 54 |
+| PQ_PRIVACY | 25 |
+| DEPENDENCIES_CI | 19 |
+| P2P_SYNC | 3 |
+| TX_MEMPOOL | 4 |
+| MERGE | 27 |
+| STORAGE | 2 |
+| RPC_SDK | 9 |
+| MINING | 2 |
+
+#### WALLET (23)
+
+| SHA | Commit subject |
+|---|---|
+| `b4ab667372f743df3c424b7a066d0a16a9380d19` | feat(crypto): Add ML-DSA post-quantum signatures (Phase 1 complete) |
+| `7f0265e4c52515bce123c140b2ed24abe095b5b3` | docs: Add migration strategy for legacy address support |
+| `ae5afa375f34ac3926221887d3da4d5b67d82c29` | feat(wallet): Add ML-DSA keypair support to wallet/keys module |
+| `94c33ad8c7d8a1b8bb42cf07ae947dda521b7f0b` | fix: Address code review feedback (comments 1-3) |
+| `ee87d8cab662a98e6d3eb6375d5bbfd9acea3a9f` | fix: Address CI/CD lint failures (dead_code, large_enum_variant) |
+| `abd8b6817c48785ac5f4982ce426815b8bddae0e` | enhancement: add OpCheckSigMLDSA to signature operation count |
+| `0f37a8159085fcb2d13d4375c780e008b56ee2f4` | feat(wallet): flutter wallet |
+| `b96a40eea1faf8ec719b7fb4d7cc82051ff93ee7` | fix(mldsa): improve error handling for receive_address and delegation nonce checks |
+| `86bfd540733c29bdd1cb2b8a7f2025158b7da7ac` | refactor(mldsa): enhance keypair and signing functions with error handling |
+| `87d9c72a11f1ab7ec90d77d866adba05d8851645` | fix: use repeat_n instead of repeat().take() in wallet-core test |
+| `c3e0e4523074a850fa83ee0329ac3901e697005f` | fix: enhance address handling for stealth addresses |
+| `f3a368db167c3925a84ed6ab8f1fa00fcf4f1866` | fix: enhance address validation and error handling for stealth addresses |
+| `1a70d617a58419e9cbb5c10421d6161d9638cb02` | fix: prevent panic in address tracker when decrementing ref count at zero |
+| `d14f1ec3a31b8f746352c5cf819c7f1281b681e3` | feat: make ValidateAddressUseCase injectable |
+| `1150fd65d990b36e14013bbcc7090e37df04a200` | fix: enhance error handling and logging in wallet features |
+| `61f637ca909166f80ea6b10ffc3dfd483485a3d7` | refactor: update MLDSA signing to use try_sign and enhance error handling |
+| `729051b71f77a25da997bff4a6aa7c97ac04a6af` | feat: enhance stealth address handling and validation |
+| `ef63f8bbb500faeb73bf136de803f94372625bfb` | refactor: improve address validation and error handling |
+| `b68c1e03869f071115733fa81305e7203b04deac` | fix: improve error handling in header and wallet modules |
+| `f4bd76e027e7d26fbb1133aa6c0f3500d0a25dec` | improvement: update flutter wallet |
+| `3be181867dc0a2ef8ede2beca7485f1d74521e5d` | improvement: update flutter wallet + !rust changes! |
+| `d1d5550561c2039c6739b8498a3545e860ef8cb6` | explorer: plans + qaspa address display (aliases) |
+| `63d691765e6d14616fed9044366e009374418cc7` | test: avoid Address::new debug assert in stealth invalid payload |
+
+#### CONSENSUS (29)
+
+| SHA | Commit subject |
+|---|---|
+| `a7d4db512ff1512c5cf333f57a9987f3ae3bf15e` | feat(txscript): Add ML-DSA signature support (Phase 2) |
+| `59dd2db2c8768f88d5b46084c97507caab1293c3` | Add ML-DSA integration tests and increase script element size limit |
+| `7e95b780aafc8e4f01aaab3b426ab37b3980465d` | feat(consensus): Optimize mass parameters for ML-DSA transactions |
+| `a890b0c2659d1f504fbc6e2a9b57debe9a899ae4` | feat: Add quick start script for Docker testing |
+| `1af2e15bc9b8df99ded7cfaf7bb82dd9cd6c057c` | fix: Add ScriptClass::PubKeyMLDSA pattern match handling |
+| `f2ac83708f3d6e55f7bd49d342b84a171dfc9acd` | fix(mldsa-ffi): Wrap unsafe FFI function calls in tests with unsafe blocks |
+| `9a3d7248f2d234c5ed88315e40f61ac8c7e931c1` | test: Update sig_op_count in compute mass limit test |
+| `1d2c3ec166fce7dc2b60bcb7338ddc5dea107a09` | fix: Update test for ExceedsComputeMassLimit with u8-compliant approach |
+| `4e64eb3e6db47678a33bf294706c750b53dc607e` | fix: Use transaction with inputs for compute mass test |
+| `e357e8ac0fe335f9bc3a87d3cbfb0e34293a02db` | fix(wallet): Update tx generator tests for new mass parameters |
+| `415694e1a5e49b859882cd52d28d24000ce02b5f` | fix: clippy op_ref and needless_borrow in txscript tests |
+| `bdfa480d5c7b2c4a85fc2854f7555eb3c6a85257` | fix: allow clippy type_complexity and while_let_on_iterator in utxoindex |
+| `94e6443a6fa99699fff9346315265343d2537b1f` | fix(stealth): enhance UTXO handling and improve block scanning logic |
+| `0a716c49dd7266b5daff97103629da7d61543442` | fix(ci): align getrandom wasm config and build scripts |
+| `f723c7a2828386b48427717d3898c271e4a1251f` | fix(ci): run txscript ML-DSA test binaries |
+| `abb70978bb65760e14216f3215a7f5f86dde7382` | fix: add missing Result import and Math error conversion in consensus-client |
+| `c50d7fb450750905bb5faf41ac7c97bfb540ba1a` | feat: implement UTXO filtering and enhance error handling in derivation scans |
+| `4b705b11d41af57902bf95b84c75f8e926863420` | fix: unwrap pay_to_address_script Result in devnet-prealloc feature |
+| `0ea32ac082f4b84e404aa8cfabd2d30e4884bbc4` | fix: enhance error handling and logging in UTXO index and RPC services |
+| `f8d17c35487e650c2dacc5e26bf5497ad94a88e6` | fix: improve error handling and validation in wallet and consensus modules |
+| `1f44aa2f45eaf158495988aa9dc57cf862bbecac` | consensus: fix TooManyOutputs reported limit |
+| `f47a36adcd91655210ba278e42755e69ff00dacd` | fix: avoid fd_budget panic when opening consensus db |
+| `f9ae6c3a0fcefa63aee562c885ab060edf8e4cc1` | fix: make consensus db open resilient to fd budget contention |
+| `8d99e780d558f86cae11f49bfa9fa5ccc12ab41e` | fix: avoid fd_budget panic when opening utxoindex db |
+| `0ec18371e1734a844330c207465ef7dbb73f8738` | test: fix simnet override params for get_block_template tests |
+| `32d63b989b80212ed5e5aeff50618b9b05e8072e` | test: fix simnet override for coinbase maturity in stealth spend test |
+| `d808060e54d9f072fccbf06e764a9514d1dda540` | fix: harden pruning points, WAL dir, optional header |
+| `e8e7ba6fcbfe3a19c9a2797001e9a8dd14ccd1fd` | fix: demote collector UTXO debug logging to trace |
+| `e671e73775ea1a82fd066b29a162589edf77770a` | fix(wasm): enable getrandom 0.3 wasm backend in consensus core tests |
+
+#### DOCS_OTHER (54)
+
+| SHA | Commit subject |
+|---|---|
+| `90de5e2377ec3a5ad7dfb15db3f0d984ef18bd3c` | Fix ML-DSA doctest: correct secret key size from 2528 to 2560 bytes |
+| `8ded441c28e79339cab837aed365f2ac7798f408` | docs: Add comprehensive ML-DSA performance benchmarks |
+| `eb855d9adca8127bf4e1b230201bec46648aac7e` | docs: Add comprehensive test coverage summary |
+| `3de3ee7372e7596b9da94d73a02b61811bb14e40` | docs: Add comprehensive implementation status report |
+| `14208ff8242b196405ea56d6e14fbfd8aad30fe8` | docs: Add comprehensive testnet deployment guide |
+| `aa115cd7ff7ff12587563e50c4d097c5c9af92ad` | test: Add comprehensive E2E tests for ML-DSA integration |
+| `00b903586315acfad509f53ae6eba5d4cc5e2710` | docs: Add comprehensive Kasplex L2 compatibility analysis |
+| `2758dd35c7dd58b769d966fc52a62fcaa8f13411` | feat: Add Kasplex L2 integration support with FFI library |
+| `b5452898057abb9d3c89b9824a6602c8aab3398a` | feat: Add Docker testing infrastructure for ML-DSA E2E tests |
+| `b72215418c04b261a649c45b407835b102259514` | fix: исправление ошибок clippy (unused import, mutable_key_type, borrow after move) |
+| `9dc43109b7d55b834cc98110ddd9ea7bfcd8a912` | docs: refacotr |
+| `e5b53d1b0461d23ca3beb84912cb51c7d0b4fd58` | feat(privacy): random fees |
+| `f3bd31d697a92aba9a36c6daa94dddfcbfa61d9f` | fix: clippy warnings (needless_borrow, clone_on_copy, too_many_arguments threshold) |
+| `0388160a50812434c5ec43dadb04b47a59162add` | fix: add missing random_fee_settings argument to CLI modules |
+| `b145343e0e9e6a7511708daf0df206c8d57c2796` | fix: add missing random_fee_settings argument to integration tests |
+| `d5a389dab2ce426db9d405c8d2c4f1d2287eb851` | fix(lint): resolve remaining clippy warnings |
+| `860b63d30497bc1720888a3ce55624756e310be5` | feat: iteration 3 done + docs about all iterations |
+| `f40ed670ee9b83dfa8fbc5a6ec2beab2ad1bd15b` | fix: lints |
+| `e663dd387d7f9861deb237dc6905442dbfd0d292` | fix: lints |
+| `e40d0b43847ffbcfe4ac9916724a3067951c12af` | fix: lints |
+| `285b93ec029da02b89d522b3905e025b9e712b8a` | feat: done 5 iteration |
+| `7ae2baaa099c3b51a8a1b7cb6960bd2965cc339f` | improvement: done 5 iteration fully |
+| `7b87444d0999d024a16cd6f26eaf4d7404d64666` | fix: format |
+| `131846cb869e2e13141a77f533d6fb574430fc99` | fix: lints + improve docs |
+| `9b5b159e5ec14b557bdc1287038a620f77d632be` | fix: simplify tuple access in get method |
+| `4666eff0ffe0d3928d7df5292e693d683f2d72a4` | fix: lints |
+| `f276b094e65a54d71e24a0f3c886d866f42bbe76` | improvement: done 6 iteration fully + fix fork bugs |
+| `b667ce3d53a7c7faf3b9b5f540beb02dd9eaa21a` | refactor(tests): simplify code formatting and improve readability in integration and unit tests |
+| `ca2954c874a2d4bed706842b423cc2c88243cb57` | fix: lints/format |
+| `9a76f27300956f1040994e7ba8a7d4155c96c4ee` | merge: resolve conflicts with master |
+| `f1c71d471b51077b8bf0449c72cc483feed21cf1` | chore: drop flutter .dart_tool from repo |
+| `cc6c09b8cc55a831e17905dad6b98765769291c2` | fix: improve error handling and validation across multiple modules |
+| `ec74d746a2477e3feb1d714789716d509cef2d95` | refactor: streamline error handling and improve code readability |
+| `940c297ab867ffb7a39d59e4b0e75e152b3d48e2` | docs: enhance development setup and guidelines |
+| `a25747198849f160a99817638fd6ce8ae4c50532` | fix: add entryPointStrategy to typedoc config |
+| `b21bcf836b7c59fa84b1c78dc44dd7e468a33ced` | fix: improve error handling and logging in various components |
+| `7205be67f242c475619c212e83ac2378dd4efbbf` | fix: improve error handling and logging in various modules |
+| `8d4aeb8f34e4fc046c0b70064a780e79414ab47e` | feat: testnet |
+| `866c596cd426798afc7f4c84819e1e655240bf4b` | chore: clean .dart_tool |
+| `5d8e79ad9d87c6baefe42e15a998624beee640d7` | feat: testnet |
+| `831339d087310a4fb06ab33d41b5202095caa08e` | chore: clean .dart_tool |
+| `86a53356a4967442f7476478f79cdebe526d8208` | feat: enhance testnet |
+| `300331312b2238dcde941bf9f3baecd5bb8904c4` | testnet: dag api/ws uses verbose_data chain flags |
+| `cb0531d17645267a5f1eb1a7a8a5bc0c073a9121` | feat: fresh updates |
+| `db8ea8ac6e8ebdb21fb12fa7ff3cb08e93282aed` | fix: lints |
+| `38e3de3f463c6213874a5bde34fb712f10a9aa06` | fix: remove unnecessary clone() on Copy type |
+| `c71aefab569b1a0d56fc50ca496917b007571c26` | chore: remove .tmp dir |
+| `95828dfb8f6c5b12e4d664bc849e84eac907aa5a` | fix: keep MSRV-safe controller handlers clippy-clean |
+| `bfcd631d94e50f8cbe2929e43c87fa72fa47b4d6` | fix: silence clippy manual_is_multiple_of on MSRV |
+| `fff94f467031d71435a36302df0625f81a8ad6bf` | fix: make workspace clippy-clean on stable |
+| `ba914431883cbb17724edb805753f275dd415c88` | fix: drop unused info import in collector |
+| `a1702cfcdf32b947b79afafb1d37b323cf25e0a5` | chore(monorepo): restore local service development snapshots |
+| `c29980a43fc541532f2a77b87a5c844f7638458e` | fix(monorepo): align packaging and preserve upstream provenance |
+| `d32b0316c63b20b87f9bd3341f498c777317cc72` | chore: restore Qaspa services in one monorepo (#17) |
+
+#### PQ_PRIVACY (25)
+
+| SHA | Commit subject |
+|---|---|
+| `5dd22b365ff9fe512fda49c0480e306fcec652c1` | test(mldsa): Expand unit test coverage to >85% |
+| `f64836c337471274c1cc8e29f72b0d6e189ef2d9` | fix(mldsa-ffi): Update from_bytes API calls to include MlDsaLevel parameter |
+| `2b3795a0530a3b37e3b597a0c90046aa5867bab8` | style(mldsa-ffi): Run cargo fmt |
+| `b2470d88d69526ad17e06831fdccad0917cdff60` | fix(mldsa-ffi): Mark FFI functions as unsafe |
+| `1dd7fd7ce9f612d6b1528b5da8c65da0a6db3227` | fix: Migrate from pqcrypto-dilithium to ml-dsa 0.1.0-rc.2 |
+| `0259a80ad7bf032ed40ed553cd8c4db653be8a54` | feat: stealth |
+| `8feed036121427798c37aa63fd460680753ebe25` | fix(stealth): bugs |
+| `95f6482e2bc791f19231e9ee69950a12af43b388` | improve: stealth |
+| `13ba4bbd39fddabd772a5035f6693373dccd7199` | feat(stealth): add progress notification for stealth scan |
+| `9b6fa88af402993a883cd791d3d79014d30447ff` | feat(mldsa master): 0-2 iterations done |
+| `456928efb8350984e6ebe87084898a9d62eee9bf` | feat(mldsa master): done iteration 4 |
+| `547d44536ac380d80c6bef5003babe883c8ca457` | fix(ci): install protoc for mldsa integration tests |
+| `03ae4a17a4f9952cb7f00f25fb75dd31ce24ea6d` | feat(mldsa master): done 7 iteration |
+| `8ae8238dbd8632cadc176405ae63325467fc05a5` | fix: stabilize stealth progress test and params activation |
+| `49ebe24c37ffa6cc2cbd8f84fb6259038ecfd115` | feat(mldsa master): done 8 iteration |
+| `fb315c7df9d1f3a43b161dffd614b448ae761775` | feat(mldsa): done with 10 iteration |
+| `0b6bbcf3bff6048155f1ee0c743055ffac231030` | fix(ci): restore wasm32 and mldsa integration compatibility |
+| `5660ddb6059af92bb687bb8a096550169d44490d` | chore: update dependencies and enhance wasm build process + fix mldsa bugs |
+| `ff804fe5f6a1aa81f4af67a6131f60d4bcc540b3` | fix: use unwrap_or_default instead of match in mldsa-ffi |
+| `99aabc225fc8ee3cda37df8e14c1d8b878632038` | fix: improve delegation ID handling in StealthAccount and DelegationStore |
+| `1561707a96ebe3485e2fba0b8b2735badb5f0d35` | fix: enhance delegation selection logic in StealthAccount |
+| `b6758ba08a08e076d7dad901ed37ca4e537b65e8` | feat: enable MLDSA master by default |
+| `d2225fbe4e2fe72bbcf5887dd117308c1961f411` | feat: enhance stealth account functionality and delegation handling |
+| `9cd3600a296f88599f4c7364cb7e329fe9a93b69` | feat: enhance stealth account tests and error handling |
+| `af554d8f7f29c95697fa103cf5081879d819cdcc` | Revise MLDSA details in README |
+
+#### DEPENDENCIES_CI (19)
+
+| SHA | Commit subject |
+|---|---|
+| `21872b74a1d1f419b97ebba600d48648eb46000a` | chore: Update Cargo.lock for serde_json dev-dependency |
+| `3fe8a72ee7a027b6cb806ad640a43257bec27595` | style: Fix code formatting (cargo fmt) |
+| `c58d2376d82db9173f184673e26aad2f88926d17` | fix: cargo lock |
+| `08e22a884fb2508ff29a162fe58155b40813afd6` | fix(ci/cd): jobs |
+| `df00fb3cf346e95759c7968243198c6edd5ccb07` | fix: ci/cd jobs |
+| `ce48755da229e3310b892744fc75cdc9a7c948a1` | fix(ci): avoid docker e2e disk exhaustion |
+| `558577c2ae553bb6efcf7071c035a0468fad3923` | fmt: apply cargo fmt |
+| `aa6bd81be98ef76d28adaf430685e3131deed34d` | ci: fix typedoc docs tsconfig and clippy warnings |
+| `8cd5cd19b3cf4d7a24934dde208c349edd2faccf` | fix: resolve CI failures in check, lints, and test suite |
+| `c8eb8ca81333ab3c40f05503175a51d2b61ef032` | chore: update Protoc version in CI and deployment workflows |
+| `b6d5b1d46bd7612233692cfd7d3da4a4ed54c886` | fix: tests CI/CD |
+| `34fddd5e6f4ecd55b0be97d535d876cc97cee9e1` | fix: align Cargo.lock + getrandom API after kaspanet merge |
+| `8290758b8b57a105eda2c04b06082ca83a0e80b3` | fix: build OpenSSL for musl cross-compilation |
+| `c64144c24b69c57acd1f850bcc29570273c5d53f` | fix: add disk cleanup for Build Linux Release job |
+| `a92c0192159dbab617be27aa0b102722b99d7f66` | fix: restore Rust 1.85 compatibility for ML-DSA tests |
+| `f003d10faeb81e91e10c51c4e7d39388786ea5d4` | ci: bump ML-DSA workflow to Rust 1.88 |
+| `a13fd2c5ab5633494bab4c878112fb1354c64dba` | fix: clippy-clean fork crates on Rust 1.88 |
+| `8762176b5ccc21462e2639abfb86d64fbb7d244c` | fix: bump Dockerfile.test to Rust 1.88 |
+| `9720cd08b2a5031c7db3f5a49cec123a2f62f687` | chore: update dependencies in Cargo.lock to latest stable versions |
+
+#### P2P_SYNC (3)
+
+| SHA | Commit subject |
+|---|---|
+| `f7bba749e51cf19ad2a38fca27ec4016c4db9783` | test: Add comprehensive network E2E testing infrastructure |
+| `b97c2dd1663da115681085042044db385bc522f4` | test: relax node sync timeout in mldsa reorg test |
+| `05076a219ca70ea63ffcbefcfeed1478cc9042fa` | fix: update node sync logic and improve error handling |
+
+#### TX_MEMPOOL (4)
+
+| SHA | Commit subject |
+|---|---|
+| `2839b7d3816f808fd39a452b19828cac6ddeee98` | test: Add advanced ML-DSA transaction E2E tests |
+| `ecc75b06b0a7a156a0ce41349135819c76b9fd3a` | fix: Move and fix ML-DSA transactions E2E test |
+| `f388740502b2fe7fd2ddce8c8a716da3248d0d98` | fix: Create unique transaction inputs with distinct outpoint indices |
+| `68fc38872bab568246758f41ecb620b786326d1c` | feat: enhance transaction signing and stealth output creation |
+
+#### MERGE (27)
+
+| SHA | Commit subject |
+|---|---|
+| `4fdc81d9cca013fefc44198a16127216dc1b80c8` | Quantum resistance Merge pull request #1 from 777genius/claude/kaspa-rust-quantum-01GbScjmf7uqkVZddjhQaGhr |
+| `7bb9bdd87e0cc7ef8e41711789dac4d6149e2995` | Merge branch 'kaspanet:master' into master |
+| `692067d16a18a454507a03d05a5b41b0597f806b` | Merge branch 'kaspanet:master' into master |
+| `b2cadc67479ccb9bdc5ed8832d53ea24074fb2c7` | Merge remote-tracking branch 'origin/master' into pr-2 |
+| `f40425686b82316e029191d91255ba1618fa510a` | Merge branch 'kaspanet:master' into master |
+| `12987688d637b0babe67c65ebff6595eec29344d` | Merge kaspanet/master into master with stealth compat |
+| `425b4f4dc34a0a421589ba432dc5279c07828089` | Merge pull request #4 from 777genius/sync/kaspanet-master-2025-12-12 |
+| `4e33a79cd9bf8c04f953675962db01e280eefd1f` | Merge branch 'master' of https://github.com/777genius/qaspa |
+| `a90f661394b9f00d884b385a73dc7227efccb4ac` | Merge branch 'master' of https://github.com/777genius/qaspa |
+| `77edeb0c86987a2985ea87014c0cccf372d79a08` | Merge remote-tracking branch 'kaspanet/master' into merge/pr-5-kaspanet-787-part4 |
+| `a63a9e031b8da28b0ee19b6cdb2ac49c46e585b9` | Merge pull request #6 from 777genius/merge/pr-5-kaspanet-787-part4 |
+| `11952e7d91ae170dfe7b179c670ac2c017aa0548` | Merge branch 'kaspanet:master' into master |
+| `62969e4ac09061df7df8fa5365391dee1d68547c` | Merge branch 'master' of https://github.com/777genius/qaspa |
+| `012d4a55992d3fdc1326314ee10bfcc2d4fa4490` | Merge remote-tracking branch 'kaspanet/master' into sync/kaspanet-master-2025-12-25 |
+| `0116bbcd37078ae1f3f801a45562163bc0c4c105` | Merge pull request #8 from 777genius/sync/kaspanet-master-2025-12-25 |
+| `e1a7ad0505448e4f91cce83011d99fc38f3a03e1` | Merge branch 'kaspanet:master' into master |
+| `34aced14b7e858f76bc087cdc6a3e5118495e095` | Merge branch 'master' of https://github.com/777genius/qaspa |
+| `d89aa7c25ee20f03b160bfde311bad40799c311a` | Merge branch 'kaspanet:master' into master |
+| `60a7aa8e425405c3f42d2bf7552aa33faf8d81ed` | Merge branch 'master' of https://github.com/777genius/qaspa |
+| `6159ec8f36f95f239a63d1f2fa319545d4b477f0` | sync: merge kaspanet/master (PR #9) |
+| `2a8d65322d5afa57f8e8b81460951c922f81db73` | Merge pull request #10 from 777genius/sync/kaspanet-master-2026-01-09 |
+| `32f913a71798ccebcdca649fc02c904ff07a32f8` | Merge pull request #11 from 777genius/chore/remove-tmp-dir |
+| `e4e4d4f8af272d66aa34583c1f13b3f4adf589cc` | Merge kaspanet/master into sync/kaspanet-master-2026-01-25 |
+| `6723b4f4a5e18531a40ad439400fb05d03fcbc88` | sync: merge kaspanet/master (2026-01-25) |
+| `c895b013d2cd012cba815c38c48a13f9ac24b734` | sync: merge kaspanet/master (2026-02-14) |
+| `da3bf6f254d701295273eeb4cc603026d043e606` | sync: merge kaspanet/master (2026-02-14) |
+| `3306e991e83f1d175dbe660cc962546648321569` | chore: merge kaspanet master into qaspa master |
+
+#### STORAGE (2)
+
+| SHA | Commit subject |
+|---|---|
+| `e6a17c6b7d19a6cd6605f239ec2d6deb547c566a` | fix: Upgrade Rust to 1.85.0 to fix librocksdb-sys compatibility |
+| `d535aa2c3fc2c001643d4c881ac97f9c6b7b30c6` | fix: Add clang and libclang-dev to Dockerfile for librocksdb-sys |
+
+#### RPC_SDK (9)
+
+| SHA | Commit subject |
+|---|---|
+| `67d2b34f33bf96f963864496525a0bbaab4f674f` | fix(ci): Add wasm32 runtime libraries for LLVM 15 |
+| `4340b5d9384692dc0f675050f270201ec56caf95` | fix(ci): Add wasi-libc for wasm32 system headers |
+| `989d1abe0f895cc5bad041d86fe94b281bf0583d` | fix(ci): Set WASI_SYSROOT for check-wasm32 job |
+| `1a47df2d316e8ac56eaff9425e64b485415bd0e2` | fix(rpc/grpc): fix notification conversion syntax |
+| `5bd5d88bc66761d547f36ed6a4f79b938bd70702` | fix(ci): wasm getrandom setup and stable test daemon ports |
+| `0cb5910e31965143fc675f30d216f152c9f62a90` | fix(ci): enable wasm reference-types for wasm-pack weak-refs |
+| `89c9d6782994bdd203b6777996291d09d8ecc2d1` | ci: streamline WASM32 build process and enhance error handling |
+| `301abdb417cb26a2e1117110671bd5dc60f092df` | fix: avoid grpc port collisions in integration tests |
+| `b987f557de628d37816c1055809f5ba6841de7f1` | rpc: fix params API usage after kaspanet merge |
+
+#### MINING (2)
+
+| SHA | Commit subject |
+|---|---|
+| `9d3af17904329c885c2ae0ac570b52428e841d14` | fix: remove invalid dereference on [u8; 32] in stratum miner |
+| `4dbe563dc7d264cf3fa54eb68b955a2769902c86` | fix: keep miner-agent MSRV 1.85 compatible |
+
+
+### 104.2. Acceptance для commit inventory
+
+- [ ] Каждый upstream SHA из таблицы имеет patch-level review.
+- [ ] Каждый Qaspa SHA имеет preservation/replacement decision.
+- [ ] Merge commits reviewed with all parents; merge subject alone is insufficient.
+- [ ] Commit subject triage corrected where patch content belongs to another category.
+- [ ] Every security/correctness fix has a port/adapt decision or explicit skip rationale.
+- [ ] Every Qaspa-only feature has a preserved, adapted, replaced or intentionally deferred decision.
+- [ ] Commit-to-file mapping generated from full local Git diff and checked against this list.
+- [ ] No implementation begins with unclassified consensus/PQ/security commits.
