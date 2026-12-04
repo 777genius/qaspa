@@ -78,4 +78,32 @@ test.describe('Home Page', () => {
     await expect(page.getByText(/do not send funds to addresses copied from Kaspa/i)).toBeVisible();
     await expect(page.locator('section a')).toHaveCount(0);
   });
+
+
+  test('renders a live block delivered by the Socket.IO feed', async ({ page }) => {
+    let receivedBlockHash: string | null = null;
+
+    page.on('websocket', (socket) => {
+      if (!socket.url().includes(':8081/ws/socket.io')) return;
+
+      socket.on('framereceived', (frame) => {
+        const raw = String(frame);
+        const eventIndex = raw.indexOf('["new-block",');
+        if (eventIndex < 0) return;
+
+        try {
+          const event = JSON.parse(raw.slice(eventIndex));
+          if (event[0] === 'new-block' && typeof event[1]?.block_hash === 'string') {
+            receivedBlockHash = event[1].block_hash;
+          }
+        } catch {
+          // Ignore non-JSON Socket.IO frames (e.g. heartbeat packets).
+        }
+      });
+    });
+
+    await page.goto('/blocks');
+    await expect.poll(() => receivedBlockHash, { timeout: 60000 }).toBeTruthy();
+    await expect(page.locator(`a[href="/blocks/${receivedBlockHash}"]`)).toBeVisible();
+  });
 });
