@@ -48,3 +48,8 @@ ML-KEM is relevant to a future non-interactive reusable payment code. That needs
 - Network-layer privacy is a separate node/network concern.
 
 No future privacy upgrade should be promised as a wallet-only update until compatibility with the exact old consensus rules has been demonstrated.
+
+
+## Mempool/fee qualification caveat
+
+The proposed 37-byte output is not yet spendable through current standard relay policy: its ML-DSA signature script is about 3,739 bytes, while the current mempool standard signature-script cap is 2,500 bytes. The protocol proposal therefore includes a required 4,000-byte standard scriptSig cap, new output classification, PQ-aware dust/unsigned-fee estimation and multi-input transient-mass tests. Until those changes are implemented, do not claim the compact output is wallet-usable or relayable.
