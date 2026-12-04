@@ -24,7 +24,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
 - `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs. These are the first manual conflict/reconciliation queue, not proof of textual conflicts.
-- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs and initial NOT_REVIEWED / UNDECIDED states. The ledger is intentionally unreviewed until each patch and merge parent is inspected.
+- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 12 high-impact upstream commits now have explicit review status/disposition/evidence notes; the remaining 357 rows remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
 
@@ -36,3 +36,8 @@ Important limitations:
 - Rebuild these manifests if either baseline ref moves.
 
 These manifests correct the earlier capped Compare API view. GitHub Compare returned at most 300 file entries; the tree-based inventory is complete for the tracked paths at the three exact refs above.
+
+
+## Semantic review progress
+
+The reconciliation addendum records the first source-inspected batch of 12 high-impact upstream commits. This is a bounded first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
