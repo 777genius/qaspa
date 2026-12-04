@@ -22,10 +22,18 @@ up:
 	@docker ps | grep -q qaspa_seed || (echo "Testnet not running. Start with: make testnet-up" && exit 1)
 	@echo "Starting E2E services (db-filler, rest-api)..."
 	docker compose -f $(COMPOSE_FILE) up -d --build
-	@echo "Waiting for services to be ready (30s)..."
-	sleep 30
+	@echo "Waiting for REST API readiness (up to 60s)..."
+	@ready=0; for attempt in $(seq 1 60); do \
+		if curl --fail --silent http://localhost:8080/ping | grep -q pong; then ready=1; break; fi; \
+		sleep 1; \
+	done; \
+	if [ "$ready" -ne 1 ]; then \
+		docker compose -f $(COMPOSE_FILE) logs; \
+		$(MAKE) down; \
+		echo "REST API did not become ready"; exit 1; \
+	fi
 	@echo "No fixture seeding is performed; tests consume live indexed devnet data."
-	@echo "E2E services started. Run make health and verify indexed blocks before tests."
+	@echo "E2E services started. The pytest suite verifies indexed block availability before exercising endpoints."
 	@echo "REST API: http://localhost:8080"
 	@echo "Testnet Controller: http://localhost:8081"
 
