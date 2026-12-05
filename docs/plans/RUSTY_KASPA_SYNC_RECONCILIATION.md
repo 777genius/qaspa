@@ -1989,3 +1989,10 @@ Nine more upstream commits were reviewed and dispositioned:
 - `7b1e18cc` adds optional P2P user-agent admission rules using regex/semver and bounded/truncated peer strings. This is operator policy, not consensus; defer until Qaspa explicitly needs peer admission rules and can bound regex/input cost.
 
 The machine ledger now records **287/369 reviewed** (183 source/patch, 104 scope) and **82 NOT_REVIEWED** (15 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. The newly identified UTXO DB compatibility requirement is a hard gate for any future Toccata covenant-field migration; it is not solved by the current PR #20 security/E2E work.
+
+
+## 88. TN12 consensus/pruning integration merge scope review (2026-12-05)
+
+Reviewed the exact first-parent diff for `fe95b68b` (87 changed files). This is not an ancestry-only merge: it combines consensus body/header/virtual processors, reachability and difficulty, pruning-proof build/validation, DB keys, mempool/orphan pool, notification/subscription, P2P/IBD/transaction relay, RPC service, Stratum Bridge, Risc0 precompile, wallet storage/sync and dependency changes. The correct disposition is one deferred TN12/covenant/pruning/transport/wallet integration package. It must not be cherry-picked file-by-file. Any Qaspa adoption requires coordinated DB version migration, consensus/reorg/pruning-proof verification, RPC/gRPC/wRPC compatibility, wallet persistence/recovery, mempool and Stratum E2E.
+
+The machine ledger now records **288/369 reviewed** (183 source/patch, 105 scope) and **81 NOT_REVIEWED** (14 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**.
