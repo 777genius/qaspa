@@ -117,7 +117,67 @@ The product direction of one-time PQ receiver unlinkability with transparent amo
 
 **Recommendation: A, subject to API and RNG compatibility research.** Never silently fall back to deterministic or empty-context signing when randomization/context setup fails. The PR #19 VM PoC currently uses the existing deterministic empty-context path; it does not qualify A.
 
-## 12. Decisions that must be approved before genesis
+## 12. Genesis v1 opcode and script-version strategy
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — New versioned Qaspa opcode/template | Add a distinct Qaspa context/chain-bound ML-DSA verifier and versioned output class; leave legacy opcode semantics unchanged | 9.5 | 8.5 | 8 | 350–800 |
+| B — Redefine legacy ML-DSA opcode on Qaspa genesis | Change the existing opcode's semantics only for the new chain/genesis | 8 | 7 | 6 | 200–500 |
+| C — Script-version-gated semantics | Introduce a new script version whose validation contract defines the PQ signing domain | 9 | 7.5 | 9 | 450–1,000 |
+
+**Recommendation: A.** A new opcode/template gives the clearest compatibility boundary and avoids silently changing the meaning of an existing opcode. The candidate opcode byte identified in PR #19 is not reserved until the complete opcode map and compatibility implications are reviewed. Keep old direct-P2PK ML-DSA and legacy stealth paths explicitly classified; they must not bypass the selected strict-PQ Genesis policy.
+
+## 13. Public-key commitment digest size and construction
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — 32-byte digest | Compact BLAKE2b-256 commitment with documented quantum second-preimage analysis and domain separation | 8.5 | 7 | 4 | 100–250 |
+| B — 64-byte digest | Larger BLAKE2b-512 commitment to increase generic quantum second-preimage margin | 9 | 7.5 | 5 | 120–300 |
+| C — Reviewed alternative commitment | Select a construction after formal threat analysis and independent cryptographic review | 9.5 | 6 | 9 | 250–700 |
+
+**Recommendation: C as the review process; A or B only after the reviewer signs off.** Do not assign a NIST security category to BLAKE2b-256/512 or equate digest length directly with ML-DSA's category. The trade-off affects script size, address format, mass, wallet and indexer compatibility; freeze it before genesis.
+
+## 14. Mempool standardness for the proposed 3,739-byte invoice witness
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Class-aware 4,000-byte cap | Allow the reviewed PQ key-hash class up to 4,000 bytes; retain 2,500 bytes for legacy classes and 2,500 per-element cap | 9 | 8.5 | 6 | 150–350 |
+| B — Redesign witness below 2,500 bytes | Change the output/spend construction to fit current whole-script policy without global limit changes | 9.5 | 6 | 10 | 500–1,500 |
+| C — Global 4,000/10,000-byte cap | Raise the limit for all transaction classes | 5 | 9 | 3 | 50–150 |
+
+**Recommendation: A, only if the final canonical witness remains approximately 3,739 bytes and the contextual class check can safely identify the referenced UTXO.** C is not recommended: it broadens the legacy attack surface without need. If class-aware enforcement cannot be made correct, stop and revisit B rather than weakening policy globally.
+
+## 15. Randomness and ML-DSA-44 security-category claim
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Approved RBG profile | Specify and qualify an approved RBG with at least 192-bit strength for an ML-DSA-44 Category 2 claim; fail closed on RNG failure | 10 | 8 | 8 | 200–500 plus platform qualification |
+| B — OS RNG without category claim | Use the platform CSPRNG, document its actual assurance, and make no Category 2 deployment claim until qualified | 8.5 | 8 | 5 | 100–300 |
+| C — Deterministic signing fallback | Use deterministic signing when fresh randomness is unavailable | 6 | 7 | 4 | 100–250 |
+
+**Recommendation: A for a Category 2 claim; B is an acceptable engineering fallback only if the public security claim is reduced.** C must not be a silent fallback. PR #19 records that FIPS 204/NIST IR 8547 require an approved RBG of at least 192-bit strength for the ML-DSA-44 Category 2 claim; an ordinary OS RNG call alone does not establish that qualification.
+
+## 16. ML-DSA dependency line and secret-key lifecycle
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Migrate to stable reviewed release | Dedicated API migration, vectors, zeroization checks, fuzzing and independent review | 9.5 | 8 | 8 | 250–700 |
+| B — Pin current prerelease temporarily | Keep exact locked version, isolate wrappers, record known secret-copy limitations and block mainnet until resolved | 7 | 8 | 5 | 100–300 |
+| C — Replace implementation | Evaluate another maintained implementation with compatible FIPS vectors and review evidence | 8.5 | 5.5 | 10 | 700–2,000 |
+
+**Recommendation: A.** Do not perform a blind version bump. The PR #19 source audit identifies prerelease API and raw-seed/zeroization questions; verify the exact dependency source, stable API behavior, test vectors and secret lifetime. A dependency version alone is not an audit.
+
+## 17. Early PoW security and miner concentration
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Open fair launch with transparent risk | Publish genesis, miner software, emission and start time; no hidden allocation or privileged mining | 8 | 8 | 4 | 100–250 |
+| B — Slow-start emission / difficulty schedule | Use a consensus-reviewed ramp while preserving open participation | 8 | 7 | 8 | 250–700 |
+| C — Permissioned/whitelisted initial miners | Restrict initial block production to a known set of operators | 6 | 7 | 8 | 300–900 plus governance |
+
+**Recommendation: A as the default product principle, with B considered only if a quantitative simulation shows a clear benefit and the owner approves a consensus change.** A public fair launch does not guarantee decentralized hashrate or prevent a large external miner from participating. Do not claim that a slow start can reliably exclude large miners; it changes issuance/difficulty incentives, not identity. C changes the trust model and should not be smuggled into a PoW launch.
+
+## 18. Decisions that must be approved before genesis
 
 The following are Genesis/consensus-affecting and must not be silently frozen by an implementation agent:
 
