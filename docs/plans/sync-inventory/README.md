@@ -35,7 +35,7 @@ Limitations:
 
 ## Semantic review progress
 
-All 172 upstream-side ledger rows at the pinned upstream ref now have explicit dispositions. Qaspa-side review remains incomplete: 0 rows across the combined ledger still need source/parent inspection. The overlap ledger retains 141 previously reviewed paths.
+All 172 upstream-side ledger rows at the pinned upstream ref now have explicit dispositions. Qaspa-side commit-level review is complete for the pinned 200 Qaspa-only rows. This does not mean every cross-path dependency or runtime behavior is integration-qualified; those remain covered by the package/dependency plan and staged E2E gates. The overlap ledger retains 141 previously reviewed paths.
 
 The final six upstream reviews:
 - pre-Toccata standard-mass activation window: defer as a coherent activation bundle;
