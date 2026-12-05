@@ -2291,3 +2291,8 @@ The first synchronization trial PR #23 touches only Cargo.lock, workspace packag
 - **Restored API/Explorer/indexer/socket/pool/faucet services:** keep their ownership and API contracts separate from consensus sync; do not let a core merge silently remove service source or weaken service E2E.
 
 The package graph is a review/dependency contract, not an authorization to activate every upstream consensus feature. Activation, chain identity and PQ protocol choices remain separate owner decisions where the source does not make them unambiguous.
+
+
+## 27. Review independence and merge gate
+
+The 372 ledger reviewer markers identify the source-review pass and evidence authoring; they are not independent human approvals. The ledger is complete as a source inventory/classification artifact, but PR #18 remains Draft until its exact-head CI and required independent approval are complete. The same applies to the trial PR #23. No branch protection or approval requirement is bypassed.
