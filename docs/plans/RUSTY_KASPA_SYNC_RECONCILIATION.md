@@ -1448,3 +1448,30 @@ These fixes are present in the branch but remain unverified until the current ro
 - Automatic ML-DSA master derivation currently proceeds when RPC activation status is unavailable; the offline fail-open vs fail-closed policy remains unresolved as described in §57.
 
 **Status:** PR #20 contains the fixes and stronger development E2E in source, but none is marked verified or merged while these exact-head workflows are queued and independent review is absent.
+
+
+## 59. Sixth Qaspa-history review batch: wallet integration and secret lifecycle boundaries
+
+Ten remaining wallet overlap paths were inspected at both pinned source refs and assigned explicit dispositions in `sync-inventory/overlap-paths.tsv`:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `wallet/core/Cargo.toml` | Qaspa carries ML-DSA/stealth, zeroize and async-std dependencies; upstream adds async-lock and wasm getrandom/build-info wiring | Preserve Qaspa crypto dependencies and public feature contract; treat async runtime changes as a crate-wide migration, not import cleanup |
+| `wallet/core/src/imports.rs`, `wallet/core/src/prelude.rs` | Qaspa exports MasterMetrics and async-std lock aliases; upstream exports async-lock aliases | Preserve the Qaspa public metrics surface and chosen lock family until native/WASM callers can be migrated and compiled together |
+| `wallet/core/src/tests/rpc_core_mock.rs` | Qaspa mocks ML-DSA, script-version UTXO and fee-estimate RPCs; upstream mocks SeqCommit, address-v2, covenant and block-reward RPCs | Keep both RPC families represented as their service contracts are reconciled; add trait/operation contract coverage |
+| `wallet/core/src/tx/generator/pending.rs` | Qaspa adds fallible signing, atomic one-shot submission and pending stealth-change recovery; upstream has a non-atomic load/store submit guard and infallible signing | Preserve Qaspa's safer submission/signing behavior and change-key lifecycle. A new security follow-up is recorded: `PendingStealthChange::clone` and `stealth_change()` duplicate secret material, while Drop uses `non_secure_erase`; audit/remove unnecessary copies or use guaranteed zeroization |
+| `wallet/core/src/tx/generator/test.rs` | Qaspa tests its current compute+storage mass and stealth outputs; upstream tests multidimensional compute/transient/storage mass and storage commitment | Keep mass expectations versioned; do not silently port transaction-v1 assumptions before activation and estimator migration |
+| `wallet/core/src/utxo/test.rs` | Qaspa adds stealth-notification, disconnected-event and stasis/revive regressions; upstream test module is minimal | Preserve these tests and extend live subscription, reorg, duplicate-outpoint and restore coverage |
+| `wallet/keys/Cargo.toml`, `wallet/keys/src/lib.rs` | Qaspa adds ML-DSA/HKDF/zeroize dependencies and exports `keypair_mldsa`; upstream has no equivalent module | Preserve the PQ key API and scoped dependencies, but do not conflate key derivation/master custody with a spend-capable wallet signer |
+| `wallet/native/Cargo.toml` | Qaspa declares a native wallet target with native CLI/core/runtime dependencies; upstream manifest is smaller and uses async-lock | Keep native-only dependencies scoped and require native plus WASM SDK builds |
+
+### Secret-copy and spend-coverage boundary
+
+The pending-transaction flow stores a precomputed stealth change key and the stealth account consumes it after successful RPC submission via `take_stealth_change()`, then persists the key against the real outpoint. The source shows the intended change-recovery flow, but the public `stealth_change()` accessor clones the pending secret and the pending type implements Clone. This is a concrete secret-lifetime review item, not proof of an exploitable leak. The same wallet code still uses the classical Schnorr stealth signer; this is not ML-DSA spend support.
+
+The current tests exercise VM scripts and wallet/UTXO components separately; they do not establish the complete spend path through wallet signing, mempool admission, peer relay, reorg, and clean backup/restore.
+
+### Updated overlap progress
+
+- 97 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 44 overlap paths remain `NOT_REVIEWED`.
