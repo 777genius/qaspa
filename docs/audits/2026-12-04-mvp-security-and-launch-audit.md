@@ -895,3 +895,7 @@ Further review of the bounded per-IP visitor map found that evicting the oldest 
 ### Keep Testcontainers E2E isolated from the short unit suite
 
 The dedicated `make test-e2e` target runs tests matching `_E2E`/`_Integration`, while `make test-unit` uses `go test -short`. The newly added `TestNetworkInfo_E2E` did not check `testing.Short()`, so the nominal unit-only step also required Docker/Testcontainers and ran the database E2E before the explicit E2E step repeated it. Added a `testing.Short()` skip with an explicit instruction to run `make test-e2e`; the dedicated E2E command does not set short mode and still executes the real PostgreSQL container test.
+
+### P2 RPC UTXO-index failure semantics (2026-12-05)
+
+A further source-level reliability issue was found in the address-based UTXO and balance helpers in `rpc/service/src/service.rs`: both converted errors from the UTXO index into empty maps with `unwrap_or_default()`. This made an unavailable/corrupt index indistinguishable from a valid zero-UTXO/zero-balance response. The current PR branch now propagates these failures as `RpcError::General` with operation-specific context (commit `c120f2fdf54914d3002581b502ded68af9d49103`). The change preserves the existing `NoUtxoIndex` error when the index is not configured. Exact-head Rust checks and full service E2E are still pending; do not count this finding as verified until those checks pass.
