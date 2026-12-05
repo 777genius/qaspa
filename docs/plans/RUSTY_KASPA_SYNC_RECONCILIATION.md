@@ -1588,3 +1588,39 @@ The final ten previously unreviewed overlap paths were inspected at both pinned 
 - The commit ledger remains a separate task: 117/369 commit rows have explicit source/patch dispositions, and 252 still need parent/patch review. Completing path review does not imply all commit history has been semantically reviewed.
 - The Qaspa-only and upstream-only sidecar has six reviewed high-risk paths; the overlap count does not include them.
 - PR #18 remains Draft: this completes the source-path inventory pass, not a production merge decision or the full semantic review of all 369 commits.
+
+
+## 62. Eighth source-level overlap batch: notification compounding and index dependencies
+
+Three more same-path files were inspected and dispositioned:
+
+| Overlap path | Source-confirmed difference | Safe disposition |
+|---|---|---|
+| `notify/src/subscription/compounded.rs` | Qaspa adds a specialized BlockAdded state machine with independent full/reduced subscriber counters; full subscribers request stealth outputs and mask reduced subscribers | Preserve the state machine. Existing unit tests cover add/remove and interleaved full/reduced masking/reveal; add transport-level gRPC/wRPC scope round trips |
+| `notify/src/events.rs` | Qaspa appends `StealthUtxosChanged` and `MasterDelegationExpiringSoon` to EventType/EventArray (11 entries vs upstream's 9) | Preserve append-only discriminants and event-array indexing. EventType presence alone does not prove production payload/handler wiring |
+| `indexes/utxoindex/Cargo.toml` | Upstream adds `itertools`, `zerocopy`, zerocopy-enabled hashes and hashmap-enabled utils for the shared DAA/covenant index model | Adopt only with the reviewed shared index model and storage migration; validate native/WASM feature resolution |
+
+### Two related Qaspa-only notification divergences
+
+The sidecar now separately records two paths that changed only on the Qaspa side and are **not** part of the 141 overlap count:
+
+- `notify/src/scope.rs`: Qaspa adds `include_stealth_outputs` to `BlockAddedScope` using custom serializer v2, while v1 decode defaults the flag to false. It appends `StealthUtxosChangedScope` and `MasterDelegationExpiringSoonScope`. Preserve old v1 decode and append-only Borsh/Scope discriminants.
+- `notify/src/subscription/array.rs`: Qaspa selects the specialized BlockAdded subscription for both single and compounded arrays; upstream uses the generic OverallSubscription. This is required for the full/reduced stealth-output subscription behavior.
+
+### Notification delivery is not yet end-to-end proven
+
+`notify/src/notification.rs` contains `StealthUtxosChangedNotification` only inside `test_helpers::TestNotification`; it is not a production Notification variant in that module. Separate RPC message types for stealth UTXO and delegation-expiry notifications exist in `rpc/core/src/model/message.rs`. Therefore the plan must not infer a production event delivery path from the EventType/Scope enum or RPC message definitions alone.
+
+Before claiming these notifications are production-ready, trace and test:
+1. producer source and lifecycle (including reorg/duplicate/out-of-order behavior);
+2. event registration and subscription state;
+3. script-version filtering and wallet identity isolation;
+4. RPC/gRPC/wRPC request, response and payload conversion;
+5. disconnect/reconnect, cancellation and clean wallet close;
+6. backward-compatible v1 BlockAddedScope decode and new v2 encode.
+
+### Updated review progress
+
+- 105 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 36 overlap paths remain `NOT_REVIEWED`.
+- The separate non-overlap sidecar now contains 9 reviewed one-sided paths; these do not inflate overlap or commit review counts.
