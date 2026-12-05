@@ -1,27 +1,37 @@
 # Qaspa
 
-**Building a fast, scalable proof-of-work blockDAG with post-quantum transaction security and optional privacy.**
+**Building digital cash for the post-quantum era.**
 
-Qaspa builds on [Rusty Kaspa](https://github.com/kaspanet/rusty-kaspa) and its GHOSTDAG foundation. Our goal is to combine parallel block processing and scalable network infrastructure with post-quantum ownership protection and privacy features that users can choose when they need them.
+Kaspa's blockDAG foundation. ML-DSA signatures. Privacy by choice.
 
-The repository already contains substantial implementation across ML-DSA cryptography, transaction scripts and addresses, wallet master accounts and offline delegation, stealth receiving, native/C/WASM integration surfaces, mining infrastructure, and explorer/API/indexing services. Current work brings these components together into an independently configured Qaspa network with reproducible end-to-end verification.
+Qaspa is building a fast, scalable proof-of-work blockDAG on [Rusty Kaspa](https://github.com/kaspanet/rusty-kaspa), bringing together **post-quantum transaction security**, **optional privacy**, and the infrastructure for everyday payments. The goal is straightforward: make digital ownership ready for the post-quantum era, with the speed and usability people expect from digital cash.
 
-[Implemented components](#implemented-components) · [Current work](#current-work-and-pull-requests) · [Research and collaboration](#open-source-research-and-collaboration) · [Build](#installation) · [Services](services/README.md)
+The codebase already spans ML-DSA cryptography, transaction scripts and addresses, wallet authority and offline workflows, stealth receiving, mining, an explorer, and API/indexing services. The next step is to bring these components together into an independently configured Qaspa network with reproducible end-to-end verification.
+
+**Stage:** active development and end-to-end qualification. [Explore the release milestones](#current-work-and-pull-requests).
+
+[Get started](#quick-start) · [Explore the implementation](#implemented-components) · [Follow the roadmap](#current-work-and-pull-requests) · [Build with us](#open-source-research-and-collaboration) · [Services](services/README.md)
+
+## Why post-quantum, why now?
+
+Post-quantum cryptography has reached a practical milestone: [NIST has standardized ML-DSA and recommends beginning the transition to quantum-resistant cryptography](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography). For digital cash, that transition reaches into the systems that authorize spending and protect ownership.
+
+Qaspa focuses on that full journey: from a post-quantum signature to addresses, transaction validation, usable wallets and recovery. We are bringing that work to Kaspa's parallel blockDAG architecture, with optional privacy as a core product goal.
 
 ## Vision
 
-| Priority | What we are building | Engineering foundation |
+| What matters | The Qaspa vision | Engineering foundation |
 | --- | --- | --- |
-| **Speed** | Fast transaction processing and a responsive payment experience | Rusty Kaspa's parallel blockDAG processing and GHOSTDAG ordering |
-| **Scalability** | A network that can grow in throughput while keeping validation and node resource costs measurable | The Rust node, consensus, networking, storage and indexing stack, with Qaspa-specific benchmarking and resource measurements tracked as release work |
-| **Post-quantum security** | Transaction ownership and wallet workflows designed for the post-quantum era | ML-DSA cryptography and existing address/script integration, with full spending and recovery qualification as the next integration milestone |
-| **Optional privacy** | Privacy features available by choice, alongside straightforward transparent use | Existing stealth-address and scanning code, plus the proposed post-quantum one-time receive design in [PR #19](https://github.com/qaspa-org/qaspa/pull/19) |
+| **Built for speed** | Responsive payments powered by parallel block processing | Rusty Kaspa's blockDAG and GHOSTDAG ordering |
+| **Designed to scale** | More throughput with measurable validation and node resource costs | The Rust node, networking, storage and indexing stack; Qaspa-specific benchmarks are part of release work |
+| **Post-quantum ownership** | ML-DSA signatures at the heart of transaction authorization and wallet design | Implemented cryptography and address/script integration; complete spending and recovery flows are the next qualification milestone |
+| **Privacy by choice** | Optional privacy alongside straightforward transparent payments | Existing stealth receiving and scanning; a separate post-quantum one-time receive proposal in [PR #19](https://github.com/qaspa-org/qaspa/pull/19) |
 
 Speed and scalability are architectural priorities, not a published Qaspa throughput result. Post-quantum signatures have different size and verification costs from classical signatures; Qaspa-specific benchmarks and resource limits are part of the release work.
 
 ## Implemented components
 
-The following source implementations are available on the default branch. The node and blockDAG foundation come from Rusty Kaspa; Qaspa adds post-quantum, privacy and integration work on top.
+Explore the stack, from signatures to services. The following implementations are available on the default branch: Rusty Kaspa provides the node and blockDAG foundation, while Qaspa adds post-quantum, privacy and integration work on top.
 
 | Area | Available implementation | Source |
 | --- | --- | --- |
@@ -61,18 +71,18 @@ The optional-privacy policy, supported output types and activation rules must be
 
 ## Open-source research and collaboration
 
-Qaspa welcomes protocol developers, wallet teams, node operators and independent cryptographers. The project offers a concrete codebase for researching how post-quantum signatures affect a proof-of-work blockDAG and its surrounding applications.
+**Help build the next chapter of digital cash.** Qaspa welcomes protocol developers, wallet teams, node operators and independent cryptographers working on post-quantum payments and optional privacy.
 
-Proposed collaboration deliverables include:
+Start with working source components, trace a signature through the stack, benchmark the tradeoffs, or help turn the next milestone into a reproducible result. There are concrete opportunities across the protocol, wallets and applications:
 
-- **Reusable cryptographic integration:** ML-DSA bindings, test vectors and transaction-validation compatibility tests.
-- **Wallet and migration engineering:** explicit key-management and recovery contracts, network-bound signing, and reproducible payment/recovery scenarios.
-- **Performance and verification:** measured signature, transaction-size and validation costs, documented resource limits and independently repeatable tests.
-- **Controlled pilots:** a local network with observable node, mining, indexing, API and wallet behavior, supported by acceptance criteria and published results.
+- **Build reusable PQ tooling:** ML-DSA bindings, test vectors and transaction-validation compatibility tests.
+- **Make post-quantum wallets usable:** clear key-management and recovery contracts, network-bound signing, and reproducible payment/recovery scenarios.
+- **Measure real performance:** signature, transaction-size and validation costs, documented resource limits and independently repeatable tests.
+- **Bring the stack together:** controlled local-network pilots covering nodes, mining, indexing, APIs and wallets, with acceptance criteria and published results.
 
 These proposed outputs overlap with the open-source research, migration-tooling and pilot areas described in [Binance's Post-Quantum Support Program announcement of 5 December 2026](https://www.binance.com/en/square/post/395537984563408). Qaspa is independently maintained; this reference describes thematic alignment, not confirmed eligibility or support. Any funding or partnership will be announced explicitly.
 
-Collaboration proposals should identify the component, deliverable, acceptance criteria, schedule and budget. Contribute through a [Qaspa pull request](https://github.com/qaspa-org/qaspa/pulls), or discuss a specific workstream in its existing PR.
+**Ready to contribute?** [Run the code](#quick-start), [explore an active workstream](#current-work-and-pull-requests), or [open a pull request](https://github.com/qaspa-org/qaspa/pulls). For research and funded collaboration proposals, identify the component, deliverable, acceptance criteria, schedule and budget.
 
 ## Repository map
 
