@@ -34,6 +34,19 @@ This matrix distinguishes default-branch implementation, draft proposals and unv
 | Release/fair launch | B; preserve/requalify in A | Local testnet scripts and service deployment source | Missing | Reproducible artifacts, fresh genesis, supply audit, ASIC rehearsal, runbook and monitoring |
 | First A over released B binaries | Shared contract in B; full upgrade proof before A | [Compatibility contract](UPGRADE_COMPATIBILITY.md) is planned; released-B fixture and a qualified A implementation are not supplied | Missing | Preserve existing funds/keys and declared history coverage; unchanged B nodes accept/relay/mine A transactions; compatible backup/migration with no mandatory sweep/reindex. Changed consensus/relay features are separate future scope |
 
+## Additional critical behavior within the existing packages
+
+These rows refine wallet/service requirements; they are not implemented features or extra packages. See [risks](RISK_REGISTER.md) and [team handoffs](TEAM_EXECUTION.md).
+
+| Behavior | Current evidence boundary | Status | Required closure |
+|---|---|---|---|
+| Transaction identity/witness and contextual validation | Pinned source inspection in [Phase 0](phases/PHASE_0_PROTOCOL_FREEZE.md); final B qualification absent | Unverified | UC-13, authoritative prevouts/context and cached/fresh agreement; B03/B04/B11 |
+| Pending-send persistence and ambiguous retry | Wallet transaction/storage integration points in [Phase 1](phases/PHASE_1_PQ_WALLET.md); no full B fault/retry evidence | Unverified | Original signed bytes before broadcast, cancellation ordering, no automatic duplicate payment; B07/B08 |
+| Coverage identity and restore limits | Shared covered inventory remains planned | Missing | Exact verified key set, one allocator, acknowledgement loss, keys-versus-journal coverage; B08/A02–A04 |
+| Index checkpoint, derived views and endpoint continuity | Pinned processor/commit/readiness observations in [Phase 3](phases/PHASE_3_SERVICES_RELEASE.md) | Partial | Backfill/live/cursor consistency, quiet-tail/reference recovery, trusted endpoint and common checkpoint; B12–B14 |
+| Durable invoice retry and receipt accounting | First A implementation remains planned | Missing | Same current-scope request returns same bytes; changed terms conflict; uncertain keys retained; receipts/reorg/spends reconciled; A02/A04–A06 |
+| Public-chain recovery and release provenance | Release/upgrade runbooks remain planned | Missing | Qualify candidate then publish same artifacts; A uses released B; recovery preserves keys/identity/history; B15/A10 |
+
 ## PR responsibility boundaries
 
 | PR | Role | What it does not prove |

@@ -28,6 +28,8 @@ The source-inspection baseline for this plan is `master` at **`66aef64f3830a4b5b
 | [VM execution][src-vm] currently returns success for versions above its known script-version maximum; [classification][src-class] labels unknown versions nonstandard | Define and enforce rejection of unsupported spendable versions for the new Qaspa policy. Mempool rejection alone does not establish that property |
 | [Address parsing][src-address] accepts `qaspa*` as aliases for inherited prefixes; [the current codec][src-codec] uses an eight-symbol checksum | Independent network binding and the accepted Bech32m encoding require deliberate implementation and compatibility vectors |
 | [RPC messages][src-rpc] expose inherited network identifiers | Exact immutable chain identity and genesis verification must be part of the B client contract; a friendly network label is insufficient |
+| [Transaction hashing][src-tx-hash] distinguishes transaction ID from full hash; [transaction objects][src-tx] cache their ID | Freeze which fields each identifier covers and preserve correct finalization. A transaction ID is not evidence that its current witness was verified |
+| [UTXO-context validation][src-utxo] separates script verification from maturity, amounts, contextual mass and sequence checks, with explicit skip flags | Reusing a previous result requires a defined dependency/lifetime contract; a prior signature result does not establish current spendability |
 
 ## 3. Invariants carried across the release boundary
 
@@ -45,6 +47,7 @@ The source-inspection baseline for this plan is `master` at **`66aef64f3830a4b5b
 | UC-10 | Unknown versions and unsupported networks do not silently select another contract | Negative parser, wallet, consensus and service qualification under the specified policy |
 | UC-11 | Existing normal payment and reward behavior remains available after A | Mixed B/A wallet scenarios, reward maturity and post-upgrade ordinary payment tests |
 | UC-12 | New privacy claims apply prospectively and conditionally | Product text and tests cover reuse, public invoice disclosure, public transaction edges and common-input linkage |
+| UC-13 | Transaction ID, full-hash and witness interpretation remain the released B rules | Fixed serialization/identifier vectors and randomized-signing cases agree across node, wallet and services; retries do not create duplicate accounting |
 
 Preserving funds does not mean accepting every historical development-network experiment in the public B network. B starts from the accepted fresh genesis. Before launch, classify the existing classical, generic-script and legacy ML-DSA code paths explicitly; unsupported legacy outputs must not enter B's monetary state. Once B is released, its valid UTXOs are part of the compatibility obligation.
 
@@ -75,20 +78,49 @@ The current PR #19 candidate is a key-hash output of 37 bytes with a witness of 
 | Output | Exact bytes, version/template, canonical classifier and allowed use in rewards | Ordinary B and invoice A payments remain indistinguishable by output semantics |
 | Address | Checksum algorithm, HRP, version/suite mapping, payload layout, size and canonical case/padding rules | An A destination can be supplied to a B sender as an ordinary supported address |
 | Witness | Ordered items, encoding/push rules, signature type byte and exact limits | B nodes validate A spends without new policy |
-| Signing | Transaction/input fields, chain/suite/version binding, domain tag, ML-DSA context and accepted sighash modes | A wallet does not introduce a different verifier |
+| Signing | Transaction/input fields, chain/suite/version binding, domain tag, ML-DSA context, accepted sighash modes and deterministic verification | A wallet does not introduce a different verifier |
 | Resource policy | Consensus and relay bounds, mass, sigop accounting, dust and fee estimation rules | Larger invoice-related transactions are not used to smuggle in a new relay profile |
 | Consensus eligibility | Allowed spendable templates and explicit unsupported/unspendable cases | All spendable B funds meet the selected PQ policy |
 | Serialization identifiers | Transaction, script, address, RPC and wallet enum mappings | Prevent native/WASM/service disagreement or accidental database reinterpretation |
+| Transaction identity | Transaction-ID/full-hash field coverage, witness treatment, finalization and retry/accounting rules | Hedged signatures do not silently change payment identity or verification assumptions |
 
 The planned normative artifact is `docs/protocol/PQ_PAYMENT_V1.md`; the planned shared corpus is `testing/fixtures/pq_payment_v1.json`, with a small schema/README. These are implementation deliverables, not files claimed to exist in this documentation change. Keep one authority for each rule and derive consumers/fixtures from it. Tests must independently check the resulting behavior; generating expected values with the same unchecked implementation is not independent evidence.
 
 ### 4.3 Strict-PQ enforcement boundaries
 
-The allowlist must cover output creation, validation of spent UTXOs, reward payload parsing, construction of accepted reward outputs and full block acceptance. It must account for inherited direct-P2PK ML-DSA, Schnorr/ECDSA, generic ScriptHash, classical stealth, arbitrary scripts and unsupported versions. A generic script-hash commitment alone does not constrain the redeem script to PQ authorization.
+The allowlist must cover output creation, validation of spent UTXOs, reward payload parsing, construction of accepted reward outputs and full block acceptance. It must account for inherited direct-P2PK ML-DSA, Schnorr/ECDSA, generic ScriptHash, classical stealth, arbitrary scripts and unsupported versions. A generic script-hash commitment alone does not constrain the redeem script to PQ authorization. Write the rule in terms of actual output and authorization semantics, not a UI label or whether its amount happens to be positive.
+
+| Record or path | B policy to make concrete in Phase 0 | Boundary that must agree |
+|---|---|---|
+| Ordinary spendable output, including payment, change and any allowed zero-value output | Only the frozen shared compact PQ contract | Creation, populated-input validation, script execution and block acceptance |
+| Miner payout destination and every accepted BlockDAG reward output | Same contract; normal reward amount/maturity rules still apply | Miner payload parser, reward construction and consensus acceptance |
+| Inherited classical, generic-script and legacy ML-DSA path | Excluded from B spendable monetary eligibility; any retained development profile is explicit and separate | Production profile cannot inherit a development default or relay-only exemption |
+| Genesis metadata/coinbase record that creates no output | Exact reproducible no-premine genesis construction, with no spendable allocation hidden in an exception | Genesis generation and initial-state/supply checks |
+| Optional provably unspendable data output | Excluded unless an actual B requirement is recorded; any inclusion needs exact encoding and value/supply treatment | Transaction and block validation; no general arbitrary-script exception |
+| Unknown version or ambiguous template | Rejected as spendable monetary semantics | Consensus as well as wallet/relay parsing |
+
+The [inspected genesis builder][src-genesis] constructs a coinbase record with no inputs or outputs and a payload. This is evidence that genesis metadata and a spendable reward destination are different objects, not permission to bypass the new policy for arbitrary coinbase outputs. The final fresh genesis must retain the accepted no-premine property and explicitly account for its initial state.
 
 Use one explicit policy definition consumed at the appropriate consensus boundaries. [The isolation validator][src-isolation] warns that activation-dependent checks belong in header-context validation; do not make a cached context-free result depend invisibly on DAA score. B's fresh-genesis policy and any retained development-network policy must be distinguishable. A developer override cannot be an implicit mainnet fallback.
 
 If provably unspendable data outputs are retained, specify their exact permitted behavior and value/supply handling. They must not create a second arbitrary spend path. If no B use case needs them, exclude them from B rather than introducing a general data-output framework. The first A invoice flow does not need one.
+
+### 4.4 Validation context, populated inputs and reused results
+
+The protocol handoff must say which facts a check consumes and where they come from. Implement this through the existing validation layers; do not add a separate validation engine.
+
+| Boundary | Required input and invariant | Reuse/revalidation rule |
+|---|---|---|
+| Context-free transaction validation | Canonical transaction bytes and fixed rules of the selected network profile | A cached result must not silently depend on a changing DAA score or activation state |
+| Header/acceptance context | Correct candidate-block or virtual context for finality and any applicable contextual rule | Re-evaluate when relevant context changes; do not put a future activation condition in a context-free cache |
+| Populated-input validation | Actual referenced UTXO entries from the node's applicable consensus state, including script, amount, coinbase status and DAA information | Missing/spent inputs, changed accepted state, maturity and sequence eligibility must be resolved before acceptance; wallet annotations are not authoritative UTXOs |
+| Cryptographic verification | Canonical key, signature, signing message, suite and fixed context for that input | Reuse only for identical verification inputs under the same rules. A transaction ID alone is insufficient |
+| Relay and block-template selection | Actual supported input class, complete required prevout data, applicable fee/resource policy and admissibility | Reconcile after missing-input resolution or relevant state/policy changes; an earlier relay result is not permanent mining eligibility |
+| Wallet signing | Consistent transaction draft and populated-prevout snapshot, with confirmed destinations, amounts, fee and chain | Material draft changes return through estimation/confirmation/signing as required; do not reuse stale preimages or a cached ID after changing covered fields |
+
+[The UTXO validator][src-utxo] distinguishes `Full`, `SkipScriptChecks` and `SkipMassCheck`. Phase 0 must trace their callers at the selected implementation baseline and document the conditions justifying each optimization. This is not a claim that the existing call sites are incorrect; the new PQ checks must remain sound through them. Reorg/acceptance changes can invalidate spendability without changing a signature's mathematical validity.
+
+[Sighash reused values][src-sighash] cache transaction-derived subhashes, and [the transaction type][src-tx] caches its ID. Bind their lifetime to the immutable transaction data they actually cover and recompute affected values after mutation. Do not add Chain ID to an unrelated partial-hash cache merely as decoration; ensure the final signed message binds it and no complete verification result crosses incompatible contracts. The inspected [ML-DSA VM path][src-vm] verifies directly, while the existing signature-cache type holds classical key/signature types. A new PQ signature cache is optional performance work only if measurements justify it, with an explicit bounded key/value contract and equivalent cached/fresh results.
 
 ## 5. Address, parser and signing compatibility
 
@@ -100,7 +132,7 @@ The accepted address direction is a compact Bech32m destination with invoice met
 
 Phase 0 must produce one consistent combination. If the reviewed 32-byte commitment meets the chosen security target, preserve the accepted compact encoding and freeze the exact payload/version mapping. If the review requires a larger commitment, resolve the concrete address-format/security tradeoff before genesis; do not quietly extend the maximum, call an incompatible codec standard Bech32m, or hash/truncate the commitment again without analysis.
 
-An exact configured HRP-to-network mapping can keep the raw address compact. It is a configuration binding, **not cryptographic chain authentication**. The wallet must also verify the intended Chain ID/genesis through its configured trust model, and the signed preimage must contain the immutable Chain ID. An ambiguous HRP, unsupported custom network or conflicting mapping fails closed. A custom network cannot silently inherit the production identity because its display prefix matches.
+An exact configured HRP-to-network mapping can keep the raw address compact. It is a configuration binding, **not cryptographic chain authentication**. The wallet must also verify the intended Chain ID/genesis through its configured trust model, and the signed preimage must contain the immutable Chain ID. The expected identity comes from the selected trusted release/configuration; it must not be learned by automatically accepting whichever identity the connected RPC advertises. An ambiguous HRP, unsupported custom network or conflicting mapping fails closed. A custom network cannot silently inherit the production identity because its display prefix matches. This needs an explicit configuration check, not a new identity-discovery service or PKI.
 
 The generic Bech32m codec specification does not imply that Qaspa adopts Bitcoin's SegWit witness-program semantics. Qaspa's application payload, supported versions and output mapping require their own explicit contract.
 
@@ -121,6 +153,14 @@ If offline signing or [PSKT][src-pskt] is enabled for B, its transaction bundle 
 Use the same consensus signer/serializer contract in normal and offline flows. Unknown fields that affect authorization or meaning cannot be ignored. Define the treatment of unknown optional display metadata separately. No alternate empty-context or classical signing fallback is permitted because a device cannot support the final suite.
 
 Hardware-wallet and airgap UI support are optional unless included in the selected B release profile. If unsupported, say so before a user moves funds or starts signing. Do not expand B into a new hardware integration project solely to reserve future compatibility. A supported signer must pass the actual suite/size/context vectors; generic device or PSKT support is not evidence of PQ support.
+
+### 5.4 Deterministic verification and transaction identity
+
+Production hedged signing uses approved randomness; consensus verification must be deterministic for the same public inputs on every supported target. A verifier must not depend on wallet RNG availability, local clock, invoice status or a service response. Freeze the exact accepted sighash modes for the B verifier and the smaller set, if any, that the B wallet produces. Each accepted mode needs its own binding definition and vectors. Add no extra mode solely to anticipate a future application.
+
+At the inspected baseline, [non-coinbase transaction ID][src-tx-hash] excludes signature-script bytes, sigop counts and the mass commitment, while full transaction hashing includes the applicable serialized fields. Coinbase handling is defined separately. Phase 0 must reconcile and freeze this behavior against the selected upstream baseline rather than redesign identity as an incidental PQ change. The first A release preserves the resulting B rules.
+
+Consequently, two valid hedged signatures over an otherwise unchanged payment may produce different witness/full-hash bytes while retaining its non-coinbase transaction ID. Verify each actual witness, track accepted effects by the canonical transaction/outpoint rules, and reconcile an uncertain broadcast before creating another payment. Fixed identifier fixtures, valid randomized-signing cases and cached-versus-fresh verification agreement belong to qualification. Byte-identical live signatures are not a success condition.
 
 ## 6. Wallet data and backup migration
 
@@ -174,7 +214,9 @@ Do not silently roll back to a pre-upgrade wallet after A has issued new keys: t
 | Existing B indexer/API/explorer + A output | Same output class, amount and acceptance state; no mandatory historical reinterpretation | Node/DB/API/browser agreement without a new output decoder |
 | A invoice-aware service + B network | Private invoice state supplements ordinary transaction data | No public ownership/label leakage in ordinary explorer responses |
 | B-format backup + A software | Recovers the contained B key inventory | Clean-directory restore and spend |
-| A-format backup + supported A software | Recovers B and newly issued A keys | Restore, rescan, reorg and spend for both populations |
+| A-format backup + supported A software | Recovers the B/A keys actually included in its verified coverage | Restore, rescan, reorg and spend for the covered populations; later keys and missing journals remain explicitly outside coverage |
+
+A backup's format version does not prove that it contains every later key, invoice record or outgoing transaction journal. Verify its actual key-set/chain/suite contents and report funds-key coverage separately from metadata and pending-operation coverage.
 
 A B sender need not understand the new invoice envelope to pay its ordinary destination. The receiving wallet can provide a compatible address-only form when the exact network is unambiguous. Optional invoice amount and expiry are not magically enforced by such a sender; the UI must make this limitation visible. If address-only network binding is ambiguous, do not offer that fallback.
 
@@ -184,7 +226,7 @@ Existing explorers should not need private invoice labels, recipient names or se
 
 ### UC-Q1 — Preserve the released B test deployment
 
-Record the exact B node, wallet and miner/bridge artifacts and checksums, network profile, genesis, Chain ID, normal policy, launch flags and relevant database versions. Use a dedicated populated qualification network with test keys and test funds. Its history must predate the A software under test. Rebuilding B with A source changes or starting a new genesis cannot demonstrate this upgrade.
+Record the exact B node, wallet, miner/bridge and participating indexer/API artifacts and checksums, network profile, genesis, Chain ID, normal policy, launch flags and relevant database versions. Use a dedicated populated qualification network with test keys and test funds. Its history must predate the A software under test. Rebuilding B with A source changes or starting a new genesis cannot demonstrate this upgrade.
 
 ### UC-Q2 — Populate representative B state
 
@@ -199,6 +241,8 @@ Install A software against the existing wallet and B network. Verify identity be
 Allocate unused recovery-covered independent keys for invoices, persist issuance state, export private invoices and pay them. The unchanged B nodes must admit and relay the payments and later spends under ordinary policy. Mine them with the B mining stack, verify accepted UTXOs, then repeat with change/multiple inputs, restart and controlled reorg. Include an ordinary B sender paying the extracted destination and an A sender paying an ordinary B address.
 
 Do not compare freshly randomized signatures for byte equality. Compare the canonical field/serialization rules and preimage bytes for fixed fixtures, and verify that each valid signature is accepted by the B verifier. Test-only known-answer signatures can have fixed expected bytes; production hedged signing must retain its approved randomness behavior.
+
+Check that transaction ID/full-hash handling and duplicate-event accounting follow the same B rules. Compare fresh validation with every actually used optimized path. After the controlled acceptance/reorg change, reconcile UTXOs and re-evaluate relevant maturity, finality, sequence and admission conditions; a successful earlier signature check must not be presented as proof of current spendability. These are defensive scenarios against the frozen contract, not a request to construct exploitation payloads.
 
 ### UC-Q5 — Verify recovery boundaries
 
@@ -216,18 +260,36 @@ The first A release passes only after the unchanged-node requirement and applica
 
 ## 9. Failure and rollback behavior
 
+### 9.1 The public-funds boundary
+
+| Lifecycle state | What may change | Required boundary |
+|---|---|---|
+| Private implementation/qualification network with disposable test funds | Contract candidates and generated genesis may change while closing evidence | Record a new candidate/profile, invalidate affected results and identify any reset; do not claim a reset demonstrated an in-place upgrade |
+| Explicitly resettable demonstration testnet | Only resets allowed by its published test-fund/reset policy | A new network instance has an explicit identity/profile; retained clients must not silently sign under an old instance's assumptions |
+| Public B monetary network | Compatible fixes and normal software deployment under the released contract | Its genesis, Chain ID, asset history and valid UTXOs are no longer disposable. Replacing them is a separate network/protocol decision, not rollback |
+| First A on released B | Invoice application behavior and necessary compatible wallet/service updates | No alteration of B consensus or normal relay rules; old B binaries remain the compatibility witness |
+
+Once public B funds exist, an implementation defect does not authorize erasing accepted monetary state, repurposing its Chain ID, restoring an old node database as the canonical chain, or treating a new genesis as the same asset. A compatible repair should preserve those obligations. A defect that genuinely requires changed consensus enters a separately reviewed protocol-upgrade process with explicit old-node, activation and funds implications; this plan does not prebuild that process or count it as first A.
+
+An operator may disable a faulty wallet feature or stop issuing new destinations while preserving access to existing keys. Such an action does not recall already distributed invoices or revoke their valid destinations, and it does not guarantee control of the rest of the network. Keep observing/reconciling valid payments, including late ones, during recovery.
+
+### 9.2 Local failure handling
+
 | Failure | Immediate safe behavior | What may be retried |
 |---|---|---|
 | Incorrect node/chain identity | Stop signing and invoice export for that connection | Reconnect to an explicitly configured matching network |
 | Interrupted schema migration | Open verified original or completed new wallet state; retain diagnostics | Idempotent migration after integrity check |
 | New key saved locally but recovery copy not confirmed | Keep it unavailable for exposure/change/reward/invoice use; retain existing keys and report actual coverage | Backup completion without generating a replacement key accidentally |
 | Covered unused inventory exhausted | Block new key allocation and sends needing uncovered change; retain existing ownership and monitoring | Verified batch refill, then the original requested operation |
-| Invoice sent twice | Surface reuse; continue tracking all valid UTXOs under that key | A new invoice for a new logical payment, without deleting the reused key |
-| Payment broadcast result uncertain | Reconcile transaction/outpoints before another payment | Idempotent resend of the same intent under the wallet's transaction rules |
+| Same committed invoice exported again for the same request | Return the same persisted invoice bytes and current local status; an export retry is not inherently another payment or destination-reuse event | Retry the original export without allocating a new key or changing terms |
+| Destination reused for another request or receives repeated payments | Surface the actual reuse/privacy consequence; continue tracking every valid UTXO under that key | A fresh invoice for a new logical request, without deleting the earlier key or its receipts |
+| Payment broadcast result uncertain | Reconcile the original persisted transaction identity/outpoints and preserve its signed bytes and reservations | Reconcile or rebroadcast those original bytes when appropriate; never automatically rebuild or re-sign the intent as another payment |
 | A application bug after keys were issued | Preserve current encrypted keys and disable the affected feature | Repair or recovery using a copy containing all issued keys |
 | A needs different transaction semantics | Keep B operational; remove that change from first A | Separately reviewed future protocol proposal |
 
 Rollback is a recovery procedure, not permission to erase newer key state. Changes to keys, balances and accepted history require explicit test accounting and cannot be hidden by reinstalling a clean wallet.
+
+If restoration recovered keys but not the later outgoing transaction journal, report that limitation. Do not reconstruct or resubmit a missing payment intent from guesses. A different transaction requires a fresh explicit confirmation with the unresolved earlier submission disclosed, following the shared wallet procedure.
 
 ## 10. Meaningful architecture alternatives
 
@@ -249,6 +311,10 @@ Before A implementation expands beyond the minimal invoice workflow, demonstrate
 
 The handoff records the canonical spec/corpus revision, owning implementation phase, exact source baseline, accepted choices and remaining evidence. Merge and public-launch decisions follow the established repository/product process.
 
+For each shared-contract change before B release, use [Phase 0's change-impact rules](phases/PHASE_0_PROTOCOL_FREEZE.md#8-contract-change-and-requalification-rules): name the changed fields, affected consumers and evidence to repeat. A review or PASS attached to another contract revision does not transfer automatically. After public B release, a changed authorization, address interpretation, witness grammar or relay requirement cannot be relabelled a compatible first A improvement.
+
+The receiving owner acknowledges the actual spec/corpus revision and unresolved measurement entries, implements only the settled slice, and returns reproducible results against that revision. This is a small handoff record in existing PR/spec evidence, not a new coordination service. Detailed parallel ownership belongs to the [team execution plan](TEAM_EXECUTION.md); release outcomes remain in the [qualification matrix](QUALIFICATION_PLAN.md).
+
 [src-spec]: https://github.com/qaspa-org/qaspa/blob/3696ea1683149d370ec1a84a90e84235a77f0592/docs/plans/PQ_STEALTH_RECEIVE_V1.md
 [src-standard]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/crypto/txscript/src/standard.rs
 [src-params]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/config/params.rs
@@ -263,5 +329,9 @@ The handoff records the canonical spec/corpus revision, owning implementation ph
 [src-rpc]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/rpc/core/src/model/message.rs
 [src-storage]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/wallet/core/src/storage/mod.rs
 [src-pskt]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/wallet/pskt/src/lib.rs
+[src-tx-hash]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/hashing/tx.rs
+[src-tx]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/tx.rs
+[src-utxo]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/src/processes/transaction_validator/tx_validation_in_utxo_context.rs
+[src-genesis]: https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/config/genesis.rs
 [src-bip173]: https://bips.dev/173/
 [src-bip350]: https://bips.dev/350/

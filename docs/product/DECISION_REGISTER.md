@@ -4,6 +4,8 @@
 
 **Parent:** [Execution map](README.md). Accepted alternatives remain in [OPEN_DECISIONS.md](OPEN_DECISIONS.md). The enforceable B-to-A design boundary is in [UPGRADE_COMPATIBILITY.md](UPGRADE_COMPATIBILITY.md).
 
+[Team execution](TEAM_EXECUTION.md) assigns shared-file ownership and H0–H7 handoffs. [Risk controls](RISK_REGISTER.md) map these decisions to failure behavior and qualification. The 16 D-items remain exact closure obligations, not additional product scope.
+
 ## 1. Decisions already accepted
 
 On 5 December 2026 the owner accepted transparent PQ payments first (Stage B), receiver unlinkability later (Stage A), the other recommended engineering directions with their existing evidence conditions, and the requirement to build the common compact payment/reward format into B.
@@ -45,6 +47,8 @@ The exact shared contract should be consolidated into one **planned new** file, 
 
 **Closure:** A reproducible baseline manifest plus an explicit dependency map. Completing every unrelated upstream migration is not a prerequisite for B product work.
 
+Each handoff identifies the contract/corpus revision and exact producer artifact, not only a branch name. Apply Phase 0's change-impact table when that input changes; keep unaffected work moving. A candidate release is qualified before publication; record release references when that same artifact set becomes the actual B baseline consumed by A.
+
 **Responsible:** Integration owner with protocol/wallet/service owners. **Timing:** P0, repeated when a relevant source baseline changes.
 
 ### D02 — Chain identity, genesis and address network binding
@@ -52,6 +56,8 @@ The exact shared contract should be consolidated into one **planned new** file, 
 **Direction:** Explicit immutable Chain ID plus an independent reproducible genesis, with fresh allocation rules and no premine.
 
 Define the Chain ID construction and how genesis commits to it without circular hashing. Define distinct chain identity for each supported network instance, which identifiers appear in signed messages, how RPC/P2P expose or validate them, and which local configuration identifies the expected genesis.
+
+Concrete qualification networks can be instantiated from the settled construction before final production genesis values exist. Pin those actual test values and overrides; never present them as production qualification. Compare remote identity with trusted expected configuration on startup and endpoint change; discovering an identity from RPC does not authorize trusting it.
 
 Define the exact address HRP/namespace-to-network mapping together with D03. A displayed Qaspa name or inherited Kaspa alias is insufficient. Wallets and offline signers must know the expected chain contract; online signers also verify the node's identity and application readiness. Reject ambiguous or unsupported custom-network mappings instead of silently selecting a generic devnet.
 
@@ -87,6 +93,8 @@ Specify permitted output/script versions and templates, the actual verifier, and
 
 Unknown semantics must not create spendable value without the required authorization. Retaining upstream files or legacy tests does not require enabling their monetary paths in Qaspa B.
 
+Distinguish the exact no-output/no-premine genesis metadata record from spendable reward outputs. Optional nonspendable data-output features are not required merely to describe that existing distinction. Locate context-free checks separately from populated-prevout, maturity/amount/acceptance and cryptographic checks. Existing skip/cache paths require explicit valid prerequisites and revalidation boundaries; no new cache framework is required.
+
 Invoice identifiers, expiry, customer identity and issuance status remain outside the on-chain output. No invoice-only output type is needed for A.
 
 **Closure:** Supported-type table, complete consensus boundary review and defensive positive/negative vectors proving the selected authorization policy. No new opcode byte is assigned by this plan.
@@ -96,6 +104,8 @@ Invoice identifiers, expiry, customer identity and issuance status remain outsid
 **Direction:** The accepted ML-DSA-44 candidate, chain-bound versioned signing preimage, fixed non-empty context, hedged signing and an explicitly qualified randomness profile.
 
 Freeze exact serialization/domain/context and sighash behavior, including every mode exposed by a supported signer. Keep secret-key generation/signing policy separate from deterministic consensus verification. Confirm the chosen library API on every supported target; a version bump or a seed-buffer length is not assurance evidence.
+
+Freeze transaction ID, full hash, witness and finalization/recalculation behavior with the preimage. Hedged signature bytes may differ; deterministic verifier decisions remain mandatory. A transaction identifier alone does not prove equivalent signature-validation inputs. The exact implemented relationship is part of UC-13 and the common corpus.
 
 Resolve the dependency migration, current upstream advisories/errata, test vectors, key-copy/zeroization behavior and platform RNG qualification. Record the security claim actually supported. A fallback requiring reduced assurance is a concrete claim change; it cannot silently retain the higher claim.
 
@@ -133,6 +143,8 @@ Freeze stable account/key/chain/suite/output identifiers. Keep ownership indepen
 
 Specify atomic durable writes, fsync/replace behavior per supported platform, single-writer/concurrency rules, interruption recovery, encryption/authentication and schema version handling. Local durable storage and a recoverable independent backup are different properties.
 
+The same writer boundary includes background receive/change/reward allocation, signing/submission and later invoice reservations. Before first broadcast, persist original signed bytes, contract-defined identity, payment intent, inputs/change and pending state. Serialize cancellation with first submission. An ambiguous timeout never authorizes a replacement payment or automatic reservation recycling; reconcile the original transaction through its actual state.
+
 Use an explicit small migration for a real schema change. Avoid a migration framework, plugin registry or separate wallet database solely for A. A change that requires no schema migration should not manufacture one.
 
 **Closure:** Fault/interruption evidence, reopen and clean-machine restore, stable key ownership, and a documented safe path for unsupported older software.
@@ -147,6 +159,8 @@ Verify backup contents through the existing export/import path and record the de
 
 Use a small backed-up batch for B and A instead of manual backup after each payment. A key may be exposed only after satisfying local durability and the declared backup-coverage policy. This includes a fresh change key allocated during an ordinary B send and a miner's reward destination. Define exhaustion, failed backup, interrupted allocation and retry behavior. On exhaustion, stop new-key exposure and transactions requiring uncovered change; existing keys/funds remain owned and recoverable. Do not silently reuse a destination or weaken coverage to continue.
 
+Bind coverage to the exact immutable key set, chain/suite interpretation and verified recovered contents. Reconcile a lost export acknowledgement against that identity. A transport/file-write success alone does not prove the right keys are recoverable. Intentionally configured repeated mining rewards may use one already covered payout address; the plan does not require a fresh key or backup for every block. Fresh destination allocation still uses the shared boundary.
+
 A restored snapshot can have keys but stale issuance metadata. Retain and scan those keys, including keys for invoices that have not yet been paid. Do not infer from zero chain activity that a key is safe to reuse for a new invoice. Retiring a restored batch from new issuance is a small, understandable alternative to distributed multi-device reservation.
 
 **Closure:** Verify a B backup, use newly exposed receive/change/reward keys from its covered inventory, lose local wallet state, restore and spend all expected funds. Add crash/stale-journal scenarios with no automatic reissue from uncertain inventory and recoverability of late payments. State explicit limits for simultaneous cloned wallets. A can consume already-covered unexposed B inventory; a newer backup is needed only for keys/metadata not already covered.
@@ -156,6 +170,8 @@ A restored snapshot can have keys but stale issuance metadata. Retain and scan t
 Define what information is needed to rediscover B and A funds, how scans resume, and what happens if a serving node/indexer is pruned, incomplete or unavailable. Balance discovery and full transaction history are separate capabilities.
 
 A checkpoint must bind chain identity and have a documented completeness boundary. A service starting from a recent tip cannot silently claim history from genesis. A restored wallet must not mark a partial scan complete or permanently miss a late invoice payment.
+
+Bind scan/subscription handoff to a stated observation point and reconcile the boundary without missing late outputs. On endpoint change, recheck trusted chain identity and resume/history capability. Funds keys, invoice metadata and outgoing transaction journals have separate coverage: a key-only stale backup can recover owned funds but cannot reconstruct a lost pending intent or prove an unobserved transaction never propagated. Never automatically recreate such sends.
 
 **Closure:** Clean rescan against the supported data source, interrupted/restarted scans, reorg reconciliation and an actionable incomplete-history result.
 
@@ -167,11 +183,15 @@ Use exact integer atomic amounts or a canonical representation that survives lan
 
 All exposed paths must agree: node RPC, native/WASM client, indexer, API, socket and browser. Optional/offline clients must have an explicit support boundary; an unimplemented bridge method is not a qualified surface.
 
+Specify complete supported ranges and overflow/rejection behavior through SQL and external representations. Compare accounting at a common checkpoint and expose lag/unavailable state. Present historical accepted receipts separately from current UTXOs/spendable balance; spending a received output does not erase its receipt history.
+
 **Closure:** Shared fixtures, live application-level identity checks, exact amount round trips and consistent accepted/reverted transaction state.
 
 ### D12 — Indexing, storage changes and events
 
 Specify complete initial ingestion, restart cursor, idempotence, acceptance/reorg updates and late/replayed notification handling. Record whether an index is complete from genesis or a declared checkpoint. Validate both the database and what the browser actually presents.
+
+Define the backfill/live cutover, durable effects/checkpoint boundary and progress of required derived views. Test a quiet final batch, missing referenced outputs, interruption/replay and consistent backup/restore. Publish readiness only for the range/views actually complete. Existing database transactions, entity keys and bounded catch-up are sufficient; no new event platform is required.
 
 Changing wallet invoice metadata does not itself require changing the public chain schema, storing customer/invoice identifiers in the explorer or rebuilding the entire index. Add fields or migrations only for a demonstrated service need. Rollout must protect old data and make unsupported downgrade explicit.
 
@@ -189,6 +209,8 @@ Keep implementation qualification separate from operational authorization:
 
 Planning and local development can continue before the launch venue/budget/date is chosen. A missing ASIC result is recorded as missing hardware qualification, not hidden by a software-miner PASS. Test-only parameters never silently become mainnet parameters.
 
+Distinguish disposable local networks and explicitly resettable demonstrations from public monetary history. Once public B funds exist, recovery preserves genesis/identity/old-output rules and history. A software rollback is not a genesis reset; disabling first A must retain all issued keys, pending sends and late-payment monitoring.
+
 **Closure:** Profile-specific manifest, actual qualification evidence and, for external launch, a reviewable deployment/release decision.
 
 ## 4. Decisions before A, with no additional B dependency
@@ -201,11 +223,15 @@ Define partial, excess, late, duplicate and repeated payments; whether an amount
 
 Use a trusted delivery channel or user verification for the recipient association. The output commitment alone does not authenticate who sent an invoice.
 
+No automatic refund follows an excess/duplicate/late payment. A refund is a separate user-confirmed payment to a separately verified destination; input addresses do not authenticate a refund recipient. Do not add a refund engine or new authenticated identity scheme to satisfy this boundary.
+
 **Closure:** P4 envelope vectors and sender/recipient E2E, bounded parsing and no new consensus/relay semantics.
 
 ### D15 — Invoice lifecycle and privacy behavior
 
 Specify durable issuance and retry identity, payment detection, reorg transitions and retention of keys after payment/expiry. Avoid treating an invoice as cryptographically unusable after a wallet label changes.
+
+Commit canonical invoice bytes, immutable terms and retry mapping before outward publication. Same retry identity/terms return the same persisted invoice; changed terms conflict. Cancellation, lost acknowledgement or uncertain publication never make a potentially disclosed destination fresh again. After stale restoration, use a small explicit local retry scope and report missing journal guarantees; no distributed idempotency service is required.
 
 Define fresh-change behavior and coin selection that preserves useful key labels without building an anonymity engine. Explain links created by co-spending, old-to-new transfers, public invoices, service queries, timing and amount correlation. No retroactive anonymity or confidential-amount claim.
 

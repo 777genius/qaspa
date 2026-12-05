@@ -14,6 +14,8 @@
 | [B-to-A compatibility](UPGRADE_COMPATIBILITY.md) | Shared invariants, immutable B behavior, component compatibility and minimal A migration |
 | [Accepted alternatives](OPEN_DECISIONS.md) | Scored options and already accepted engineering direction |
 | [Decision register](DECISION_REGISTER.md) | Exact remaining definitions, closure evidence and implementation versus qualification boundaries |
+| [Team execution and parallel work](TEAM_EXECUTION.md) | C/W/N/S responsibilities, H0–H7 handoffs, work for teams of two/three/four, shared-file ownership and copyable task brief |
+| [Critical risks and failure behavior](RISK_REGISTER.md) | 18 risk areas, minimum controls, stop/recovery boundaries and planning-review findings |
 | [Phase 0 — protocol freeze](phases/PHASE_0_PROTOCOL_FREEZE.md) | Source baseline, security/address/network decisions, supported semantics and shared reference vectors |
 | [Phase 1 — PQ core and wallet](phases/PHASE_1_PQ_WALLET.md) | Output/verifier, real signer, fees, covered key storage, transparent payments and recovery |
 | [Phase 2 — mining and network](phases/PHASE_2_MINING_NETWORK.md) | Independent genesis, complete DAG rewards, Stratum/ASIC, multi-node/reorg/sync |
@@ -27,6 +29,8 @@ These are complementary planning documents, not independent protocols with compe
 
 Read the product scope and compatibility contract before a phase. Resolve its applicable decision-register items, then implement the numbered work packages and record qualification evidence. A phase cannot silently override the accepted product direction.
 
+For a teammate handoff, read the relevant phase plus its D-items/risk rows and copy the task brief from the team document. For a release review, read the risk/qualification documents and actual evidence. Do not require every contributor to reread the entire plan before a bounded task.
+
 ## 2. Architecture and user journey
 
 The node validates the shared PQ money contract. The wallet owns keys, covered key inventory and optional invoice metadata. The indexer/explorer describes public chain data and its acceptance state. A does not create a second spending authority, asset or public invoice registry.
@@ -38,6 +42,8 @@ The intended first-A experience is updating/opening the same wallet, retaining e
 **Recovery starts in B.** Independently generated receive, change and reward keys need the same bounded backed-up inventory/coverage primitive that A later reuses. Local durable storage alone is not independent backup coverage. A backed batch avoids a manual backup after every payment. On exhaustion, stop new-key exposure and sends requiring an uncovered change key; existing funds remain owned and recoverable.
 
 A restored snapshot can have keys but stale issuance state. Retain/scan those keys for unpaid and late payments and retire uncertain restored inventory from new issuance. Do not build distributed multi-device reservation to solve a single-writer wallet's initial requirements. Old backups cannot recover independent keys from later batches they never contained.
+
+Persist the original signed transaction before broadcast. Submission timeout means its outcome may be unknown, not permission to create a second payment. Recovering keys from an older backup is distinct from recovering a later outgoing-payment journal. A restored wallet must disclose that limit and never automatically reconstruct old sends.
 
 ## 3. Dependency order
 
@@ -61,6 +67,8 @@ Phase 0 separates an implementation-ready candidate from the final release freez
 P1 and the early P2 packages join at the first real two-wallet path: valid dev PQ reward, maturity, payment, receive/spend, restart and backup restore/spend. P2-03 exposes usable funding before final downstream reward-spend qualification, avoiding a dependency cycle. Physical ASIC evidence is needed for its release gate, but not for writing and testing this initial software slice.
 
 P3 can develop parsers/adapters and fixture support in parallel; its full E2E depends on real money and network behavior. Packaging and a software-only demo profile need only their applicable prerequisites. Continue independent work while CI, hardware or review is pending; do not turn absent evidence into PASS or create repeated jobs because a runner is queued.
+
+[Team execution](TEAM_EXECUTION.md) turns this graph into work lanes and concrete H0–H7 receipts. Early funding does not wait for complete reward/ASIC qualification. Release-candidate artifacts are qualified first, then the same set is published and preserved as actual released B input to A. One integration owner assembles cross-lane evidence; each lane owns its own results.
 
 ## 4. Completion map
 
@@ -86,6 +94,8 @@ A feature needing changed output validation, witness interpretation, consensus o
 | Only the current miner's payout is tested | Merge-set blue/red reward branches, maturity and spend | P2; D07 |
 | Fresh B change key is absent from the user's recovery copy | Shared covered inventory before exposing receive/change/reward destinations | P1; D08–D09 |
 | Restored unpaid key is reissued as fresh | Retain/scan all covered keys; retire uncertain restored inventory | P1/P4; D09/D15 |
+| Timed-out submission becomes a duplicate payment | Durable original signed bytes/intent; reconcile pending outcome and reservations | P1; D08–D10 |
+| Cursor/live handoff outruns durable accounting | Explicit cutover, replay, derived-view progress, quiet-tail handling and checkpoint comparisons | P3; D11–D12 |
 | Recent-tip ingestion is presented as complete history | Explicit backfill/checkpoint, pruning and completeness guarantees | P2/P3; D10/D12 |
 | Amount/acceptance differs between languages or UI | Exact atomic values and authoritative reorg-aware state | P3; D11–D12 |
 | First A forces unnecessary migration/reindex | Conditional small local changes only; unchanged public representation | P3/P4; D12/D16 |
@@ -93,6 +103,8 @@ A feature needing changed output validation, witness interpretation, consensus o
 | Upstream import changes frozen semantics | Selected-baseline reconciliation and affected-gate requalification | P0/P2; D01 |
 
 Exact definitions unblock implementation. Runtime measurements and required review close qualification before the relevant release. A date, hosting choice, hardware booking or review result can remain pending while independent work proceeds.
+
+The full [risk register](RISK_REGISTER.md) assigns critical failure behavior and evidence. After public monetary history exists, compatible software recovery preserves it; resetting genesis or losing later keys is not rollback. First A may stop new issuance while retaining recognition/spending of existing invoice funds.
 
 ## 6. Estimates
 
@@ -129,6 +141,8 @@ Do not mechanically create a PR per phase. Keep one coordinated implementation w
 ## 8. Handoff and progress discipline
 
 Each numbered phase package records dependencies, touched source areas, ordered steps, artifacts, expected behavior, evidence and responsible role. On implementation, add its exact commit, relevant D-items and qualification cases. One package owner assembles evidence even when multiple contributors participate; role labels do not introduce new teams or services.
+
+Use four review passes: contract/scope, failure boundaries, independent consumer handoff, then combined integration/change impact. Resolve concrete findings and recheck the changed boundary; do not repeat expensive checks without a changed input or remaining risk. The team document supplies shared-file rules, task templates and team-size options without adding tooling or a reporting hierarchy.
 
 Report Defined, Implemented and Qualified separately. A detailed plan does not raise implementation-completion percentage. A VM test, a restored source directory or service-only E2E retains its actual evidence boundary.
 

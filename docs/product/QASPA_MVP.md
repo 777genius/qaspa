@@ -13,6 +13,8 @@ This document is the product-level source of truth for the first Qaspa network r
 
 Use the [execution map](README.md) to navigate the detailed implementation phases. The [compatibility contract](UPGRADE_COMPATIBILITY.md) fixes the first A boundary, the [decision register](DECISION_REGISTER.md) defines remaining closure obligations, and the [qualification plan](QUALIFICATION_PLAN.md) maps work to observable E2E evidence. These documents expand this scope; they do not claim that the planned implementation exists.
 
+[Team execution](TEAM_EXECUTION.md) gives bounded assignments, parallel lanes, shared-file ownership and handoff artifacts for agents or teammates. The [risk register](RISK_REGISTER.md) specifies failure/recovery behavior and release stop conditions. This detail refines the same 49 work packages; it adds no invoice prerequisite to B, orchestration platform or mandatory first-A migration.
+
 ## 1. Product definition
 
 Qaspa is an independent proof-of-work BlockDAG L1 based on the Rusty Kaspa codebase. Its first usable release must demonstrate a real post-quantum payment lifecycle on Qaspa's own network, not merely ML-DSA library support, a VM proof of concept, a service stack, or a renamed Kaspa network.

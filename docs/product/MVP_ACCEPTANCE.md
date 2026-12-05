@@ -6,6 +6,8 @@
 
 **Detailed scenarios:** [Qualification plan](QUALIFICATION_PLAN.md) defines B01–B16 and A01–A10, environments and evidence packages. [Upgrade compatibility](UPGRADE_COMPATIBILITY.md) fixes the first A release boundary; [Decision register](DECISION_REGISTER.md) identifies the exact choices and evidence needed to close each critical gap.
 
+[Risk controls](RISK_REGISTER.md) define failure/recovery limits. [Team execution](TEAM_EXECUTION.md) defines producers, consumers and parallel work. These expand the existing gates without adding a new platform or making A a B prerequisite.
+
 This document defines what must be demonstrated before releasing transparent PQ payments in Stage B (Genesis v1), and before enabling one-time receiver unlinkability in the later Stage A update. Tests must exercise the real transaction and network boundaries. Mock-only, VM-only, API-only and warning-only results are useful lower-level evidence but cannot satisfy the end-to-end gates below.
 
 **Stage B requires G0–G5 and G7–G9. G6 is outside B's scope, not PASS or a skipped test credited as completion.** Stage A requires G6 and requalification of every affected shared gate, including upgrade compatibility on the existing chain.
@@ -22,6 +24,8 @@ First A must work over the **unchanged released B consensus and normal relay con
 6. Testnet-only policy overrides must be explicit and must never be confused with mainnet policy.
 7. No test may use production keys or real user funds during qualification.
 8. CI and local runs must clean up reliably and preserve diagnostics on failure.
+9. Compare money/state at an explicit shared observation checkpoint and report lag/coverage; two services repeating one cached error are not independent accounting evidence.
+10. Qualify exact candidate artifacts before publication; publish that same set and record its release references. The later A proof uses actual released B artifacts unchanged.
 
 ## 2. Required test layers
 
@@ -72,6 +76,7 @@ Positive vectors:
 - valid Genesis v1 PQ output and spend;
 - correct ML-DSA key, signature, context, chain binding and sighash;
 - canonical serialization and version handling.
+- transaction ID/full-hash/witness semantics, finalization and deterministic verification across supported targets; hedged signatures need not repeat bytes.
 - address-to-output-to-address agreement across every released parser, including checksum variant, length, padding and suite/network mapping.
 
 Negative vectors:
@@ -83,14 +88,15 @@ Negative vectors:
 - unsupported monetary output/script versions and arbitrary inherited spend paths, rejected at consensus boundaries rather than only wallet/mempool policy;
 - replayed transaction under another chain identity;
 - invalid or missing entropy/RNG path where applicable.
+- authoritative populated-prevout/context binding and fresh-versus-cached validation agreement after relevant UTXO, maturity or acceptance changes; a transaction ID alone is not signature-validation evidence.
 
 **PASS:** every supported node build accepts the same valid vectors and rejects every prohibited vector. VM tests alone do not pass this gate.
 
 ### G3 — Mempool, fees and resource policy
 
 - Stage B's compact PQ payment/reward witness (~3,739 bytes in the current candidate design) is tested through the actual contextual mempool policy, not only VM execution. Deferring invoices does not defer this shared relay requirement.
-- If a larger cap is approved, it is class-aware: the new PQ class gets its explicitly reviewed bound; legacy classes retain their prior bound.
-- Test 3,739 accepted for the approved PQ class, 4,001 rejected, and 2,501 still rejected for legacy classes if the proposed 4,000/2,500 policy is adopted.
+- If a larger cap is approved, it is class-aware: the PQ class gets its reviewed bound. Public B rejects unsupported legacy monetary classes at any size; preserving code/tests does not enable them.
+- If the proposed 4,000/2,500 policy is adopted, test the roughly 3,739-byte PQ witness and 4,001 rejection on B. Test retained legacy bounds in explicitly supported development/compatibility profiles or focused policy tests; rejection for an unsupported class alone does not prove its size limit.
 - Per-element limits remain distinct from whole signature-script limits.
 - Script class, dust, fee, mass, sigop and transaction-size estimators use actual serialized PQ sizes.
 - Boundary tests cover 1–7 PQ inputs and realistic change/output shapes.
@@ -116,16 +122,19 @@ Negative vectors:
 - Retain and scan every restored covered key despite stale/missing usage metadata; retire uncertain inventory from new allocation without dropping later payments to it.
 - Restored scans cover the complete retained destination set and report the serving source's pruning/history boundary; current-funds recovery must not be confused with complete historical reconstruction.
 - Scan-only export cannot spend.
+- Coverage identifies the exact verified key set and chain/suite metadata; lost export acknowledgement is reconciled. UI/background receive/change/reward allocation obeys one writer. Intentional repeated mining rewards may use an already covered payout address without a new backup per block.
+- Persist original signed bytes, identity, intent and input/change associations before broadcast. Serialize cancellation with first submission; timeout means unknown/pending and cannot automatically create a second payment.
+- Distinguish recovered funds keys from missing later invoice/send journals. A stale key backup cannot recreate a pending intent or establish that an unseen payment never propagated.
 
 **PASS:** the original and restored wallet independently control the same expected funds and both complete valid PQ spends without classical fallback.
 
 ### G5 — PQ coinbase and mining reward lifecycle
 
-- Miner submits work through the released Qaspa Stratum configuration.
+- Miner submits work through the exact release-candidate Qaspa Stratum artifacts/configuration to be published after qualification.
 - A real ASIC finds a block accepted by the Qaspa node.
 - Coinbase output is compact enough for the approved consensus/serialization rules and is spendable only under the required PQ policy.
 - Validate the miner payload and every applicable BlockDAG reward-construction branch, including merge-set and aggregate rewards; all accepted monetary outputs use the same approved PQ contract.
-- Coinbase maturity is enforced; immature reward cannot be spent.
+- Coinbase maturity is enforced at the exact before/at/after contextual boundary; elapsed time is not the assertion.
 - Mature reward appears in wallet UTXO state and can be spent with ML-DSA.
 - Wrong payout network/address and classical payout fallback are rejected.
 - Emission, subsidy, fees and total supply are independently recomputed from public parameters.
@@ -141,11 +150,13 @@ This gate is required for A and explicitly outside the Stage B release scope. In
 - Payment is accepted and recipient scanner discovers the output.
 - Public chain output does not directly expose the persistent recipient identity under the reviewed threat model.
 - Amounts, sender inputs, timing, graph and network metadata are documented as public.
-- Duplicate/reused invoice handling triggers a warning and is visible as a privacy downgrade; one-time use is not represented as a consensus uniqueness guarantee.
+- Same-request export retry returns the same persisted canonical invoice; changed terms conflict. Distinguish that retry from destination reuse for another request or actual repeated payments, which carry the documented linkage/reuse warning. One-time use is not a consensus uniqueness guarantee.
 - Wrong password, corrupted invoice backup, rollback/stale journal and interrupted invoice save/export are tested. Key persistence must complete before invoice exposure.
 - New invoices use the same Phase 1 covered-key inventory and allocation primitive. Existing verified coverage may suffice; additional keys need additional coverage. Failed coverage or inventory exhaustion stops new issuance and any send needing uncovered change without discarding existing keys or payments.
 - Restore a covered key batch with stale/missing issuance metadata; retain and monitor every key, including unpaid destinations, and retire uncertain restored inventory from new issuance. Zero observed payments do not prove that an invoice was never disclosed.
 - Restore and reorg do not lose or duplicate invoice/UTXO state.
+- Cancellation, expiry, lost publication acknowledgement and spending never erase ownership or make a potentially disclosed destination fresh again. Accepted received history is distinct from current spendable balance.
+- Over/late/repeated payment does not trigger an automatic refund; a refund is a separately confirmed payment to a verified destination, never inferred from inputs.
 - Independent cryptographic reviewer checks the actual key-hash invoice claim, commitment properties, private-delivery/reuse assumptions, context binding, replay, side channels and key erasure. First A introduces no new on-chain discovery mechanism.
 
 Upgrade acceptance:
@@ -158,6 +169,7 @@ Upgrade acceptance:
 - Unchanged released B node binaries must accept, relay, mine and validate A-generated transactions under the same consensus and normal mempool policy. Record their checksums/configuration; evidence must establish compatibility rather than infer it from a VM test or rebuilt nodes.
 - If consensus semantics or relay policy differ, first A fails compatibility. Return the invoice workflow to the released B contract or move the incompatible feature to a separately scoped future protocol proposal; a node upgrade is not a fallback PASS for first A.
 - Updating the existing wallet must not require a new account/asset, token conversion, compulsory sweep or unconditional full-node reindex. Migrate local schema only where needed and preserve all issued keys during any rollback.
+- Disabling new A issuance retains old invoice monitoring, pending sends and current keys. A pre-A snapshot lacking later keys is not sufficient rollback. Public genesis/identity/monetary history cannot be reset as software recovery.
 - Requalify affected G2–G5 and G7–G9, including old and new payment paths, recovery, services and the upgrade runbook.
 - Document that B-era public history remains visible: transfers from old outputs to fresh A destinations leave transaction edges, and co-spending invoice outputs can link them.
 
@@ -186,6 +198,8 @@ Upgrade acceptance:
 - Replayed/out-of-order events and reconnects converge without missing or double-counted outputs. Incomplete history remains explicit rather than presented as complete from genesis.
 - Readiness is unhealthy if required DB or node dependencies are unavailable.
 - API and any participating pool verify immutable chain identity, not only a generic `mainnet/testnet/devnet` label or `isSynced`.
+- Initial/backfill/live cutover, durable effect/checkpoint consistency, quiet-tail flushing and required address mappings are qualified. Cursor-at-tip alone is not completeness.
+- Reconnect/failover revalidates trusted chain identity and available resume/history range. Compare independent expected amounts/state at one observation checkpoint; report lag/degraded views.
 
 **PASS:** independently queried node, DB/API and browser show the same expected chain state through new blocks and recovery.
 
@@ -201,6 +215,7 @@ Upgrade acceptance:
 - Resource measurements include CPU, RAM, disk growth, bandwidth, block/transaction rates and ML-DSA verification load.
 - External PoW availability/concentration risks and the limits of the initial miner set are published.
 - For Stage A, rehearse the documented same-chain upgrade and recovery procedure on a populated B deployment; do not replace it with a fresh-genesis installation.
+- Software recovery preserves public monetary history. Distinguish qualified candidate artifacts from subsequent publication and disposable local/resettable demonstration networks.
 
 **PASS:** the release can be independently installed and operated under published parameters; this is not a claim that a small initial network has mature economic security.
 

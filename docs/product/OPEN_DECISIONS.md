@@ -168,6 +168,8 @@ The digest and address choices are coupled: the 64-byte option does not fit an o
 
 **Recommendation: A, only if the final canonical witness remains approximately 3,739 bytes and the contextual class check can safely identify the referenced UTXO.** This applies to Stage B's compact PQ payment/reward spend path; the witness must not be deferred merely because the original proposal called it an invoice witness. C is not recommended: it broadens the legacy attack surface without need. If class-aware enforcement cannot be made correct, stop and revisit option B rather than weakening policy globally.
 
+Retaining a historical legacy bound does not enable that monetary class in public B: unsupported classes are rejected at every size under the frozen eligibility policy. Verify retained legacy caps only in explicitly supporting development/compatibility profiles or focused policy tests; a rejection for unsupported authorization alone does not prove the size bound. Test the approved PQ boundaries on the actual B profile.
+
 ## 15. Randomness and ML-DSA-44 security-category claim
 
 | Option | Design | Reliability | Confidence | Complexity | LOC |
