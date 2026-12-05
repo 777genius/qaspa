@@ -48,6 +48,104 @@ func TestSendRejectsAlreadyCancelledRequestContext(t *testing.T) {
 	}
 }
 
+
+type cancelOnClientRequestServer struct {
+	protowire.UnimplementedRPCServer
+	received chan struct{}
+	closed   chan struct{}
+}
+
+func (s *cancelOnClientRequestServer) MessageStream(stream protowire.RPC_MessageStreamServer) error {
+	if _, err := stream.Recv(); err != nil {
+		return err
+	}
+	close(s.received)
+	<-stream.Context().Done()
+	close(s.closed)
+	return nil
+}
+
+
+func TestSendCancellationPoisonsActiveStream(t *testing.T) {
+	listener := bufconn.Listen(1024 * 1024)
+	server := grpc.NewServer()
+	rpcServer := &cancelOnClientRequestServer{received: make(chan struct{}), closed: make(chan struct{})}
+	protowire.RegisterRPCServer(server, rpcServer)
+	go func() {
+		_ = server.Serve(listener)
+	}()
+	t.Cleanup(func() {
+		server.Stop()
+		_ = listener.Close()
+	})
+
+	conn, err := grpc.NewClient(
+		"passthrough:///bufnet",
+		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
+			return listener.Dial()
+		}),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		t.Fatalf("create gRPC client: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+
+	clientCtx, clientCancel := context.WithCancel(context.Background())
+	t.Cleanup(clientCancel)
+	streamCtx, streamCancel := context.WithCancel(clientCtx)
+	stream, err := protowire.NewRPCClient(conn).MessageStream(streamCtx)
+	if err != nil {
+		t.Fatalf("create RPC stream: %v", err)
+	}
+	client := &Client{
+		conn:         conn,
+		stream:       stream,
+		streamCancel: streamCancel,
+		ctx:          clientCtx,
+		connected:    true,
+		callSem:      make(chan struct{}, 1),
+	}
+
+	requestCtx, cancelRequest := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() {
+		_, err := client.send(requestCtx, &protowire.KaspadMessage{})
+		result <- err
+	}()
+
+	select {
+	case <-rpcServer.received:
+	case <-time.After(2 * time.Second):
+		t.Fatal("server did not receive the RPC request")
+	}
+	cancelRequest()
+
+	select {
+	case err := <-result:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("send() error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("send() did not return after request cancellation")
+	}
+
+	if client.IsConnected() {
+		t.Fatal("client remained connected after request cancellation")
+	}
+	if client.respChan != nil {
+		t.Fatal("cancelled request response channel was not cleared")
+	}
+	if client.streamCancel != nil {
+		t.Fatal("cancelled request stream cancel function was not cleared")
+	}
+	select {
+	case <-rpcServer.closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("server stream was not cancelled after request cancellation")
+	}
+}
+
 func TestWaitForReadyAcceptsEstablishedTransport(t *testing.T) {
 	listener := bufconn.Listen(1024 * 1024)
 	server := grpc.NewServer()
