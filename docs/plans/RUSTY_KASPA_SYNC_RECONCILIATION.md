@@ -2196,3 +2196,18 @@ Key findings:
 - The pre-commit hook files are not active merely because they exist; require explicit hooksPath setup before treating them as enforced gates.
 
 This batch reduces the remaining unreviewed Qaspa-history rows from 52 to 37. The next batch should cover the remaining Qaspa source changes and merge ancestry, especially Flutter wallet import, later stealth scan fixes, network parameter/activation changes and remaining RPC/consensus interactions.
+
+
+## 23. Qaspa-history source-review batch 3 (15 commits)
+
+This batch reviews 15 Qaspa history entries. Evidence is recorded in the machine ledger.
+
+- The conflict merge `9a76f273` preserved Qaspa ML-DSA/WASM build and air-gap test fixes, but also carried generated `.dart_tool` artifacts. `f1c71d47`, `866c596c` and `831339d0` remove the tracked caches; current master has zero tracked `.dart_tool` files.
+- PR #4 merge `425b4f4d` is an existing sync merge with Qaspa ML-DSA receive-address/delegation nonce and WASM/CI adaptations. Parent diffs show a 10-commit/25-path sync-side delta and 3-commit/7-path Qaspa-side delta. Keep as ancestry; do not replay.
+- `cc6c09b8` adds address payload validation, fallible gRPC conversion and panic-to-error fixes. Its non-fallible gRPC helper initially retained a panic; current source now has a safe fallback and an explicit UnsupportedFeature path.
+- `b21bcf83` changes empty resolver configuration from panic to warning. Current constructor still stores an empty URL vector after warning; this remains a small follow-up risk unless resolution later returns a typed error. The removed flush test is covered by a broader current local-store invalid-calls test.
+- `7205be67` adds a 32-byte serde array length bound and changes stealth delegation expiry/orphan handling. Current local-store tests are present again; verify DAA expiry boundary and reorg behavior.
+- Qaspa testnet/admin Flutter source was introduced and expanded by `8d4aeb8f`, `5d8e79ad` and `86a53356`. Keep the controller/admin functionality as Qaspa-specific services; do not count it as upstream code. Generated caches are excluded and cleaned.
+- `940c297a` developer docs and `a2574719` TypeDoc configuration are documentation/tooling only; validate against current repo paths and commands.
+
+The current Qaspa master tree has no tracked `.dart_tool` files, confirming the cleanup sequence. This batch reduces unreviewed rows from 37 to 22. Next, review the remaining 22 Qaspa commits, many of which are upstream merge ancestry and later testnet/service updates.
