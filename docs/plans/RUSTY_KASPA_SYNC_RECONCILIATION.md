@@ -1640,6 +1640,8 @@ The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has
 
 The path-level reconciliation pass has identified and documented the high-risk interfaces and incompatibilities: opcode map collisions, gRPC field-number collisions, transaction/version/mass activation coupling, UTXO index storage migration, wallet/PSKT signer and fee assumptions, network identity gaps, and service readiness/resource-bound issues. Each overlapping path now has a source-level disposition and evidence note.
 
+The mempool-size distinction is explicitly corrected: Qaspa's VM caps each pushed element at 2,500 bytes and complete scripts at 10,000; consensus `max_signature_script_len` is 10,000; but mempool standardness separately caps the entire input `signature_script` at 2,500. The 3,739-byte PQ key-hash scriptSig therefore passes VM/consensus but fails mempool relay. A class-aware 4,000-byte exception for only the approved PQ key-hash class is a candidate policy, not an approved global change. See §§2.2 and 11.
+
 ### What is not established
 
 - A complete semantic review of all 369 commits and every merge-parent topology.
