@@ -104,7 +104,7 @@ The twelfth upstream review batch covers KIP-17 covenant script/API changes, KIP
 
 The main plan's DEC-01/02/03 decision briefs now include preliminary LOC, complexity, expected reliability and current-confidence scores for the leading alternatives. They are explicitly estimates (±50% before full patch review), not owner approvals or benchmark results.
 
-Current implementation follow-through is tracked in PR #20: 70 changed files, including the Chi v5.5.0 rate-limit fix, RPC cursor pre-allocation bounds, BIP32 equality fix, ML-DSA zeroization changes, API/Testcontainers E2E and the full-stack devnet→indexer→API→Socket.IO→Explorer workflow. Five exact-head workflows are currently queued; see reconciliation addendum §31.
+Current implementation follow-through is tracked in PR #20: latest HEAD `834bfb245e0946438691d81afd08a0b86119c7e5`, 71 changed files / 315 commits. It includes the Chi v5.5.0 rate-limit fix, RPC cursor pre-allocation bounds, BIP32 equality fix, ML-DSA zeroization, delegation watcher Weak-reference/overflow fixes, API/Testcontainers E2E and the full-stack devnet→indexer→API→Socket.IO→Explorer workflow. Five exact-head workflows are queued (Services API `47517357856`, Services Python `47517357944`, Services explorer `47517357872`, Full-Stack E2E `47517357939`, root Tests `47517357971`); see reconciliation addendum §58.
 
 The ninth overlap batch reviews the RPC trait, generated gRPC client routes, WASM conversion surface and wallet derivation guards; see reconciliation addendum §45.
 
