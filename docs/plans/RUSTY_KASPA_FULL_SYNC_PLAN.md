@@ -6528,7 +6528,7 @@ At the latest refresh (2026-12-05), PR #20 HEAD is `dd3225b6aae7c9ecad006867a879
 
 The current Qaspa script-version UTXO cursor deserializer reads an untrusted `u32 key_len` and allocates `vec![0; key_len]` before validating the length. The wRPC server's 128 MiB frame limit does not prevent a short frame from declaring a multi-gigabyte cursor allocation. The UTXO index key format bounds a valid cursor to 46–10,046 bytes: 46 bytes of fixed fields plus a script public key of 0–10,000 bytes.
 
-PR #20 implements the pre-allocation 46–10,046-byte bound and validates the embedded script length against the actual key payload. Six unit tests cover `u32::MAX`, above-maximum length, embedded-length mismatch, truncated data, valid minimum/maximum keys, and malformed cursor rejection through the public `GetUtxosByScriptVersionRequest` decoder. These changes are pending Rust CI on PR #20 HEAD `8f1e0b29b5c4a49026cc13346bc9531bd52a3e6a`. A live wRPC malformed-frame integration test proving the remote request fails in a bounded way, plus the wider dynamic-length decoder audit, remain required before closing this P1 finding. See reconciliation addendum §25 for source evidence and acceptance criteria.
+PR #20 implements the pre-allocation 46–10,046-byte bound and validates the embedded script length against the actual key payload. Six unit tests cover `u32::MAX`, above-maximum length, embedded-length mismatch, truncated data, valid minimum/maximum keys, and malformed cursor rejection through the public `GetUtxosByScriptVersionRequest` decoder. These changes are pending Rust CI on PR #20 HEAD `8f1e0b29b5c4a49026cc13346bc9531bd52a3e6a`. A live wRPC malformed-frame integration test proving the remote request fails in a bounded way, plus the wider dynamic-length decoder audit, remain required before closing this P1 finding. The six bounded serializer/request-decoder tests are present on PR #20 HEAD `dd3225b6aae7c9ecad006867a87920d0ae657221`; its Rust CI run `47455505296` is still queued, so this is implemented-but-unverified, not closed. See reconciliation addendum §§25 and 31 for source evidence and acceptance criteria.
 
 
 ### 86.5. Pool adapter is not mainnet/PQ qualified
@@ -6542,7 +6542,7 @@ Keep pooled payouts disabled/deferred for the independent Qaspa PQ mainnet until
 
 Qaspa master `d32b0316` has a concrete correctness bug in `wallet/bip32/src/xprivate_key.rs:142–150`: `ct_eq(&self, other)` initializes both temporary key byte buffers from `self.to_bytes()`, so the private-key byte comparison always compares `self` to itself. Upstream commit `c7d73f25` corrects the second buffer to `other.to_bytes()`.
 
-Disposition: port this bounded fix with regression tests for identical keys, different private keys with matching derivation metadata, metadata differences and zeroization. This does not depend on Toccata activation and should be fixed independently during implementation. See reconciliation addendum §27.
+Disposition: the bounded fix and regression tests are now present in PR #20 HEAD `dd3225b6aae7c9ecad006867a87920d0ae657221`: `ct_eq` compares `other.to_bytes()` and tests different private keys with matching derivation metadata. Rust CI `47455505296` remains queued; treat as implemented-but-unverified until it passes. See reconciliation addendum §§27 and 31.
 
 
 ### 86.7. Wallet mass, PSKT and generic signer are not PQ spend-qualified
