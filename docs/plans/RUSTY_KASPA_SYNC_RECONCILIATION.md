@@ -670,7 +670,7 @@ Required tests:
 - temporary key buffers remain zeroized;
 - test the public equality path and the constant-time trait implementation.
 
-**Disposition:** PORT this bounded bug fix with its regression tests. This review is not a code patch; the runtime fix must be included in the implementation campaign.
+**Disposition:** PORT this bounded bug fix with its regression tests. **Implementation update (2026-12-05):** PR #20 now includes the one-line `other.to_bytes()` correction and a regression test holding all metadata equal while varying only the private-key bytes. CI is pending on PR #20 HEAD `2c54eee8eb73ca00d6943380a26b2f0032e4d95c`; do not mark the finding fully closed until the Rust test/lint workflow passes.
 
 ### Updated ledger progress
 
