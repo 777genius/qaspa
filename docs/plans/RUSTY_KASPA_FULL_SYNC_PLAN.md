@@ -6587,3 +6587,12 @@ The Go API's Kaspad client is constructed asynchronously. Mempool/hashrate route
 ### PR #20 — paused implementation/change intake
 
 PR [#20](https://github.com/qaspa-org/qaspa/pull/20) is intentionally Draft/paused while its broad implementation diff is classified against upstream. Treat it as a separate Qaspa change source, not as an upstream commit set. Its consensus/P2P/RPC/mining/wallet changes are candidate inputs to the corresponding sync packages; API/security and restored Explorer/service work may belong in separate focused PRs. The reconciliation addendum §18 defines the required commit/path-level intake ledger, provisional package routing, dependency order and evidence gates. Do not merge PR #20 as a single bundle or count its CI as sync qualification.
+
+
+## 17. First bounded upstream synchronization trial
+
+The first implementation trial is [PR #23 — spin 0.9.9 + hashes package archive](https://github.com/qaspa-org/qaspa/pull/23). It adapts two source-reviewed upstream changes from the pinned upstream history:
+- `91888a4a25ddeb941124ceaa05d7357fe72fe3d5`: spin 0.9.8 → 0.9.9;
+- `24854ef83998a6da29f4012fb6d2a8e225685702`: include `src/**/*.asm` so the Windows MSVC Keccak assembly source is present in the published `kaspa-hashes` crate.
+
+The slice deliberately excludes upstream release version metadata, Toccata activation/mempool mass policy, and unrelated packaging changes. It is isolated from consensus/network identity and does not alter ML-DSA or wallet behavior. Acceptance requires exact-HEAD Linux and Windows package checks plus the root Rust workflow; queued checks are not PASS. PR #23 remains Draft until those checks complete and the package contents/build are verified.
