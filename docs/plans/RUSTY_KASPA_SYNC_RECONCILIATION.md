@@ -1018,3 +1018,33 @@ Qaspa already has its own ML-DSA, stealth and transaction-mass behavior. The KIP
 
 - 89 of 369 commit rows now have explicit reviewed status, disposition and evidence (76 upstream, 13 Qaspa).
 - 280 rows remain unreviewed.
+
+## 44. Go API startup race and testnet-controller contract gates
+
+The latest current-master audit refresh identified a lifecycle race in the Go API and two E2E fixture contract mismatches. The PR #20 implementation has source changes for these; the final CI/E2E run must still prove them.
+
+### Asynchronous Kaspad connection must not control route registration
+
+`kaspad.NewClient` uses lazy `grpc.NewClient` and starts its transport/reconnect loop asynchronously. The client can be successfully constructed while `IsConnected()` is still false. The old `registerRoutes` implementation used `kaspadClient != nil && kaspadClient.IsConnected()` to decide whether to register mempool and hashrate routes. If the node was slow to start, those routes were omitted permanently for the lifetime of the API process even after the same client later connected.
+
+PR #20 changes the registration condition to `kaspadClient != nil`: route existence depends on successful client construction, while `/health` continues to use `IsConnected()` as readiness. This is the correct separation between configuration/route availability and transient dependency health.
+
+Required E2E proof:
+- Start the API while the node endpoint is unavailable but client construction succeeds; `/health` must return 503 and node-backed routes must exist (not 404).
+- Start/reconnect the node; `/health` becomes healthy and the same routes begin returning successful data without restarting the API.
+- Stop/restart the node after readiness; routes remain registered while readiness transitions unhealthy→healthy.
+- If client construction itself fails or Kaspad is disabled, the API's documented disabled-feature behavior must remain deterministic.
+
+At the latest source check, `main.go` contains the nonnil-only registration for mempool and hashrate handlers. No dedicated route-registration regression test was found in the reviewed files; add one before calling this race fully qualified. A REST health test alone does not prove the route lifecycle.
+
+### Testnet controller API contract
+
+The full-stack E2E harness previously sent a miner request with `{threads, node}` while the controller requires `target_node` as a container ID plus `payout_address` and `threads`. It also used a node name where the block route requires the node ID, and expected `/health` although the controller router did not expose a root health route.
+
+PR #20 updates `TestnetClient.add_miner` to resolve node name/ID, read the network-specific `default_address` from `/api/v1/cluster`, and send the controller's exact request schema; `get_block` resolves node ID; the controller now exposes `/health` and a unit test. The Makefile miner bootstrap uses the same controller default address rather than a hard-coded Kaspa-devnet payout string.
+
+Keep the contract test in the full-stack workflow before Docker image startup. It must fail on a missing health route, unknown node name, wrong request fields, absent default payout address or non-running miner container.
+
+### Go API and Python Socket.IO are separate transports
+
+The Explorer full-stack browser test uses the Python Socket.IO service in the E2E compose overlay. The Go API has a separate optional Socket.IO handler. PR #20 fixes its structured event payload handling, but no dedicated Go Socket.IO behavioral integration test is claimed. Do not infer that Python browser coverage validates the Go Socket.IO handler; keep a Go-specific payload/room/join/leave test as a separate acceptance item.
