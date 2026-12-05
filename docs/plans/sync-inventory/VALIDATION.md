@@ -20,6 +20,7 @@ activation, database and independent-review gates.
 | Complete one bounded synchronization trial | PR #23's two selected upstream changes, real Ubuntu/Windows package verification and completed root CI. |
 | Preserve Qaspa functionality | Complete trial tree comparison, no deleted baseline paths and unchanged production source, plus workspace regression results. |
 | Include and pause PR #20 | Separate intake/splitting plan, Draft status and the linked PAUSED comment. |
+| Make the handoff actionable | [IMPLEMENTATION](./IMPLEMENTATION.md) package cards/first sequence, [DECISIONS](./DECISIONS.md) start/freeze/activation boundaries, [TEST_COMMANDS](./TEST_COMMANDS.md) and a source-bound route for every upstream SHA in [implementation-map.tsv](./implementation-map.tsv). These plan future work; they do not claim its runtime PASS. |
 
 ## Pinned audit boundary
 

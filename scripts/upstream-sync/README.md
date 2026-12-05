@@ -80,3 +80,25 @@ Run the unit and real-Git CLI regression tests with:
     python3 -m unittest discover -s scripts/upstream-sync/tests -v
 
 The script uses only the Python standard library. The PR #18 CI workflow checks out the event's exact source commit, runs the tests, validates the pinned 372-row ledger and uploads the generated inventory, including diagnostics when ledger validation fails.
+
+## Implementation map integrity
+
+The [execution map](../../docs/plans/sync-inventory/implementation-map.tsv) routes every
+canonical UPSTREAM row to a package in [IMPLEMENTATION.md](../../docs/plans/sync-inventory/IMPLEMENTATION.md).
+Run its separate read-only standard-library checker from the repository:
+
+    python3 scripts/upstream-sync/check_implementation_map.py
+
+The checker derives membership from the ledger, without hardcoding 172. It rejects
+missing/duplicate/unknown SHA rows, stale decisions/review status/evidence/disposition,
+unknown package/DEC headings, inconsistent handling/types, empty entry/acceptance
+conditions and invalid secondary-route JSON. Hashes use the exact decoded TSV field
+as UTF-8 without trimming, normalization or an added newline. `--repo` selects another
+checkout; explicit `--ledger`, `--map`, `--implementation` and `--decisions` paths support
+review fixtures. The same test discovery command above runs the checker regressions,
+including stale-source and read-only CLI cases.
+
+The CI workflow runs this check separately from source-tree inventory validation.
+It leaves the seven generated inventory payloads unchanged. Structural consistency
+does not establish semantic correctness, runtime qualification or owner approval;
+update the package/decision records and execute the selected gates separately.

@@ -19,6 +19,15 @@ This is a source-tree snapshot manifest for migration planning. It inventories t
 
 PR #20 is a separate paused Qaspa implementation/change source, not an upstream commit set. Its intake and provisional package routing are specified in reconciliation addendum §18.
 
+## Implementation handoff
+
+- [IMPLEMENTATION.md](./IMPLEMENTATION.md): concrete first sequence, package cards, dependencies, acceptance and bounded estimates.
+- [DECISIONS.md](./DECISIONS.md): DEC-01–10 recommendations, alternatives and start/freeze/activation boundaries.
+- [TEST_COMMANDS.md](./TEST_COMMANDS.md): existing command catalog with working directories and coverage limits.
+- [implementation-map.tsv](./implementation-map.tsv): one route per 172 upstream SHAs; preserves canonical decisions and names DEFER entry triggers and acceptance.
+
+These are future implementation instructions, not claims that runtime packages or owner decisions are complete.
+
 ## Inventory files
 
 - `upstream-changed-paths.tsv`: prior complete upstream delta relative to the common base; upstream head remains pinned.

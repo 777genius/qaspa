@@ -4,9 +4,10 @@
 техническую основу Qaspa относительно зафиксированного Rusty Kaspa, сохранить
 собственные свойства Qaspa и подтвердить каждый пакет работающими проверками.
 
-**Первый результат исполнителя:** выбрать первые 3–5 пакетов, заполнить для них
-источники, зависимости, объём изменений и критерии приёмки, затем начать
-независимую реализацию. Используй готовый аудит; новые изменения проверяй отдельно.
+**Первый результат исполнителя:** сверить baseline и выполнить конкретную первую
+очередь из [IMPLEMENTATION.md](./IMPLEMENTATION.md#2-первые-пять-пакетов-для-реализации).
+Пакеты, source SHA, действия, зависимости, проверки и критерии приёмки уже описаны.
+Используй готовый аудит; уточняй только новый delta и фактические результаты.
 
 ## 1. Что уже готово и где читать актуальное состояние
 
@@ -23,7 +24,8 @@
   отдельный источник изменений Qaspa, требующий intake и разделения scope.
 
 **Приоритет источников:** актуальные явно согласованные решения владельца и
-действующие правила репозитория → текущие VALIDATION и TSV → source-verified
+действующие правила репозитория → текущие VALIDATION и canonical TSV →
+IMPLEMENTATION/DECISIONS и производная execution map → source-verified
 reconciliation и соответствующий пакет полного плана → исторические записи.
 При расхождении сверяй точный baseline и исправляй описание. Проверяй живые refs
 и CI в PR: старый PASS относится к указанному там SHA.
@@ -36,12 +38,16 @@ reconciliation и соответствующий пакет полного пл�
 
 | Читать | Что взять для реализации |
 |---|---|
+| [IMPLEMENTATION](./IMPLEMENTATION.md) | Первая очередь, все package cards, действия, зависимости и приёмка |
+| [DECISIONS](./DECISIONS.md) | Рекомендуемые варианты DEC-01…10, кто решает и перед каким этапом |
+| [TEST_COMMANDS](./TEST_COMMANDS.md) | 41 существующая команда с cwd и границами; будущие assertions отдельно |
+| [implementation-map.tsv](./implementation-map.tsv) | Все 172 upstream SHA → пакет, точное действие, entry trigger и acceptance |
 | [VALIDATION](./VALIDATION.md) | Что проверено, на каких refs и с какими ограничениями |
 | [Commit ledger](./commit-review-ledger.tsv) | Решение по каждому SHA, подробное действие, evidence и условия |
 | [Overlap ledger](./overlap-paths.tsv), [one-sided review](./non-overlap-source-review.tsv), [dependencies](./dependency-refresh-review.tsv) | Пересечения, взаимодействия разных путей и решения по crates |
 | [Полный план §70–73](../RUSTY_KASPA_FULL_SYNC_PLAN.md#70-планировщик-миграции-work-packages-и-их-зависимости) | Граф WP-00…WP-14, шаблон пакета и критерии выхода |
 | [Reconciliation §26](../RUSTY_KASPA_SYNC_RECONCILIATION.md#26-cross-package-dependency-graph-and-qaspa-feature-preservation-contract) | Связанные runtime-пакеты и сохранение Qaspa |
-| [План §112–113](../RUSTY_KASPA_FULL_SYNC_PLAN.md#112-pre-implementation-decision-briefs-with-recommended-mvp-defaults) | Решения по сети, PQ, активации и условия начала зависимых работ |
+| [План §112–113](../RUSTY_KASPA_FULL_SYNC_PLAN.md#112-pre-implementation-decision-briefs-with-recommended-mvp-defaults) | История решений; актуальные boundaries и уточнения в DECISIONS |
 | [План §122](../RUSTY_KASPA_FULL_SYNC_PLAN.md#122-first-upstream-hardening-batch--executable-order) | Первая очередь независимых hardening-пакетов H1–H4 |
 
 ## 2. Что означают PORT, ADAPT, REJECT и DEFER
@@ -54,7 +60,7 @@ reconciliation и соответствующий пакет полного пл�
 | `PORT` | 11 | Перенести выбранное применимое исправление, проверить зависимости и выполнить указанные регрессии. Сопоставить patch с текущим Qaspa перед переносом. |
 | `ADAPT` | 44 | Согласовать изменение с Qaspa: выделить нужные части, сохранить его контракты и функции. В некоторых строках указано `retain/no replay` — эквивалент уже присутствует, повторять исторический merge не требуется. |
 | `REJECT` | 23 | Исключить прямой перенос в текущую исходную версию по записанной причине. Сохранить решение и evidence. При изменении условий применимости пересмотреть решение явно. |
-| `DEFER` | 94 | Отложить до указанного пакета, решения или проверки. Зафиксировать зависимость и условие возврата; продолжать независимую работу. |
+| `DEFER` | 94 | Использовать пакет и конкретный trigger из implementation-map; начать его после entry prerequisites, затем выполнить acceptance. Независимые пакеты продолжаются. |
 | **Всего** | **172** | Все строки рассмотрены и классифицированы. |
 
 `REJECT` относится к прямому переносу рассмотренного patch и не означает
@@ -93,6 +99,9 @@ Source review выполнен в объёме, указанном в `review_st
 готовность внедрения этим не подтверждается. При возврате к пакету проверь
 записанные зависимости и условия на актуальном baseline, затем отдельно
 подтверди реализацию и её проверки.
+Все 94 `DEFER` маршрутизированы в execution map. Это не 94 вопроса владельцу:
+несколько строк входят в один связанный upgrade. Начало prototype/tests, freeze
+публичного контракта и activation имеют разные gates; они разъяснены в DECISIONS.
 Количество коммитов не равно количеству задач, PR или строк будущего кода.
 
 ## 3. Проверить исходную точку
@@ -138,35 +147,48 @@ python3 scripts/upstream-sync/refresh_inventory.py \
 не переносит commits и не меняет tracked ledger. Выходная директория находится
 рядом с checkout и содержит временную диагностику; сохрани её при ошибке.
 
-Этот check подтверждает полноту и согласованность записей с Git. Корректность
+Отдельно проверь source-bound execution map:
+
+~~~bash
+python3 scripts/upstream-sync/check_implementation_map.py
+~~~
+
+Ожидается exact upstream membership, текущие 172 строки с теми же decisions,
+совпадающие source evidence/disposition hashes и существующие package/DEC refs.
+Этот read-only check также выполняется в CI. Он не принимает решения за владельца
+и не подтверждает семантику будущего patch или runtime PASS.
+
+Inventory check подтверждает полноту и согласованность записей с Git. Корректность
 реализации подтверждают проверки соответствующего пакета. При изменении самого
 инструмента выполни его [unit и real-Git CLI tests](../../../scripts/upstream-sync/README.md#safety-rules).
 
 ## 4. Порядок начала реализации
 
-| Шаг | Что сделать | Проверяемый результат |
-|---|---|---|
-| 1. WP-00 / WP-01 | Сверить refs, recovery и inventory; использовать готовый аудит, отдельно проверить новые изменения | Воспроизводимая исходная точка, понятный новый delta |
-| 2. Карточки первых пакетов | Выбрать 3–5 реальных срезов по ledger и шаблону ниже; сверить master и PR #20 на уже присутствующие fixes | Конкретные SHA, пути, зависимости, оценки и тесты |
-| 3. WP-02 | Использовать PR #23 как проверенную пробу; последующие зависимости выбирать по crate-level решениям | Lock/metadata и согласованные native/WASM/FFI targets проверены |
-| 4. H1–H4 | Выполнять применимые независимые maintenance/correctness изменения по §122 | Целевые регрессии и сохранение обычного miner/wallet поведения |
-| 5. Решения по протоколу | Параллельно подготовить ограниченные decision briefs по §112–113 | Утверждённые контракты до изменения зависимых форматов и правил |
-| 6. Связанные runtime-пакеты | Идти по графу WP-03…WP-14 с выполнением prerequisites каждого пакета | Отдельный проверенный результат на каждой границе |
+Следуй [готовой очереди](./IMPLEMENTATION.md#2-первые-пять-пакетов-для-реализации):
 
-В H1–H4 входят mining/network hardening, mempool/admission, применимые
-арифметические исправления и wallet/dependency maintenance. Перед переносом
-проверь подробный disposition: общий заголовок пакета не отменяет уже
-присутствующий fix или его более точную классификацию.
+1. WP-00/01: refs, recovery, inventory, current master и PR #20 duplicate intake.
+2. WP-02: сохранить qualified PR #23 spin/MASM slice с проверкой integration tree.
+3. WP-10.A: xprv/WASM/typing и согласованный legacy JSON slice.
+4. WP-11.A: Stratum bounds, lifecycle, metrics и selected arithmetic.
+5. WP-07/WP-11.B: coinbase admission, defensive bounds и optional bookkeeping.
+6. WP-05.BASELINE: named core guard/shutdown/notification/error/test corrections.
 
-До зависимых изменений нужны конкретные решения по network identity/genesis,
-ML-DSA suite, PQ payout/output/opcode, Toccata/activation и stealth MVP policy.
-Предложенные в плане defaults остаются рекомендациями до утверждения.
-Недостающее решение останавливает соответствующую зависимую часть; независимые
-пакеты продолжаются. Владельцу передавай варианты, evidence, последствия и рекомендацию.
+В карточках уже есть исходники, source SHA, действия и expected assertions.
+Параллельно готовь identity/PQ contract, benchmark corpus и monetary harness.
+Full plan H1–H4 служит историческим контекстом; точный текущий disposition и
+подтверждённый already-present fix имеют приоритет над ранним общим заголовком.
+
+Для зависимых форматов и правил используй [DECISIONS](./DECISIONS.md). Прототипы,
+fixtures и независимые fixes можно делать до final protocol choice. До format
+freeze нужны конкретные identity, ML-DSA suite, payout/output/opcode и policy
+contracts; до activation — все совместные runtime gates. Предложенный MVP scope
+остаётся рекомендацией до согласования. Передавай владельцу подготовленные варианты
+и evidence; не запрашивай новое разрешение для обычных engineering choices.
 
 ## 5. Карточка каждого пакета
 
-Используй [шаблон §71](../RUSTY_KASPA_FULL_SYNC_PLAN.md#71-standard-work-package-template)
+Карточки уже находятся в IMPLEMENTATION. При реализации добавляй фактический
+результат по [шаблону §71](../RUSTY_KASPA_FULL_SYNC_PLAN.md#71-standard-work-package-template)
 в описании integration PR или заметках к пакету:
 
 1. **Вход:** Qaspa SHA, upstream SHA, выбранные paths/hunks, зависимости, исходные проверки.
@@ -175,7 +197,8 @@ ML-DSA suite, PQ payout/output/opcode, Toccata/activation и stealth MVP policy.
 4. **Проверки:** точные команды, ожидаемые assertions, необходимые fixtures и проверяемые consumers.
 5. **Выход:** собственный commit SHA, фактические результаты, CI/log/artifact links, остаточные ограничения.
 6. **Оценка:** диапазон LOC отдельно для реализации, тестов и config/generated; сложность,
-   надёжность после gates и уверенность в оценке по 10-балльной шкале с кратким обоснованием.
+   уверенность в диапазоне по 10-балльной шкале с обоснованием. Надёжность
+   реализации подтверждай gates, не заранее назначенным баллом.
 
 Выделяй реальные связанные изменения, сохраняй текущие архитектурные границы
 и стиль репозитория. Новые уровни абстракции должны решать конкретную задачу пакета.
@@ -244,6 +267,37 @@ consensus semantics относится к соответствующему св�
 - Модель и effort задавай явно каждому агенту. Качество подтверждается результатом
   пакета и проверок; название модели не меняет acceptance gates.
 
+### Claude Code: рекомендуемая конфигурация
+
+Рекомендация для этой задачи: **Claude Opus 5.5, effort `high`** — ведущий
+интегратор и reviewer сложных изменений; временно `xhigh` для consensus, database
+migration, PQ/opcode/output и разбора противоречивых fixtures. **Claude Sonnet 5.5,
+`high`** — ограниченные independent patches, tests и adapters; `medium` достаточно
+для механических docs/typing задач с проверкой результата. Это инженерная
+рекомендация, а не измеренный сравнительный benchmark на Qaspa.
+
+~~~bash
+claude --model claude-opus-5-5 --effort high
+~~~
+
+Для отдельного вспомогательного процесса:
+
+~~~bash
+claude --model claude-sonnet-5-5 --effort high
+~~~
+
+Модель/effort задавать явно и в definitions подагентов: подагент другой модели
+может использовать собственный default effort. Проверять действующие настройки
+через `/effort status`; `max` не нужен как постоянный default. Для параллельной
+записи использовать отдельные worktrees; главный агент собирает и проверяет diff.
+Независимое agent review полезно, но не заменяет требуемый GitHub APPROVED.
+
+Названия моделей и CLI options сверены 2026-12-05 по официальным
+[Claude Code model configuration](https://code.claude.com/docs/en/model-config) и
+[Anthropic models overview](https://platform.claude.com/docs/en/models/overview).
+При другой доступности account/provider выбрать доступную сопоставимую модель
+явно и записать её; gates проекта остаются теми же.
+
 ## 9. Следующее обновление upstream
 
 1. Зафиксировать новые refs, полный delta и recovery исходной версии.
@@ -253,7 +307,9 @@ consensus semantics относится к соответствующему св�
 4. Рассмотреть новые/изменённые записи, появившиеся как REVIEW_REQUIRED.
 5. Пересмотреть применимость прежних решений, если появился новый consumer,
    выбран ранее отложенный пакет или изменились protocol/activation условия.
-6. Обновить ledger/sidecars, проверить полноту и квалифицировать реальные
+6. Обновить ledger/sidecars и execution map: один маршрут на каждый upstream SHA,
+   известные package/DEC IDs, entry trigger и acceptance.
+7. Проверить полноту и квалифицировать реальные
    implementation-пакеты. Исторический source review не переносит старый runtime PASS.
 
 ## 10. Что сообщать владельцу
@@ -265,9 +321,12 @@ consensus semantics относится к соответствующему св�
 
 ### Короткое сообщение для передачи задачи
 
-> Начни с этого START_HERE.md и следуй ссылкам на актуальные VALIDATION и ledger.
-> Сверь refs, сформируй первые 3–5 пакетов с оценками и критериями приёмки,
-> затем выполняй независимые пакеты в интеграционной ветке.
-> Соблюдай решения PORT/ADAPT/REJECT/DEFER, сохраняй свойства Qaspa и подтверждай
-> каждый результат точными проверками. PR #20 учитывай как отдельный paused intake.
-> Решения по протоколу готовь в виде ограниченных вариантов; по остальной работе продолжай.
+> Начинай реализацию по START_HERE.md. В IMPLEMENTATION уже указана первая очередь,
+> package cards, source SHA, порядок, зависимости и приёмка; execution map покрывает
+> все 172 upstream commits. Сверь baseline/master и дубликаты PR #20, затем выполняй
+> независимые пакеты в одной integration ветке/PR. Для ведущего Claude Code используй
+> Opus 5.5 / high, для ограниченных помощников Sonnet 5.5 / high.
+> Сохраняй Qaspa network/PQ/wallet/service contracts; каждый результат подтверждай
+> exact-source tests и evidence. DECISIONS объясняет, что можно делать сейчас и
+> какое согласование нужно перед format freeze или activation. PR #20 остаётся
+> paused intake; runtime PASS и mainnet readiness не следуют из готовности плана.

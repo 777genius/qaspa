@@ -1,6 +1,8 @@
 # Qaspa — полный план синхронизации с актуальным Rusty Kaspa
 
-> **Начать реализацию:** [единая точка входа для разработчика и агентов](./sync-inventory/START_HERE.md) — порядок чтения, смысл решений, первые пакеты, правила PR и проверки.
+> **Начать реализацию:** [единая точка входа для разработчика и агентов](./sync-inventory/START_HERE.md) — конкретная первая очередь, правила PR, проверки и Claude Code configuration.
+
+> **Актуальная инструкция исполнителю:** [IMPLEMENTATION](./sync-inventory/IMPLEMENTATION.md), [DECISIONS](./sync-inventory/DECISIONS.md), [TEST_COMMANDS](./sync-inventory/TEST_COMMANDS.md) и [маршрут всех 172 upstream SHA](./sync-inventory/implementation-map.tsv). Они уточняют исторические §70–73/112–113/122: entry contracts, format freeze и runtime acceptance разделены; рекомендации не выдаются за утверждённые решения.
 
 > **Текущий результат аудита и пробного переноса:** [migration ledger и E2E evidence](./sync-inventory/VALIDATION.md). Этот отчёт и текущий TSV имеют приоритет над историческими счётчиками и CI snapshots ниже. Полный план описывает последующие пакеты миграции; их acceptance gates сохраняются.
 
@@ -6599,7 +6601,7 @@ The first implementation trial is [PR #23 — spin 0.9.9 + hashes package archiv
 - `91888a4a25ddeb941124ceaa05d7357fe72fe3d5`: spin 0.9.8 → 0.9.9;
 - `24854ef83998a6da29f4012fb6d2a8e225685702`: include `src/**/*.asm` so the Windows MSVC Keccak assembly source is present in the published `kaspa-hashes` crate.
 
-The slice deliberately excludes upstream release version metadata, Toccata activation/mempool mass policy, and unrelated packaging changes. It is isolated from consensus/network identity and does not alter ML-DSA or wallet behavior. Acceptance requires exact-HEAD Linux and Windows package checks plus the root Rust workflow; queued checks are not PASS. PR #23 remains Draft until the corrected Linux and Windows package checks, Cargo archive verification, and root Rust checks complete on the final exact HEAD. The initial Windows package-list failure and workflow assertion correction are recorded in reconciliation addendum §26.
+The slice deliberately excludes upstream release version metadata, Toccata activation/mempool mass policy, and unrelated packaging changes. It is isolated from consensus/network identity and does not alter ML-DSA or wallet behavior. PR #23 is qualified at source `5042da0801103d57ec78c2809a6f781d53f27ace` with completed Ubuntu/Windows package/archive verification and root Rust checks; it remains Draft for maintainer review and is not merged or released. Current exact-source evidence and runtime limitations are recorded in [VALIDATION](./sync-inventory/VALIDATION.md); the initial Windows package-list failure is historical evidence, not a current PASS.
 
 
 ### Repeatable inventory refresh and review preservation
@@ -6609,7 +6611,7 @@ The repository now includes `scripts/upstream-sync/refresh_inventory.py` and the
 - derives upstream commits and Qaspa-side commits separately (excluding already-imported upstream ancestry from the Qaspa count);
 - records every merge commit with its full parent list;
 - rebuilds tracked-blob deltas and path overlaps;
-- carries human decisions forward by commit SHA/path and marks every new commit/overlap as `REVIEW_REQUIRED`;
+- carries recorded review decisions forward by commit SHA/path and marks every new commit/overlap as `REVIEW_REQUIRED`;
 - fails CI if commit rows are missing/stale, any decision lacks evidence, or the tracked path manifests differ from Git trees.
 
-It never merges, cherry-picks, pushes, or changes the ledger. The inventory output is uploaded as a CI artifact. The pinned CI snapshot currently validates 372 commit rows (172 upstream, 203 Qaspa-side). Any future upstream update must refresh refs deliberately and review all new rows before implementation.
+It never merges, cherry-picks, pushes, or changes the ledger. The inventory output is uploaded as a CI artifact. The pinned CI snapshot currently validates 372 commit rows (172 upstream, 200 Qaspa-side). Any future upstream update must refresh refs deliberately and review all new rows before implementation.

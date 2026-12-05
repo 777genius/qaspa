@@ -49,6 +49,9 @@ jobs:
             --check \
             --verify-path-manifests
 
+      - name: Validate implementation routing
+        run: python3 scripts/upstream-sync/check_implementation_map.py
+
       - name: Upload generated inventory
         if: ${{ always() && steps.validate.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4
