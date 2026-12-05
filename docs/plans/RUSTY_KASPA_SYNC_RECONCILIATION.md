@@ -2112,3 +2112,36 @@ No branch protection, required checks, or owner approval is to be bypassed. PR #
 ### 18.5 Current status is not qualification
 
 At the time this section was added, PR #20 is open and Draft. The historical CI snapshots in its description are not current evidence. Re-read its exact head, base, checks and review state before each integration decision. No PR #20 change is considered upstream-synchronized, independently reviewed, or production-qualified solely by being present in that branch.
+
+
+## 19. Final six upstream ledger rows and baseline refresh (2026-12-05)
+
+Current refs: Qaspa master `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`, Rusty Kaspa master `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`, historical common-base anchor `3be6630fea6eccc87f9bd3341f498c777317cc72`. Current upstream and Qaspa recursive trees are non-truncated. The historical common-base tree object is no longer retrievable through the current API endpoint, so prior complete manifests were retained and the three verified Qaspa commits after the prior Qaspa snapshot were applied. This is not represented as a fresh common-base tree rebuild.
+
+The original 369-row ledger was not 369 upstream commits: it comprised 172 upstream-side and 197 Qaspa-side commits. Three Qaspa commits after the prior snapshot were appended, so the ledger now has 372 rows (172 upstream + 200 Qaspa).
+
+The six formerly unreviewed upstream commits were source-reviewed individually:
+
+| Commit | Disposition | Evidence / dependency |
+|---|---|---|
+| `04b0d135` | `DEFER_PRE_TOCCATA_STANDARD_MASS_WINDOW_BUNDLE` | Temporary 100k standard-mass cap and 30-minute relaxation are tied to Toccata activation. Do not import independently into Qaspa's distinct mass/activation model. |
+| `ae51b8a5` | `SKIP_UPSTREAM_TN10_REENABLE_GUARD_REMOVAL` | Removes upstream Testnet-10 startup refusal; Qaspa's network identity and configured testnet suffix remain independently owned. |
+| `01b532e8` | `SKIP_UPSTREAM_RELEASE_VERSION_BUMP` | Package/workspace version metadata only; Qaspa release version is independent. |
+| `91888a4a` | `ADAPT_SPIN_0_9_9_AND_REVIEW_PACKAGE_ARCHIVE_RULES` | Qaspa Cargo.lock still has spin 0.9.8; upstream moves to 0.9.9 for an unsound ownership-extraction fix. Adapt this dependency fix separately. |
+| `24854ef8` | `ADAPT_INCLUDE_ASM_FOR_HASHES_PACKAGE` | Qaspa tracks `crypto/hashes/src/asm/keccakf1600_x86-64-msvc.asm`, but workspace package include lacks `src/**/*.asm`. Add narrow pattern and verify package archive and Windows MSVC build. |
+| `338d13c1` | `ADAPT_QASPA_SECURITY_POLICY_WITHOUT_UPSTREAM_REWARD_CLAIMS` | Adapt private GitHub Security Advisory reporting guidance; omit upstream-specific Discord/reward claims. |
+
+Three Qaspa commits after the previous snapshot were also classified:
+- `f9725e59`: devnet-only two-node ML-DSA P2PK relay/peer propagation test; keep as Qaspa-specific evidence, not key-hash invoice or mainnet proof.
+- `680d3e62`: Qaspa README and services README project/service documentation.
+- `66aef64f`: Qaspa README positioning refinement; documentation only.
+
+### Dependency implications and first integration trial
+
+- `spin` 0.9.8→0.9.9 is a workspace dependency/lockfile change; qualify it independently with full workspace tests and dependency-tree review.
+- MASM include depends on package archive contents and the Windows MSVC build script; verify `cargo package --list` and package build on Windows MSVC.
+- The pre-Toccata cap depends on activation, transient mass and mempool standardness; keep it bundled with the full activation feature if ever adopted.
+- TN10 guard removal depends on network identity, ports, seeders and genesis; not a generic daemon patch.
+- SECURITY.md is governance/docs and should reflect Qaspa's actual private reporting path.
+
+The first sync trial should be the smallest complete non-consensus package: adapt the `spin` dependency fix and MASM package-include fix together in a focused branch/PR, preserve Qaspa ML-DSA dependencies, run workspace checks plus package archive verification, and run Windows MSVC package build. It must be compared against the exact upstream patches and not import unrelated upstream release metadata.
