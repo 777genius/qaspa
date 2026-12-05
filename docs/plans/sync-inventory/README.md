@@ -136,7 +136,7 @@ The later overlap batches document the UTXO index storage-layout migration, stag
 
 The notification review confirms the full/reduced BlockAdded subscription state machine and legacy v1→v2 scope decode. It also flags that `StealthUtxosChangedNotification` in `notify` is currently test-helper-only; production RPC message definitions do not by themselves prove producer/subscription delivery. See reconciliation addendum §65.
 
-The final inventory recount confirms 141/141 overlap paths have non-empty source review status, disposition, evidence and timestamp; 245/369 commit rows are reviewed, with 124 still requiring patch/merge-parent review. See reconciliation addendum §66 for the exact readiness boundary.
+The final inventory recount confirms 141/141 overlap paths have non-empty source review status, disposition, evidence and timestamp; 251/369 commit rows are reviewed, with 118 still requiring patch/merge-parent review. See reconciliation addendum §66 for the exact readiness boundary.
 
 The ML-DSA invoice script limit distinction is explicit: 2,500 bytes per VM push element, 10,000 bytes for complete VM/consensus script, but 2,500 bytes for the entire input signature script in mempool standardness. The 3,739-byte key-hash scriptSig therefore fails current relay; a class-aware 4,000-byte PQ-only exception is a candidate, not an approved global change (§§2.2/11).
 
