@@ -1944,3 +1944,17 @@ The machine ledger now records **266/369 reviewed** (182 source/patch, 84 scope)
 - **PR #22** remains an open proposed revert of the earlier direct-to-master ML-DSA E2E test commit. Do not merge it after PR #19 without reconciling the test-file history; it could remove the test path PR #19 is now qualifying.
 
 Current master is `680d3e62`. PR #20 and PR #18 still have the original `d32b0316` merge base and are two commits behind master, although GitHub reports them mergeable. Branch protection, independent review and exact-HEAD PASS remain separate merge gates. No merge or release is claimed by this update.
+
+
+## 85. RPC optional-version and CI-only migration review (2026-12-05)
+
+Six additional upstream commits are now dispositioned:
+
+- `f643baf4` removes explicit version-1 guards and unsupported-version errors from the Borsh deserializers for optional block, header and transaction models, then reads the current field layout unconditionally. This is a wire-compatibility regression risk: unknown future versions can be silently decoded as the old layout. Qaspa should retain strict version rejection or add explicit version-specific decoders with old/new fixtures; do not port this as cleanup.
+- `caef861f` replaces `cargo install` for cargo-nextest/wasm-pack with `taiki-e/install-action@v2`. CI-only; if adopted, pin the action to a reviewed commit SHA and verify tool versions/cache behavior.
+- `f5f52766` adds `apt-get update` before gcc-multilib installation in a deploy workflow. CI/deploy bootstrap only; no product source change.
+- `c6aa1865` removes `--release` from several CI build/test/doc commands and reformats a large wallet-generator test input without changing its semantics. This changes the test profile, not the product; preserve release qualification unless cold/warm runtime and memory measurements justify a separate profile change.
+- `e76968e3` adds a Windows MSVC aligned-allocation stub/build script and checked Risc0 seal parsing. Qaspa's current txscript crate has no Risc0 dependency or the referenced `zk_precompiles/risc0` source tree, so this is not applicable to the current Qaspa scope. Reassess only if Risc0 precompiles are intentionally adopted.
+- `a6668552` replaces manual Cargo caches with `rust-cache` and adds dev-profile optimization overrides for consensus/crypto crates. No consensus source change; defer until CI compile-time, test-time, memory and debug/release parity are measured.
+
+The machine ledger now records **272/369 reviewed** (183 source/patch, 89 scope) and **97 NOT_REVIEWED** (30 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. These dispositions explicitly separate protocol compatibility risks from CI-only optimizations; none of the CI-only changes is required for the current product E2E.
