@@ -1,9 +1,12 @@
-# Qaspa Genesis v1 — Acceptance and End-to-End Test Contract
+# Qaspa — Stage B Release and Stage A Upgrade Acceptance
 
-**Status:** Draft acceptance contract; no production qualification implied.  
+**Status:** Acceptance contract aligned with the owner-accepted B-to-A sequence; no production qualification implied.
+
 **Parent:** [QASPA_MVP.md](QASPA_MVP.md)
 
-This document defines what must be demonstrated before calling Genesis v1 an MVP. Tests must exercise the real transaction and network boundaries. Mock-only, VM-only, API-only and warning-only results are useful lower-level evidence but cannot satisfy the end-to-end gates below.
+This document defines what must be demonstrated before releasing transparent PQ payments in Stage B (Genesis v1), and before enabling one-time receiver unlinkability in the later Stage A update. Tests must exercise the real transaction and network boundaries. Mock-only, VM-only, API-only and warning-only results are useful lower-level evidence but cannot satisfy the end-to-end gates below.
+
+**Stage B requires G0–G5 and G7–G9. G6 is outside B's scope, not PASS or a skipped test credited as completion.** Stage A requires G6 and requalification of every affected shared gate, including upgrade compatibility on the existing chain.
 
 ## 1. Evidence rules
 
@@ -33,21 +36,21 @@ This document defines what must be demonstrated before calling Genesis v1 an MVP
 
 ### G0 — Product and protocol freeze
 
-- Owner decisions recorded with version and rationale.
-- Conflicting receiver-discovery proposals (ML-KEM encrypted discovery vs invoice key-hash-only) are reconciled into one canonical versioned specification.
-- Threat model states what receiver unlinkability does and does not protect.
-- Output/script/address/invoice serialization and versioning are canonical.
+- Record the owner's 5 December 2026 acceptance of B first, A later and the other conditional recommendations; distinguish accepted direction from remaining exact protocol parameters.
+- Freeze the shared Stage B output/script/address serialization, compact PQ commitment, suite/version identifiers and transparent-payment threat model in a canonical specification.
+- Reconcile opcode allocation with the selected upstream baseline and PR #18/#19 before assigning an encoding; an older opcode table is insufficient.
 - Chain binding, signing context/mode, RNG requirements and suite migration are specified.
-- Consensus activation and upgrade policy are specified.
-- Independent cryptographic review scope and required reviewer are identified before mainnet enablement.
+- Version allocation and consensus activation/upgrade policy preserve B output validation and prevent unknown semantics from bypassing PQ authorization.
+- Before A, reconcile the ML-KEM and invoice-key-hash proposals into the selected canonical invoice/discovery specification and exact receiver-privacy threat model. These invoice-specific decisions do not block B; any shared output/signing rules used by B must already be frozen for B.
+- Independent cryptographic review scope, reviewer and required findings disposition are recorded; complete the required review of the shared PQ contract before mainnet enablement and the additional privacy review before A.
 
-**PASS:** all protocol choices that affect genesis/consensus are approved and frozen in a versioned specification. Open research items are not silently treated as approved.
+**PASS:** the applicable release's protocol contract is frozen under the accepted direction, with unresolved constants and required review findings resolved. Product acceptance alone is not protocol or release qualification.
 
 ### G1 — Independent chain identity and genesis
 
 - Two clean builds generate byte-identical genesis and consensus parameter manifests.
 - A node configured for Qaspa rejects incompatible network identity; wrong genesis/chain identity is tested.
-- P2P, RPC, wallet, invoice, pool, faucet (if used) and explorer resolve the same expected chain identity.
+- P2P, RPC, wallet, miner, explorer and any participating pool/faucet resolve the same expected chain identity. Stage A additionally verifies invoice identity binding.
 - Address prefix and friendly network name are not accepted as the sole security check.
 - Genesis contains no hidden premine or unaccounted initial allocation.
 - Fresh nodes with separate data directories sync and agree on genesis and chain tip.
@@ -57,11 +60,13 @@ This document defines what must be demonstrated before calling Genesis v1 an MVP
 ### G2 — PQ transaction and consensus contract
 
 Positive vectors:
+
 - valid Genesis v1 PQ output and spend;
 - correct ML-DSA key, signature, context, chain binding and sighash;
 - canonical serialization and version handling.
 
 Negative vectors:
+
 - wrong key, wrong signature, truncated/oversized key or signature;
 - wrong network/chain ID, suite or version;
 - classical Schnorr/ECDSA fallback against a PQ-protected output;
@@ -73,7 +78,7 @@ Negative vectors:
 
 ### G3 — Mempool, fees and resource policy
 
-- Proposed key-hash witness (~3,739 bytes in the current design) is tested through the actual contextual mempool policy, not only VM execution.
+- Stage B's compact PQ payment/reward witness (~3,739 bytes in the current candidate design) is tested through the actual contextual mempool policy, not only VM execution. Deferring invoices does not defer this shared relay requirement.
 - If a larger cap is approved, it is class-aware: the new PQ class gets its explicitly reviewed bound; legacy classes retain their prior bound.
 - Test 3,739 accepted for the approved PQ class, 4,001 rejected, and 2,501 still rejected for legacy classes if the proposed 4,000/2,500 policy is adopted.
 - Per-element limits remain distinct from whole signature-script limits.
@@ -87,14 +92,14 @@ Negative vectors:
 ### G4 — Wallet send, receive, backup and restore
 
 - Create a new PQ wallet/account without silently defaulting to a classical spend path.
-- Create invoice/address; private invoice key material is durably encrypted and journaled before invoice export.
-- Pay from wallet B; wallet A discovers the output and confirms the expected amount.
+- Create an ordinary PQ receive address; its private key and recovery metadata are durably encrypted and persisted before exposing the address.
+- Pay from a second wallet; the recipient discovers the output and confirms the expected amount.
 - Send with multiple inputs, change and send-all; calculate fees/mass from actual PQ transaction shape.
 - Close/reopen wallet and recover from backup on a clean machine.
 - Restored wallet re-scans, rediscovers prior outputs and spends a second output.
-- Wrong password, corrupted backup, rollback/stale journal, duplicate invoice and interrupted save/export are tested.
+- Wrong password, corrupted backup, stale key state and interrupted key save/address exposure are tested without losing access to previously confirmed funds.
+- Wallet and backup schemas are versioned; supported recovery and downgrade behavior are explicit.
 - Scan-only export cannot spend.
-- Invoice reuse is detected/warned and is not described as consensus-enforced one-time uniqueness.
 
 **PASS:** the original and restored wallet independently control the same expected funds and both complete valid PQ spends without classical fallback.
 
@@ -110,18 +115,33 @@ Negative vectors:
 
 **PASS:** named ASIC/firmware configuration produces an accepted Qaspa block, its reward matures, is received and is spent using the approved PQ contract.
 
-### G6 — One-time receiver privacy lifecycle
+### G6 — Stage A privacy lifecycle and B-to-A upgrade
+
+This gate is required for A and explicitly outside the Stage B release scope. Invoice-specific checks supplement the shared G4 key-storage/recovery requirements.
 
 - Recipient creates a fresh invoice and safely persists private key state before sharing.
 - Sender imports/validates invoice and checks exact chain/suite/amount/expiry metadata.
 - Payment is accepted and recipient scanner discovers the output.
 - Public chain output does not directly expose the persistent recipient identity under the reviewed threat model.
 - Amounts, sender inputs, timing, graph and network metadata are documented as public.
-- Reusing an invoice triggers a warning and is visible as a privacy downgrade.
+- Duplicate/reused invoice handling triggers a warning and is visible as a privacy downgrade; one-time use is not represented as a consensus uniqueness guarantee.
+- Wrong password, corrupted invoice backup, rollback/stale journal and interrupted invoice save/export are tested. Key persistence must complete before invoice exposure.
 - Restore and reorg do not lose or duplicate invoice/UTXO state.
 - Independent cryptographic reviewer checks key anonymity, commitment properties, the selected discovery mechanism (including KEM/AEAD only if selected), context binding, replay, side channels and key erasure.
 
-**PASS:** reviewed receiver-unlinkability claim is demonstrated by reproducible tests and the public documentation makes no stronger anonymity claim.
+Upgrade acceptance:
+
+- Begin with a populated Stage B chain and wallet: payment history, existing UTXOs, mining rewards, recorded balances and a B-format backup.
+- Upgrade without resetting genesis, Chain ID, history, supply rules or existing UTXOs. Account for any balance changes through explicit test transactions and preserve reward maturity behavior.
+- Spend existing B outputs after upgrade; restore the B backup in A software and spend the recovered B funds.
+- Receive and spend new A invoice outputs, back up their newly generated keys, restore that updated backup and spend again. Demonstrate the documented limit that an old B backup cannot recover independent A keys created after it.
+- Test crash-safe wallet-schema migration and recovery; document whether old software can open migrated data and prevent unsupported downgrade from corrupting it.
+- For a wallet/service-only A release, unchanged released B nodes must accept, relay, mine and validate A-generated transactions under the same consensus and mempool policy. Evidence must establish compatibility rather than infer it from a VM test.
+- If consensus semantics or relay policy differ, specify the affected node/miner/service updates and activation or rollout rules. Test mixed versions, relevant pre/post-activation behavior and reorg recovery; do not describe this as a wallet-only update.
+- Requalify affected G2–G5 and G7–G9, including old and new payment paths, recovery, services and the upgrade runbook.
+- Document that B-era public history remains visible: transfers from old outputs to fresh A destinations leave transaction edges, and co-spending invoice outputs can link them.
+
+**PASS:** the reviewed receiver-unlinkability claim and same-chain upgrade contract pass reproducible checks; existing B funds remain usable and public documentation makes no retrospective or stronger anonymity claim.
 
 ### G7 — Multi-node network and reorg
 
@@ -129,7 +149,7 @@ Negative vectors:
 - Valid PQ transaction propagates to peers and is included in a block.
 - Peers agree on accepted transaction/block and resulting UTXO state.
 - Restart, delayed peer, temporary partition and reconnection are exercised.
-- Reorg removes/reinstates transactions and wallet invoice state consistently.
+- Reorg removes/reinstates transactions and wallet UTXO/balance state consistently; Stage A additionally checks invoice lifecycle state.
 - New node syncs from scratch and reaches the same canonical tip.
 - Wrong-chain peer and incompatible protocol version are rejected or isolated as specified.
 
@@ -143,7 +163,7 @@ Negative vectors:
 - Address history, balance and UTXO queries match node/wallet state for the tested PQ output classes.
 - Restart/reindex/reorg repairs indexed state correctly.
 - Readiness is unhealthy if required DB or node dependencies are unavailable.
-- API and pool verify immutable chain identity, not only a generic `mainnet/testnet/devnet` label or `isSynced`.
+- API and any participating pool verify immutable chain identity, not only a generic `mainnet/testnet/devnet` label or `isSynced`.
 
 **PASS:** independently queried node, DB/API and browser show the same expected chain state through new blocks and recovery.
 
@@ -158,44 +178,48 @@ Negative vectors:
 - Operator key recovery, node replacement and incident runbook exercised.
 - Resource measurements include CPU, RAM, disk growth, bandwidth, block/transaction rates and ML-DSA verification load.
 - External PoW availability/concentration risks and the limits of the initial miner set are published.
+- For Stage A, rehearse the documented same-chain upgrade and recovery procedure on a populated B deployment; do not replace it with a fresh-genesis installation.
 
 **PASS:** the release can be independently installed and operated under published parameters; this is not a claim that a small initial network has mature economic security.
 
-## 4. Required primary vertical slice
+## 4. Required primary vertical slice for Stage B
 
-Before broad UI, pool or privacy expansion, implement and demonstrate this smallest integrated slice:
+Before broad UI, pool or Stage A privacy expansion, implement and demonstrate this smallest integrated transparent-PQ slice:
 
 1. Start two nodes from the selected Qaspa dev genesis.
-2. Create two PQ wallets.
-3. Fund wallet B using a valid dev-only PQ coinbase/reward path; do not use a classical-signer faucet as evidence of PQ funding.
-4. Wallet B sends one PQ transaction to wallet A.
+2. Create two PQ wallets with ordinary receive addresses and durable key storage.
+3. Fund the payer using a valid dev-only PQ coinbase/reward path; do not use a classical-signer faucet as evidence of PQ funding.
+4. The payer sends one PQ transaction to the recipient.
 5. Transaction passes consensus, mempool and P2P relay.
-6. Wallet A receives and spends it.
+6. The recipient receives and spends it.
 7. Restart both nodes and wallets; repeat from persisted state.
-8. Restore wallet A from backup on a clean data directory and spend a second received output.
+8. Restore the recipient wallet from backup on a clean data directory and spend a second received output.
 9. Verify wrong-chain, wrong-signature and classical-fallback negative cases.
 
-This slice is an integration checkpoint, not a substitute for the separate receiver-privacy and mining qualification gates.
+This slice is an integration checkpoint. Stage B still requires every applicable release gate, including real ASIC reward/maturity/spend and multi-node qualification. G6 does not block B; it becomes mandatory before claiming Stage A receiver privacy.
 
 ## 5. Existing test suites: explicit boundaries
 
 - ML-DSA unit/script/VM tests prove primitive and script behavior only.
-- The direct ML-DSA P2PK two-node devnet test described in PR #19 uses a test-node-only stealth-policy override. It does not qualify Genesis key-hash invoices or default mainnet policy.
+- The direct ML-DSA P2PK two-node devnet test described in PR #19 uses a test-node-only stealth-policy override. It does not qualify Stage B's final compact PQ contract, Stage A invoices or default mainnet policy.
 - PR #20's service pipeline covers the service data path; it does not prove PQ wallet signing, coinbase maturity/spend or invoice recovery.
 - Existing Explorer E2E must fail when required binaries/fixtures/data are missing. A no-op seed command or readiness echo is not evidence.
 - Historical workflow success is not current exact-HEAD evidence.
 
 ## 6. Evidence ledger template
 
-| Gate | Commit SHA | Command/workflow | Result | Artifact/log | Reviewer | Remaining gap |
-|---|---|---|---|---|---|---|
-| G0 | TBD | TBD | Not run | TBD | TBD | Owner decisions |
-| G1 | TBD | TBD | Not run | TBD | TBD | Independent genesis |
-| G2 | TBD | TBD | Not run | TBD | TBD | Genesis PQ consensus |
-| G3 | TBD | TBD | Not run | TBD | TBD | Relay/fee calibration |
-| G4 | TBD | TBD | Not run | TBD | TBD | PQ wallet recovery |
-| G5 | TBD | TBD | Not run | TBD | TBD | PQ reward spend |
-| G6 | TBD | TBD | Not run | TBD | TBD | Reviewed invoice protocol |
-| G7 | TBD | TBD | Not run | TBD | TBD | Multi-node reorg |
-| G8 | TBD | TBD | Not run | TBD | TBD | Service consistency |
-| G9 | TBD | TBD | Not run | TBD | TBD | Launch rehearsal |
+| Gate | Release applicability | Commit SHA | Command/workflow | Result | Artifact/log | Reviewer | Remaining gap |
+|---|---|---|---|---|---|---|---|
+| G0 | B; update for A | TBD | TBD | Not run | TBD | TBD | Final protocol constants, specification and required review |
+| G1 | B; preserve for A | TBD | TBD | Not run | TBD | TBD | Independent genesis and unchanged upgrade identity |
+| G2 | B; requalify if affected by A | TBD | TBD | Not run | TBD | TBD | Genesis PQ consensus |
+| G3 | B; requalify if affected by A | TBD | TBD | Not run | TBD | TBD | Relay/fee calibration |
+| G4 | B; requalify for A wallet changes | TBD | TBD | Not run | TBD | TBD | PQ wallet recovery |
+| G5 | B; requalify if affected by A | TBD | TBD | Not run | TBD | TBD | PQ reward spend |
+| G6 | A only; outside B scope | TBD | TBD | Not run for A | TBD | TBD | Reviewed invoice protocol and same-chain upgrade |
+| G7 | B; requalify affected A scenarios | TBD | TBD | Not run | TBD | TBD | Multi-node reorg |
+| G8 | B; requalify affected A scenarios | TBD | TBD | Not run | TBD | TBD | Service consistency |
+| G9 | B launch; A upgrade rehearsal | TBD | TBD | Not run | TBD | TBD | Launch/upgrade rehearsal |
+
+Release applicability is a scope declaration, not a test result. Keep G6's A qualification visible without counting it as PASS or skipped evidence for B. No runtime result is established by this document.
+
