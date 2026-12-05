@@ -380,7 +380,7 @@ func (c *Client) GetNetworkHashRate(ctx context.Context, windowSize uint32) (uin
 		},
 	}
 
-	resp, err := c.send(msg)
+	resp, err := c.send(ctx, msg)
 	if err != nil {
 		return 0, err
 	}
