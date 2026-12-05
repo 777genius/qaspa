@@ -47,5 +47,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: qaspa-upstream-sync-inventory
-          path: \${{ runner.temp }}/qaspa-sync-inventory/
+          path: ${{ runner.temp }}/qaspa-sync-inventory/
           if-no-files-found: error
