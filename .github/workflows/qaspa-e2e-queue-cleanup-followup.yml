@@ -33,7 +33,6 @@ jobs:
           TARGETS = {
               'docs/pq-stealth-genesis-v1': ('3696ea1683149d370ec1a84a90e84235a77f0592', {209690947}),
               'fix/api-realip-rate-limit-spoofing': ('30b16d0f6f046d64e62fb3314b1798cad66faa85', {209690947, 441108772, 441108773, 441108778, 441349708}),
-              'docs/qaspa-mvp-product-plan': ('9d9ba8a19fdf90a2ad78a56f7de864ae5dde0afa', {209690947}),
           }
           EVENTS = ('push', 'pull_request')
           MAX_PAGES, MAX_RUNS, MAX_REQUESTS, RESERVE = 10, 1100, 2000, 50
@@ -229,7 +228,13 @@ jobs:
                   print(f"OUTCOME id={run['id']}: {entry['outcome']}")
               if runs: time.sleep(2)
               verify_heads(api)
-              report['remaining'] = [r['id'] for r in snapshot(api, cutoff, own_id)]
+              for attempt in range(13):
+                  report['remaining'] = [r['id'] for r in snapshot(api, cutoff, own_id)]
+                  if not report['remaining']: break
+                  if attempt == 12: break
+                  print(f"POSTCHECK waiting for {len(report['remaining'])} queued cancellation(s)", flush=True)
+                  time.sleep(5)
+                  verify_heads(api)
               if report['remaining']: raise Stop('Postcheck still sees superseded queued runs; no additional mutations attempted')
               report['result'] = 'PASS: eligible obsolete queue empty; protected branch heads unchanged'
           def summary(report):
