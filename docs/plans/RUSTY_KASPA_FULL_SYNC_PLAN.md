@@ -6469,7 +6469,7 @@ This validates:
 - exact same-path intersection;
 - manifest status consistency.
 
-It does not validate semantic correctness of all 369 commits or all 3,144 path changes. Those remain patch/call-graph/test review work. The inventory itself is now internally consistent and source-ref complete.
+It does not validate semantic correctness of all 372 current commit rows or all 3,144 path changes. Those remain patch/call-graph/test review work. The inventory itself is now internally consistent and source-ref complete.
 
 
 ## 131. Important correction: upstream wallet mass and signer are also Schnorr-shaped
