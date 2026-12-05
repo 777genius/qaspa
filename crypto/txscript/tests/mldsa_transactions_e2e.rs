@@ -499,9 +499,8 @@ fn test_mldsa_transaction_creation_and_mining() {
 
     let mut recipient_balance = 0;
     for _ in 0..60 {
-        let recipient_utxos = network.nodes[0]
-            .get_utxos_by_address(&recipient_wallet.address_string())
-            .expect("Failed to get recipient UTXOs");
+        let recipient_utxos =
+            network.nodes[0].get_utxos_by_address(&recipient_wallet.address_string()).expect("Failed to get recipient UTXOs");
         recipient_balance = recipient_utxos.iter().map(|u| u.amount).sum();
         if recipient_balance >= amount_to_send {
             break;
@@ -514,9 +513,8 @@ fn test_mldsa_transaction_creation_and_mining() {
     // Verify that the mined output also reaches the peer's indexed UTXO view.
     let mut peer_recipient_balance = 0;
     for _ in 0..60 {
-        let recipient_utxos = network.nodes[1]
-            .get_utxos_by_address(&recipient_wallet.address_string())
-            .expect("Failed to get peer recipient UTXOs");
+        let recipient_utxos =
+            network.nodes[1].get_utxos_by_address(&recipient_wallet.address_string()).expect("Failed to get peer recipient UTXOs");
         peer_recipient_balance = recipient_utxos.iter().map(|u| u.amount).sum();
         if peer_recipient_balance >= amount_to_send {
             break;
