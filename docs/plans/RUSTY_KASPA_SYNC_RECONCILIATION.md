@@ -1847,7 +1847,7 @@ The implementation remains classical secp256k1 ECDH/Schnorr and is **not post-qu
 
 ## 78. Exact ledger recount and current integration state (2026-12-05)
 
-The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **251/369 reviewed**: 177 source/patch reviews and 74 scope dispositions; **118/369 remain NOT_REVIEWED**. By source, upstream has 121 reviewed (74 source/patch, 47 scope) and 51 unreviewed; Qaspa has 130 reviewed (103 source/patch, 27 scope) and 67 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
+The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **255/369 reviewed**: 181 source/patch reviews and 74 scope dispositions; **114/369 remain NOT_REVIEWED**. By source, upstream has 125 reviewed (78 source/patch, 47 scope) and 47 unreviewed; Qaspa has 130 reviewed (103 source/patch, 27 scope) and 67 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
 
 Current PR #20 advanced to HEAD `3f6a7721836c567317109b460c3cf603650d4562` (82 changed files). A concrete Services API test inconsistency was found and corrected on that branch: `Config.Validate` uses `netip.ParsePrefix`, but its test had treated an IPv4 host string without a prefix length as valid. The test now explicitly expects that malformed CIDR to be rejected. Exact-HEAD workflows were triggered for this commit; at the time of this update all 13 check runs were queued/pending, so no PASS is claimed.
 
@@ -1881,4 +1881,16 @@ Six additional upstream commits are now dispositioned in the ledger:
 - The follow-up Testnet 12 commits alter only upstream operator documentation (sample TPS and source branch/miner instructions) or add a Testnet-12-only DNS seeder. They are not Qaspa operational instructions.
 - KIP-16 is a coupled 52-file consensus/resource package: ZK precompile opcodes and verifiers, script/element limits, standard transaction mass, sigop accounting, txscript/WASM APIs, tests, benchmarks and dependency changes. Its pieces cannot be cherry-picked independently. It also adds JS example scripts containing a fixed devnet private key; those are disposable local-devnet examples and must be sanitized or clearly constrained before any product-facing reuse. No KIP-16 code is imported into Qaspa by this audit.
 
-The current ledger count is **251/369 reviewed** (177 source/patch, 74 scope), with **118 remaining** (51 upstream, 67 Qaspa); the 141/141 overlap paths remain reviewed. Exact-HEAD CI and integration reconciliation remain separate gates.
+The current ledger count is **255/369 reviewed** (181 source/patch, 74 scope), with **114 remaining** (47 upstream, 67 Qaspa); the 141/141 overlap paths remain reviewed. Exact-HEAD CI and integration reconciliation remain separate gates.
+
+
+## 81. Consensus database, pruning and P2P merge review (2026-12-05)
+
+Four additional upstream merge commits are now source-reviewed:
+
+- `6cc329ea` changes relation storage to a single level-0 store and adds DB scheme version 6. The corresponding Qaspa daemon migration is present: it deletes old higher-level relation ranges and only advances metadata after the delete. Qaspa uses `saturating_add(1)` for the exclusive upper prefix. This is a data migration, not a routine refactor; qualify a real v5 database with retained level-0 data, deleted higher-level data, restart/reopen, pruning-proof build/validation and interrupted-migration retry before calling it safe.
+- `4e2a1f7a` moves the existing selected-parent depth traversal into `GhostdagReaderExt`; parent and merge versions show the same loop and arithmetic. Treat it as a refactor and retain pruning-proof build/validate equivalence tests.
+- `6de9b799` adds `BitOr` for `SigHashType` plus an integration test for signature-hash commitment. It does not change the allowed serialized sighash values; keep `from_u8` validation.
+- `399ebb57` introduces P2P protocol v9 compressed parent runs, version-aware legacy/v9 converters, and canonical run checks. Review found a malformed-input invariant hole: the first `cumulativeLevel=0` run passed validation, but `get(0)` returned that run while `expanded_iter` omitted its zero-length range. That could make direct-parent semantics diverge from the header-hash representation. PR #20 now rejects a zero first cumulative count and adds a regression test. The fix is pushed but not yet CI-qualified.
+
+The ledger now records **255/369 reviewed** (181 source/patch, 74 scope), with **114 NOT_REVIEWED** (47 upstream, 67 Qaspa). The 141/141 overlap paths remain reviewed. DB migration E2E and exact-HEAD CI remain explicit acceptance gates; no consensus or database migration is considered qualified merely because the code compiles.
