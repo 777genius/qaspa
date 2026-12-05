@@ -1174,3 +1174,26 @@ Six additional wallet overlap paths were inspected at both pinned refs:
 
 - 60 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 81 overlap paths remain `NOT_REVIEWED`.
+
+
+## 49. Thirteenth source-level overlap batch: wallet API/events and multisig bounds
+
+Six more wallet overlap paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `wallet/core/src/api/message.rs` | Qaspa adds ML-DSA master seed export and delegation build/sign/apply/revoke/list plus stealth account requests; upstream adds wallet export/import and newer descriptor messages | Preserve both API families with versioned serialization; keep seed/wallet secrets out of logs and unencrypted transport; test authorization and native/WASM round-trip |
+| `wallet/core/src/events.rs` | Qaspa adds master/delegation lifecycle, stealth attach/detach and network mismatch events | Preserve event semantics and update EventKind strings, WASM callback targets and serialization vectors atomically; do not reorder persisted discriminants without versioning |
+| `wallet/core/src/wasm/wallet/wallet.rs` | Qaspa adds stealth unlock/lock/scan, ML-DSA master/seed export and delegation build/sign/apply APIs; upstream has newer wallet import/export IO | Preserve Qaspa feature surface and add compatible wallet IO; require explicit seed-export authorization and test listener cleanup/backup/restore |
+| `wallet/core/src/account/variants/multisig.rs` | Qaspa clamps xpub count to `u8::MAX`; upstream unwraps a checked conversion | Both need explicit constructor/storage validation: clamping can undercount sigops and unwrap can panic. Reject unsupported xpub counts before account creation/load |
+| `wallet/core/src/account/variants/bip32watch.rs` | Same clamp-vs-unwrap difference for watch-only BIP32 account sigop count | Enforce the same documented xpub maximum at construction and decode; test 255/256 and malformed payloads |
+| `wallet/core/src/account/variants/watchonly.rs` | Same clamp-vs-unwrap difference for watch-only account sigop count | Enforce the same documented xpub maximum at construction and decode; test 255/256 and malformed payloads |
+
+### Multisig key-count correctness
+
+A silent clamp is not a safe policy for signature-operation accounting: if an account accepts more than 255 xpub keys, returning 255 undercounts the actual signature requirement. Replacing it with `try_from(...).unwrap()` only converts the undercount into a panic. The safe contract is to reject unsupported xpub counts at the account boundary and on persisted wallet load, with a single shared maximum used by account construction, serialization, signer and sigop calculation.
+
+### Updated overlap progress
+
+- 66 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 75 overlap paths remain `NOT_REVIEWED`.
