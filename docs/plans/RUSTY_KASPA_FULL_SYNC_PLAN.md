@@ -200,7 +200,7 @@ Stealth receiver unlinkability не равна полной анонимност
 
 ### 4.2. Qaspa inventory
 
-Получить полный список всех Qaspa-only commits и изменений после общего предка, включая:
+Получить полный список всех Qaspa-side commits и изменений после общего предка, включая:
 - ML-DSA;
 - FFI;
 - stealth;
@@ -236,7 +236,7 @@ Stealth receiver unlinkability не равна полной анонимност
 
 ### 4.4. Классификация каждого изменения
 
-Каждый upstream commit/file и каждый Qaspa-only change получает одну метку:
+Каждый upstream commit/file и каждый Qaspa-side change получает одну метку:
 
 - **PORT** — переносить без существенной адаптации;
 - **ADAPT** — переносить с изменениями для Qaspa;
@@ -670,7 +670,7 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 7. **Mining/economics:** PoW, ASIC, Stratum, rewards, difficulty и 51% risk согласованы.
 8. **Data/API:** serialization, IDs, database, RPC, protocol versions, wallet backups совместимы.
 9. **Testing/evidence:** каждый критический claim подтверждён реальным тестом/log/benchmark; smoke не выдаётся за E2E.
-10. **Adversarial simplicity review:** попытаться найти путь потери средств, consensus split, PQ bypass, потерю Qaspa-only изменений или ненужную сложность; удалить лишнее.
+10. **Adversarial simplicity review:** попытаться найти путь потери средств, consensus split, PQ bypass, потерю Qaspa-side изменений или ненужную сложность; удалить лишнее.
 
 Для каждого круга сохранить короткий checklist: findings, fixes, unresolved decisions, reviewer. Consensus/PQ conclusions должны быть независимо перепроверены агентом, который не выполнял соответствующий перенос. ИИ-ревью не заменяет независимую криптографическую экспертизу.
 
@@ -723,7 +723,7 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 
 - [ ] Исходные refs и recovery проверены.
 - [ ] Все upstream commits/files классифицированы.
-- [ ] Все Qaspa-only changes учтены.
+- [ ] Все Qaspa-side changes учтены.
 - [ ] PR #17 services сохранены и проверены.
 - [ ] Нет необъяснённых deletions/renames.
 - [ ] Dependency graph и supported builds проходят.
@@ -753,7 +753,7 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 Входит:
 - полная техническая синхронизация upstream;
 - security/correctness fixes;
-- сохранение Qaspa-only changes;
+- сохранение Qaspa-side changes;
 - Qaspa consensus/network/economics;
 - ML-DSA enforcement;
 - сохранение stealth implementation и безопасных ограничений;
@@ -829,7 +829,7 @@ Process-alive/RPC-smoke scripts не являются monetary E2E. Истори
 | Круг | Что критически перепроверено | Исправление/уточнение в плане |
 |---|---|---|
 | 1. Scope and architecture | Не превращается ли синхронизация в переписывание Qaspa или создание второй архитектуры | Зафиксированы одна integration branch, один основной implementation PR, reuse upstream и явные non-goals |
-| 2. History and completeness | Не потеряются ли Qaspa-only changes, ветки, удалённые файлы и восстановленные сервисы | Добавлены полный Git inventory, recovery bundle, PR #17 services и проверка deletions/renames |
+| 2. History and completeness | Не потеряются ли Qaspa-side changes, ветки, удалённые файлы и восстановленные сервисы | Добавлены полный Git inventory, recovery bundle, PR #17 services и проверка deletions/renames |
 | 3. Consensus | Не наследуются ли случайно Kaspa genesis, NetworkId, activation, subsidy или covenant rules | Вынесены отдельные Qaspa network/economics invariants и consensus gate |
 | 4. PQ security | Может ли ML-DSA быть обойдён обычной подписью; доказана ли защита coinbase payout | Запрещён fallback; отдельно вынесены coinbase/script size design и end-to-end reward-to-spend |
 | 5. Privacy | Не называем ли Schnorr-based stealth spend постквантовым и не обещаем ли полную анонимность | Уточнены реальные privacy guarantees и временное ограничение небезопасного spend path |
@@ -1072,7 +1072,7 @@ Baseline tests запускать на исходном Qaspa commit до изм
 Локально выполнить:
 - merge-base detection;
 - `git log --graph --decorate --oneline`;
-- Qaspa-only commits;
+- Qaspa-side commits;
 - upstream-only commits;
 - merge commits;
 - branch ancestry;
@@ -1136,11 +1136,11 @@ Baseline tests запускать на исходном Qaspa commit до изм
 - связан с конкретной file change;
 - классифицирован;
 - привязан к тесту/evidence или объяснению SKIP;
-- проверен на влияние на Qaspa-only code.
+- проверен на влияние на Qaspa-side code.
 
-Каждый Qaspa-only commit должен иметь решение о сохранении/адаптации/замене и доказательство, что его нужное поведение осталось.
+Каждый Qaspa-side commit должен иметь решение о сохранении/адаптации/замене и доказательство, что его нужное поведение осталось.
 
-**Gate B:** inventory закрыт; все изменения имеют решение; неизвестных удалений и неучтённых Qaspa-only функций нет.
+**Gate B:** inventory закрыт; все изменения имеют решение; неизвестных удалений и неучтённых Qaspa-side функций нет.
 
 ## 24. Фаза C — workspace, dependency graph и общие типы
 
@@ -1937,7 +1937,7 @@ Unresolved limitations:
 
 ### Gate 1 — Inventory
 - [ ] полный upstream commit inventory;
-- [ ] полный Qaspa-only inventory;
+- [ ] полный Qaspa-side inventory;
 - [ ] all file changes accounted;
 - [ ] semantic overlap review;
 - [ ] все SKIP обоснованы.
@@ -2044,7 +2044,7 @@ Unresolved limitations:
 Это состояние, в котором:
 1. Qaspa содержит актуальную и поддерживаемую upstream technical base.
 2. Все необходимые upstream security/correctness changes учтены.
-3. Ни одна полезная Qaspa-only функция не потеряна без явного решения.
+3. Ни одна полезная Qaspa-side функция не потеряна без явного решения.
 4. Qaspa genesis/network/economics определены независимо от Kaspa.
 5. Consensus одинаков на всех узлах одной версии Qaspa.
 6. Все заявленные PQ-protected funds действительно требуют ML-DSA на consensus level.
@@ -2428,7 +2428,7 @@ Because the bridge is inherited and also a Qaspa mining integration point, compa
 For each path:
 1. Confirm it exists in current HEAD(s).
 2. Determine whether it changed in the selected upstream range.
-3. Identify Qaspa-only additions/deletions.
+3. Identify Qaspa-side additions/deletions.
 4. Trace direct callers and public API consumers.
 5. Identify tests and fixtures.
 6. Record the decision and evidence.
@@ -2444,7 +2444,7 @@ Do not hard-code this snapshot as the permanent migration checklist. The full Gi
 | Pass | Проверка | Результат |
 |---|---|---|
 | 1 | Baseline consistency: Qaspa/upstream SHA, PR #16/#17 context, branch origin | Сверено; исторические SHA помечены как snapshot, текущие HEAD нужно обновить перед implementation |
-| 2 | Completeness: upstream-only и Qaspa-only inventory, удаления, переименования, tree paths | Добавлен source-level map; полный commit/file inventory остаётся обязательной фазой локального Git audit |
+| 2 | Completeness: upstream-only и Qaspa-side inventory, удаления, переименования, tree paths | Добавлен source-level map; полный commit/file inventory остаётся обязательной фазой локального Git audit |
 | 3 | Network identity: NetworkType, NetworkId, Prefix, Borsh, WASM, RPC, wallet, services | Добавлена propagation matrix и предупреждение о enum/serialization compatibility |
 | 4 | Consensus: genesis, params, activation, DAA, GHOSTDAG, pruning, rewards | Разделены технический перенос и consensus policy; добавлены freeze points и differential gates |
 | 5 | PQ: primitive, signer call graph, script validation, coinbase, mass, downgrade | Добавлены concrete signer/script/coinbase checks; Schnorr fallback запрещён для PQ-protected funds |
@@ -2629,7 +2629,7 @@ git diff --stat <BASE>..qaspa/master > audit/qaspa-stat.txt
 Сформировать три списка:
 1. Same path changed on both sides.
 2. Upstream-only paths.
-3. Qaspa-only paths.
+3. Qaspa-side paths.
 
 Для каждого same-path файла определить:
 - overlapping line ranges;
@@ -3287,7 +3287,7 @@ Generic signer API не должен silently downgrade. Добавить тес
 - [ ] All branches/PRs/worktrees/stashes inventoried.
 - [ ] Baseline test results saved.
 - [ ] Full commit/file inventory generated.
-- [ ] All Qaspa-only changes mapped.
+- [ ] All Qaspa-side changes mapped.
 - [ ] Consensus/PQ files have named reviewers.
 
 ### Before consensus integration
@@ -3559,12 +3559,12 @@ A copied terminal excerpt without command/SHA is not sufficient evidence for a g
 ### 73.2. WP-01 inventory exit
 - Full commit graph generated.
 - All upstream commits classified.
-- All Qaspa-only commits classified.
+- All Qaspa-side commits classified.
 - Full file changes generated locally.
 - Renames/deletions/binaries/submodules reviewed.
 - Same-path overlaps reviewed semantically.
 - New upstream-only paths assigned decisions.
-- Qaspa-only paths assigned preservation/replacement decisions.
+- Qaspa-side paths assigned preservation/replacement decisions.
 
 ### 73.3. WP-02 workspace exit
 - All required crates present.
@@ -3993,7 +3993,7 @@ Pool workflow сейчас помечен как manual development checks и з
 | Claim | Required evidence |
 |---|---|
 | Upstream synchronized | commit/file inventory + merge ancestry |
-| Qaspa changes preserved | Qaspa-only mapping + regression tests |
+| Qaspa changes preserved | Qaspa-side mapping + regression tests |
 | Network identity independent | genesis/prefix/NetworkId tests |
 | Consensus correct | differential vectors + multi-node state equality |
 | PQ enforced | ML-DSA integration + negative downgrade tests |
@@ -4073,7 +4073,7 @@ Pool workflow сейчас помечен как manual development checks и з
 - compare API returns a capped file list; the full diff must be generated locally.
 - Qaspa HEAD now also includes the PR #17 service restoration checkpoint and provenance-preserving history bundles.
 
-**Implementation rule:** do not derive "Qaspa-only commit count" by subtracting 172 from 197. The two compare histories contain merge commits and different ancestry. Use local Git graph and per-commit parent analysis to compute:
+**Implementation rule:** do not derive "Qaspa-side commit count" by subtracting 172 from 197. The two compare histories contain merge commits and different ancestry. Use local Git graph and per-commit parent analysis to compute:
 1. upstream commits reachable from upstream HEAD but not Qaspa;
 2. Qaspa commits reachable from Qaspa HEAD but not upstream;
 3. common commits;
@@ -4656,7 +4656,7 @@ Until those artifacts are produced, the plan is detailed and source-grounded but
 
 Compare API вернул полный commit list для обоих диапазонов: **172 upstream commits и 197 Qaspa-side commits**. File list при этом ограничен 300 entries на compare response. Этот пробел уже закрыт tree-based file inventory в section 115 и manifest files в `docs/plans/sync-inventory/`; они рассчитаны по трём полным recursive Git trees с `truncated=false`.
 
-Qaspa-side 197 commits — это достижимая история Qaspa от общего предка, включающая upstream merges, собственные Qaspa changes, historical sync merges и PR #17 service restoration. Это не 197 уникальных функций и не 197 файловых конфликтов. Аналогично 172 upstream commits включают merge ancestry. Не вычитать одно число из другого для получения Qaspa-only count.
+Qaspa-side 197 commits — это достижимая история Qaspa от общего предка, включающая upstream merges, собственные Qaspa changes, historical sync merges и PR #17 service restoration. Это не 197 уникальных функций и не 197 файловых конфликтов. Аналогично 172 upstream commits включают merge ancestry. Не вычитать одно число из другого для получения Qaspa-side count.
 
 Категории ниже — preliminary title triage по subject. Они помогают навигации, но commit может затрагивать несколько подсистем. Финальное решение PORT/ADAPT/KEEP-QASPA/REPLACE/SKIP/REVIEW требует чтения полного patch, parent commits, связанных PR и тестов.
 
@@ -5178,7 +5178,7 @@ Qaspa-side 197 commits — это достижимая история Qaspa от
 - [ ] Merge commits reviewed with all parents; merge subject alone is insufficient.
 - [ ] Commit subject triage corrected where patch content belongs to another category.
 - [ ] Every security/correctness fix has a port/adapt decision or explicit skip rationale.
-- [ ] Every Qaspa-only feature has a preserved, adapted, replaced or intentionally deferred decision.
+- [ ] Every Qaspa-side feature has a preserved, adapted, replaced or intentionally deferred decision.
 - [ ] Commit-to-file mapping generated from full local Git diff and checked against this list.
 - [ ] No implementation begins with unclassified consensus/PQ/security commits.
 
@@ -5393,7 +5393,7 @@ It does **not** mean:
 - importing Toccata mainnet activation;
 - enabling all covenant opcodes;
 - adopting every experimental SDK/lowio/no_std feature;
-- discarding Qaspa-only protocol changes;
+- discarding Qaspa-side protocol changes;
 - claiming parity merely because histories merge.
 
 A commit marked SKIP-MVP still counts as reviewed and resolved. No commit may be silently ignored.
@@ -5420,7 +5420,7 @@ These passes review the new sections 86–110 and the complete document as a mig
 | Pass | Adversarial question | Result / correction |
 |---|---|---|
 | 1. Evidence provenance | Are PR #16 findings mixed up with current HEAD or treated as merged? | PR #16 is closed unmerged and based on older core SHA; its claims are historical evidence. PR #20 provides the current-master audit refresh and a concrete API security fix. PR #17 service restoration is separately acknowledged as merged. |
-| 2. Commit counts | Are 172 and 197 incorrectly treated as unique feature counts or subtracted? | Corrected: complete compare commit lists are 172 upstream and 197 Qaspa-side; both contain merge ancestry. No subtraction is used to infer Qaspa-only commits. |
+| 2. Commit counts | Are 172 and 197 incorrectly treated as unique feature counts or subtracted? | Corrected: complete compare commit lists are 172 upstream and 197 Qaspa-side; both contain merge ancestry. No subtraction is used to infer Qaspa-side commits. |
 | 3. File completeness | Is the 300-file Compare response treated as complete? | Explicitly rejected. Full local Git diff and per-commit parent analysis remain mandatory before implementation. |
 | 4. Upstream feature semantics | Are all current upstream consensus changes assumed to be generic maintenance? | Toccata/covenant/SeqCommit/SMT/tx v1/multidimensional mass is separated as a coherent consensus migration track. |
 | 5. Activation safety | Could upstream mainnet Toccata activation be copied to Qaspa? | Explicitly forbidden. Upstream DAA activation score is recorded only as evidence; Qaspa needs its own protocol decision. |
@@ -6071,7 +6071,7 @@ For each row:
 
 ### 120.3. Why two ledgers are necessary
 
-- File ledger catches path-level overlap and preserved Qaspa-only files.
+- File ledger catches path-level overlap and preserved Qaspa-side files.
 - Commit ledger catches changes that were later renamed, reverted, merged or spread across multiple paths.
 - Semantic work package ledger catches cross-path behavior that neither commit nor file list can prove.
 
@@ -6474,7 +6474,7 @@ It does not validate semantic correctness of all 369 commits or all 3,144 path c
 
 ## 131. Important correction: upstream wallet mass and signer are also Schnorr-shaped
 
-The source comparison of the same wallet files at the selected upstream head found that the fixed-size assumption is not a Qaspa-only regression.
+The source comparison of the same wallet files at the selected upstream head found that the fixed-size assumption is not a Qaspa-side regression.
 
 ### Upstream source evidence
 
@@ -6602,10 +6602,10 @@ The slice deliberately excludes upstream release version metadata, Toccata activ
 
 The repository now includes `scripts/upstream-sync/refresh_inventory.py` and the `Upstream Sync Inventory` workflow. The tool:
 - verifies that the pinned common base is an ancestor of both source refs;
-- derives upstream commits and Qaspa-only commits separately (excluding already-imported upstream ancestry from the Qaspa count);
+- derives upstream commits and Qaspa-side commits separately (excluding already-imported upstream ancestry from the Qaspa count);
 - records every merge commit with its full parent list;
 - rebuilds tracked-blob deltas and path overlaps;
 - carries human decisions forward by commit SHA/path and marks every new commit/overlap as `REVIEW_REQUIRED`;
 - fails CI if commit rows are missing/stale, any decision lacks evidence, or the tracked path manifests differ from Git trees.
 
-It never merges, cherry-picks, pushes, or changes the ledger. The inventory output is uploaded as a CI artifact. The pinned CI snapshot currently validates 372 commit rows (172 upstream, 203 Qaspa-only). Any future upstream update must refresh refs deliberately and review all new rows before implementation.
+It never merges, cherry-picks, pushes, or changes the ledger. The inventory output is uploaded as a CI artifact. The pinned CI snapshot currently validates 372 commit rows (172 upstream, 203 Qaspa-side). Any future upstream update must refresh refs deliberately and review all new rows before implementation.
