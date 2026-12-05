@@ -67,7 +67,7 @@ P1 must not be represented as complete merely because source code or a developme
 
 The receiver-privacy direction previously accepted by the owner is one-time PQ receive invoices with transparent amounts. This does not by itself approve the detailed cryptographic construction.
 
-The current PR #19 proposal describes fresh ML-DSA-44 invoice keys, ML-KEM discovery, an opaque output commitment and a candidate context-aware spend opcode. PR #19 explicitly remains a documentation/VM-PoC branch: its VM test exercises the existing legacy ML-DSA opcode and generic sighash, not the proposed Qaspa chain-bound Genesis contract. Do not advertise the proposal as implemented or relayable.
+The current saved `qaspa-pq-stealth-genesis-spec.md` describes fresh ML-DSA-44 invoice keys, ML-KEM discovery ciphertext and an encrypted note. The current Draft PR #19 instead describes a 37-byte key-hash output and explicitly excludes ML-KEM/ECDH/view tags from its interactive invoice path. These are materially different receiver-discovery protocols. The MVP does not silently combine them: choose one in [OPEN_DECISIONS.md](OPEN_DECISIONS.md) and reconcile the protocol documents before implementation. PR #19 remains a documentation/VM-PoC branch: its VM test exercises the existing legacy ML-DSA opcode and generic sighash, not the proposed Qaspa chain-bound Genesis contract. Do not advertise the proposal as implemented or relayable.
 
 Required claim boundaries:
 
