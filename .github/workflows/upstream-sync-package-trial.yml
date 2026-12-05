@@ -1,6 +1,13 @@
 name: Upstream Sync Package Trial
 
 on:
+  push:
+    branches: [sync/upstream-spin-0.9.9-masm-package]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crypto/hashes/**'
+      - '.github/workflows/upstream-sync-package-trial.yml'
   pull_request:
     branches: [master]
     paths:
