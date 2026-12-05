@@ -5543,6 +5543,30 @@ This section turns the remaining open questions into bounded decisions. Recommen
 
 **Recommendation:** no mainnet release until every P0 gate passes and all remaining risks are explicitly accepted by the owner. A successful upstream merge or green compile is not release approval.
 
+### 112.11. Preliminary scored options for the three highest-impact owner decisions
+
+These are engineering estimates to make the choices comparable, not measurements or approved decisions. LOC includes implementation and focused regression tests, excludes broad refactors, and has at least ±50% uncertainty until all 141 overlaps and the remaining commit patches are reviewed. Reliability is the expected result only after the listed acceptance gates pass; confidence reflects current source evidence, not certainty.
+
+| Decision / option | Estimated LOC | Complexity /10 | Reliability /10 after gates | Confidence /10 now | Trade-off |
+|---|---:|---:|---:|---:|---|
+| **DEC-01 A. Dedicated Qaspa NetworkType plus immutable chain ID** | 450–800 | 8 | 9 | 7 | Clear network semantics across ports, HRP, genesis, P2P handshake, wallet and RPC; broad consumer updates but least ambiguity |
+| **DEC-01 B. Chain-ID overlay on generic Kaspa NetworkType** | 300–550 | 7 | 8 | 6 | Smaller initial diff, but every address/handshake/RPC/storage consumer must remember the extra chain ID; risk of silent fallback to generic Mainnet/Testnet |
+| **DEC-01 C. Separate forked node/network implementation** | 1,200–2,500 | 10 | 7 | 4 | Strong isolation but duplicates upstream maintenance and raises long-term merge cost; not justified by current inventory |
+| **DEC-02 A. ML-DSA-65 only** | 250–500 | 8 | 9 | 5 | Higher NIST category; larger witness and higher verify/storage/network cost. Needs measured block/mempool/ASIC-adjacent hardware budgets |
+| **DEC-02 B. ML-DSA-44 only** | 200–400 | 7 | 8 | 5 | Smaller witness and lower resource cost; accepts category-2 security trade-off for a chain whose core value proposition is PQ security |
+| **DEC-02 C. Dual ML-DSA-44/65 from Genesis** | 500–900 | 9 | 7 | 4 | More wallet/ScriptClass/address/fee/mass vectors and mixed-level policy; expands consensus surface without a demonstrated MVP need |
+| **DEC-03 A. Compact key-hash commitment to canonical ML-DSA redeem script** | 450–900 | 8 | 8 | 6 | Fits the 150-byte coinbase output limit, but requires collision-free opcode/script version, class-aware 4,000-byte mempool cap, stealth-only policy update, typed signer and wallet restore E2E |
+| **DEC-03 B. Direct expanded ML-DSA script in coinbase** | 150–300 | 7 | 5 | 4 | Simpler spend semantics but exceeds the current 150-byte coinbase miner-script limit and increases block/resource pressure; changing the limit is not yet justified |
+| **DEC-03 C. Registered master/anchor state** | 1,000–1,800 | 10 | 7 | 4 | Supports rotation/revocation but adds persistent state, registration, RPC, indexing and recovery; unnecessary unless compact script-hash cannot satisfy key lifecycle requirements |
+
+### Preliminary recommendation (not owner approval)
+
+- **DEC-01:** prefer A, with the chain ID carried explicitly in handshake and serialized client/wallet context. B is acceptable only if a consumer audit proves no generic-network fallback remains.
+- **DEC-02:** do not freeze until a reproducible ML-DSA-44/65 benchmark corpus is run on minimum supported hardware. If both fit the agreed CPU/propagation budget, prefer ML-DSA-65; otherwise the owner must explicitly accept ML-DSA-44's category trade-off. Do not launch dual-level consensus without a concrete compatibility need.
+- **DEC-03:** keep A as the leading candidate, but do not freeze until the `0xc0`/`0xc4` opcode conflicts, 2,500-byte whole-scriptSig mempool cap, default stealth-only input/output policy, signer gap and coinbase-to-spend E2E are resolved. A is not currently relay-qualified.
+
+These scores must be re-estimated after the implementation campaign completes the 369-commit semantic ledger and 141-path overlap review. Do not use the numbers as substitutes for owner approval, independent cryptographic review or measured test results.
+
 ## 113. Pre-implementation readiness gate
 
 The plan is ready to guide implementation only after the following evidence is attached to the implementation kickoff:
