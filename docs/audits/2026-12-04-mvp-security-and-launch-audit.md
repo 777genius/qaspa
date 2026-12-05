@@ -899,3 +899,10 @@ The dedicated `make test-e2e` target runs tests matching `_E2E`/`_Integration`, 
 ### P2 RPC UTXO-index failure semantics (2026-12-05)
 
 A further source-level reliability issue was found in the address-based UTXO and balance helpers in `rpc/service/src/service.rs`: both converted errors from the UTXO index into empty maps with `unwrap_or_default()`. This made an unavailable/corrupt index indistinguishable from a valid zero-UTXO/zero-balance response. The current PR branch now propagates these failures as `RpcError::General` with operation-specific context (commit `c120f2fdf54914d3002581b502ded68af9d49103`). The change preserves the existing `NoUtxoIndex` error when the index is not configured. Exact-head Rust checks and full service E2E are still pending; do not count this finding as verified until those checks pass.
+
+
+### P1 Wallet ephemeral-key reload must be atomic (2026-12-05)
+
+Review of the delegation/stealth wallet history found a data-loss edge in `EphemeralKeyStore::load_from_storage`: it zeroized and cleared the in-memory key map before attempting file read, Borsh decode and authenticated decryption. The unlock path also discarded the returned error, so a transient storage failure could silently leave the wallet unlocked without the in-memory ephemeral keys needed to recognize/spend stealth outputs. This is not a consensus issue, but it is a wallet recovery/correctness risk.
+
+PR #20 fixes this in commits `144af8ba6c1350bf78e139a5d122156e0727cb4d` and `7a300b93b3db3afce5beabdc83c881b6ae81d0bc`: disk bytes are read, decoded and authenticated before the current in-memory snapshot is replaced; missing files still intentionally clear stale entries; failed reads/decryption preserve the prior in-memory snapshot and its modified flag; unlock now logs the failure instead of silently discarding it. A regression test asserts corrupt storage does not erase an existing in-memory entry. Exact-head Rust tests are pending; do not count the fix as qualified until they pass.
