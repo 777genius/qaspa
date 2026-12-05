@@ -376,7 +376,9 @@ impl TestNetwork {
 impl Drop for TestNetwork {
     fn drop(&mut self) {
         println!("\n  Shutting down network...");
-        thread::sleep(Duration::from_secs(1));
+        // TestNode::drop kills and reaps each child. Do that before removing
+        // the node data directories so no live process can still write there.
+        self.nodes.clear();
         let _ = fs::remove_dir_all(TEST_DIR);
     }
 }
