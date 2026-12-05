@@ -167,6 +167,19 @@ def build_commit_rows(
     return result
 
 
+
+def needs_review(status: str, disposition: str, evidence: str, reviewer: str) -> bool:
+    unresolved = {"", "NOT_REVIEWED", "PENDING", "UNDECIDED"}
+    return (
+        status in unresolved
+        or status.startswith("REVIEW_REQUIRED")
+        or disposition in unresolved
+        or disposition.startswith("REVIEW_REQUIRED")
+        or not evidence
+        or not reviewer
+    )
+
+
 def compare_sets(label: str, expected: set[str], actual: set[str]) -> list[str]:
     messages: list[str] = []
     missing = sorted(expected - actual)
@@ -244,18 +257,14 @@ def main() -> int:
         {"side": side, **row}
         for side, rows in (("UPSTREAM", up_rows), ("QASPA", qa_rows))
         for row in rows
-        if row["review_status"] in ("", "NOT_REVIEWED", "REVIEW_REQUIRED")
-        or row["disposition"] in ("", "UNDECIDED", "REVIEW_REQUIRED", "REVIEW_REQUIRED_NEW_COMMIT")
-        or not row["evidence"] or not row["reviewer"]
+        if needs_review(row["review_status"], row["disposition"], row["evidence"], row["reviewer"])
     ]
     write_tsv(out_dir / "unreviewed-commits.tsv",
               ["side", *commit_fields], unreviewed_commits)
 
     unreviewed_overlaps = [
         r for r in overlaps
-        if r["review_status"] in ("", "NOT_REVIEWED", "REVIEW_REQUIRED")
-        or r["disposition"] in ("", "UNDECIDED", "REVIEW_REQUIRED")
-        or not r["evidence"] or not r["reviewed_at"]
+        if needs_review(r["review_status"], r["disposition"], r["evidence"], r["reviewed_at"])
     ]
     snapshot = {
         "base": base,
