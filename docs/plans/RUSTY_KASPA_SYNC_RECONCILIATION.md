@@ -2063,7 +2063,7 @@ PR #20 accumulated a broad set of changes discovered while auditing the restored
 - Explorer, Socket.IO, indexer, Testnet Controller and full-stack devnet/browser E2E;
 - audit reports, workflow changes and documentation.
 
-This is useful evidence and a source of candidate Qaspa changes, but the PR is not itself an upstream synchronization implementation. Its changes must not be counted as upstream commits in the 369-row upstream/Qaspa ancestry ledger.
+This is useful evidence and a source of candidate Qaspa changes, but the PR is not itself an upstream synchronization implementation. Its changes must not be counted as upstream commits in the combined upstream/Qaspa ancestry ledger.
 
 ### 18.2 Required classification
 
@@ -2116,7 +2116,7 @@ At the time this section was added, PR #20 is open and Draft. The historical CI 
 
 ## 19. Final six upstream ledger rows and baseline refresh (2026-12-05)
 
-Current refs: Qaspa master `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`, Rusty Kaspa master `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`, historical common-base anchor `3be6630fea6eccc87f9bd3341f498c777317cc72`. Current upstream and Qaspa recursive trees are non-truncated. The historical common-base tree object is no longer retrievable through the current API endpoint, so prior complete manifests were retained and the three verified Qaspa commits after the prior Qaspa snapshot were applied. This is not represented as a fresh common-base tree rebuild.
+Current refs: Qaspa master `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`, Rusty Kaspa master `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`, historical common-base anchor `3be6630fea6eccc87c906b632f3cd1ec2152907a`. Current upstream and Qaspa recursive trees are non-truncated. The historical common-base tree object is no longer retrievable through the current API endpoint, so prior complete manifests were retained and the three verified Qaspa commits after the prior Qaspa snapshot were applied. This is not represented as a fresh common-base tree rebuild.
 
 The original 369-row ledger was not 369 upstream commits: it comprised 172 upstream-side and 197 Qaspa-side commits. Three Qaspa commits after the prior snapshot were appended, so the ledger now has 372 rows (172 upstream + 200 Qaspa).
 
@@ -2296,3 +2296,22 @@ The package graph is a review/dependency contract, not an authorization to activ
 ## 27. Review independence and merge gate
 
 The 372 ledger reviewer markers identify the source-review pass and evidence authoring; they are not independent human approvals. The ledger is complete as a source inventory/classification artifact, but PR #18 remains Draft until its exact-head CI and required independent approval are complete. The same applies to the trial PR #23. No branch protection or approval requirement is bypassed.
+
+
+## 28. Authoritative inventory and validation state after exact-HEAD correction (2026-12-05)
+
+This section supersedes earlier progress snapshots in this addendum where their row counts or baseline references differ.
+
+- Verified common ancestor: `3be6630fea6eccc87c906b632f3cd1ec2152907a`. The alternate value `3be6630fea6eccc87f9bd3341f498c777317cc72` was invalid and has been removed from the workflow/docs. The correct commit is resolvable from GitHub.
+- Pinned Rusty Kaspa upstream: `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`.
+- Pinned Qaspa master snapshot: `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`.
+- The historical 369 rows were 172 upstream-side commits plus 197 Qaspa-side commits. After three additional Qaspa commits, the deduplicated ledger is 372 rows: 172 upstream-side and 200 Qaspa-side. It is incorrect to describe this as 369 upstream commits.
+- Independent recount of the current TSV confirms 372 unique rows, 172 UPSTREAM and 200 QASPA; every row has a non-empty review status, disposition, evidence and reviewer marker. The upstream and Qaspa-side sets remain separately attributable.
+- The upstream-side commit review is 172/172. The Qaspa-side review is 200/200. The path inventory records 141 same-path overlaps and nine additional high-risk one-sided paths with source review. These are source-review/classification results, not runtime integration qualification.
+- The inventory workflow initially contained an invalid common-base SHA. It has been corrected in PR #18 commit `7746140be23a110f7d1d56ebcbd044ee4ea77650`; exact-HEAD Upstream Sync Inventory and root Tests runs have been created and are queued. The artifact and every required job must be inspected before the inventory mechanism is called CI-qualified.
+- PR #23 remains the first bounded integration trial: spin 0.9.8→0.9.9 and MASM package inclusion. Its exact-HEAD Ubuntu/Windows package jobs and root Rust checks remain pending; the first failed Windows attempt is not a pass.
+- PR #20 remains open, Draft / PAUSED, as a separate Qaspa implementation/security/services source. It is not an upstream commit set and must not be merged as a monolithic bundle. Its commit/path intake ledger is still a distinct follow-up deliverable; the provisional package routing in §18 is not a completed per-commit PR #20 classification.
+
+The dependency graph and Qaspa feature-preservation contract in §26 remain the required integration order: consensus/DAA/mass; database/IBD; P2P/headers; RPC/wRPC/gRPC; mining/Stratum; wallet/ML-DSA/stealth; then testnet/restored services. The bounded package trial does not qualify any of these runtime packages. Qaspa's ML-DSA, wallet/master/delegation, stealth, network identity/economics, random priority fees, testnet tooling and restored services remain explicit preservation obligations.
+
+**Remaining acceptance gates:** (1) exact-HEAD inventory CI passes and its artifact matches the pinned 372-row ledger and manifests; (2) root Tests passes on PR #18; (3) PR #23 package trial passes on Ubuntu and Windows plus root Rust checks; (4) PR #20 receives a separate exact commit/path intake ledger and remains paused until scope splitting; (5) the successful package trial is reviewed against exact upstream patches and Qaspa lockfile behavior. Do not mark PR #18 ready or merge it until its CI and independent review gates are satisfied.
