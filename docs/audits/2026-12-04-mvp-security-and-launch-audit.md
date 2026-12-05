@@ -920,3 +920,14 @@ PR #20 restores the original all-build assertions and adds regression tests for 
 The musl release helper downloaded OpenSSL 3.2.1 directly from the upstream URL without verifying a pinned digest. OpenSSL 3.2 reached end of support on 2025-11-23; it is not an acceptable production build dependency for a 2026 release. The CI cache also reused a shared `~/openssl-musl` directory with a broad restore key, so an older cached install could satisfy the directory-exists check after a version bump.
 
 PR #20 replaces this with OpenSSL 3.5.10 LTS, pins the upstream tarball SHA-256 (`809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`), verifies it before extraction, uses a version-specific install directory and completion marker, and removes the broad cache restore key. This closes the unverified-download and stale-cache paths. The musl cross-build must still pass on the exact new HEAD; do not count the toolchain as qualified until it does.
+
+
+### P2 Wallet submit/reconnect/PSKT failure semantics (2026-12-05)
+
+The wallet notification and pending-transaction changes are intentionally defensive, but their recovery semantics need explicit E2E coverage:
+
+- `PendingTransaction::try_submit` sets its one-shot atomic guard before the RPC call. A failed or ambiguous RPC attempt leaves that object non-retryable. This prevents accidental double submission, but the UI/caller must be able to rebuild or reconcile by deterministic txid; test definite rejection, transport timeout after possible acceptance, and retry/recovery.
+- `UtxoProcessor` ignores notifications once the connection is marked disconnected. This avoids racing shutdown, but missed events must be recovered by a full/resume sync after reconnect. Test disconnect during stealth-output creation, reconnect, and eventual UTXO/ephemeral-key convergence over gRPC and wRPC.
+- PSKT wasm getters return empty string/undefined for uninitialized or serialization failure instead of panicking. Callers must distinguish these sentinels from valid serialized data and surface a clear error; add explicit JS bridge tests.
+
+These are qualification gates, not confirmed consensus vulnerabilities. Do not call wallet E2E complete until the recovery cases pass.
