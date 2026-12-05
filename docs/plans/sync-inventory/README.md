@@ -101,3 +101,5 @@ The tenth upstream review batch records the Toccata pre/post script-limit, resou
 The eleventh upstream review batch records the DB meta-version, SMT no-op IBD flag, selected-parent SeqCommit validation context, pre-activation P2P relay-fee policy, and covenant-gated stack-signature/non-minimal-boolean opcodes; see reconciliation addendum §42.
 
 The twelfth upstream review batch covers KIP-17 covenant script/API changes, KIP-21 SeqCommit/SMT stores and IBD migration, plus ZK precompile hardening; these remain atomic deferred consensus packages (§43).
+
+The main plan's DEC-01/02/03 decision briefs now include preliminary LOC, complexity, expected reliability and current-confidence scores for the leading alternatives. They are explicitly estimates (±50% before full patch review), not owner approvals or benchmark results.
