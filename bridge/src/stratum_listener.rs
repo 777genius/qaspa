@@ -927,13 +927,13 @@ mod line_buffer_tests {
 
     #[test]
     fn accepts_maximum_complete_line() {
-        let line = format!("{}\\n", "x".repeat(MAX_STRATUM_LINE_BYTES));
+        let line = format!("{}\n", "x".repeat(MAX_STRATUM_LINE_BYTES));
         assert!(!has_oversized_stratum_line(&line));
     }
 
     #[test]
     fn rejects_oversized_complete_line() {
-        let line = format!("{}\\n", "x".repeat(MAX_STRATUM_LINE_BYTES + 1));
+        let line = format!("{}\n", "x".repeat(MAX_STRATUM_LINE_BYTES + 1));
         assert!(has_oversized_stratum_line(&line));
     }
 
@@ -945,7 +945,7 @@ mod line_buffer_tests {
 
     #[test]
     fn accepts_multiple_short_lines_in_one_buffer() {
-        let batch = format!("{}\\n{}\\n{}", "a".repeat(32), "b".repeat(64), "c".repeat(128));
+        let batch = format!("{}\n{}\n{}", "a".repeat(32), "b".repeat(64), "c".repeat(128));
         assert!(!has_oversized_stratum_line(&batch));
     }
 }
