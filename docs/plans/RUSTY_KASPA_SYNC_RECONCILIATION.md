@@ -1632,7 +1632,7 @@ The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has
 - **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
 - **162/369 commit rows** have explicit patch/scope review status (112 upstream and 50 Qaspa); **207 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions.
 - All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
-- PR #18's latest exact-head root CI run `47519090799` is queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
+- PR #18's latest exact-head root CI run `47520304546` has eight jobs queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
 - PR #20's latest exact HEAD is `475b3d89dda49e336021dbdff96542af284fc216`; its five workflows are queued and no independent review is present.
 
 ### What is now established
