@@ -1475,3 +1475,30 @@ The current tests exercise VM scripts and wallet/UTXO components separately; the
 
 - 97 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 44 overlap paths remain `NOT_REVIEWED`.
+
+
+## 60. Seventh source-level overlap batch: PSKB, CLI, UTXO index and integration transport
+
+Eight additional overlap paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `wallet/core/src/account/pskb.rs` | Qaspa adds stealth-aware PSKT construction and safe error propagation; the PSKB signer remains secp256k1/Schnorr and the PSKT conversion drops pending stealth-change key metadata | Preserve current classical/stealth PSKB flow; do not claim ML-DSA spend support or automatic precomputed change-key recovery after offline PSKT handoff. Add export → offline sign → import → broadcast → change recovery E2E |
+| `cli/src/cli.rs` | Qaspa adds master-anchor/delegation and wallet-hint notifications; upstream adds SMT sync output | Preserve both event families and test mute/terminal behavior, old-node compatibility and secret-free logs |
+| `cli/src/modules/export.rs` | Qaspa replaces unwrap-based export/decryption with explicit missing-key/decrypt errors and shared secret parsing | Preserve fail-closed behavior; test missing key data, wrong passwords, watch-only and encrypted mnemonic cases |
+| `indexes/utxoindex/src/core/api/mod.rs`, `indexes/utxoindex/src/stores/indexed_utxos.rs` | Upstream deletes these paths; Qaspa retains script-version UTXO pagination and its DB key store | Preserve the Qaspa index API, but harden persisted-key decoding: current ScriptPublicKeyBucket/outpoint parsing uses unchecked slices and expect/unwrap. Corrupt/truncated DB keys can panic; add checked decoding and negative tests |
+| `indexes/utxoindex/src/lib.rs` | Qaspa retains the restored public index module exports and targeted lint allowances; upstream reorganizes/removes this path | Preserve public exports required by services; justify lint allowances and run index-crate clippy |
+| `testing/integration/src/common/daemon.rs` | Qaspa allocates ephemeral ports for parallel tests; upstream adds a wRPC Borsh client/port | Keep collision-free port allocation and restore wRPC coverage where supported; require multi-node gRPC+wRPC connect/subscribe/shutdown tests |
+| `testing/integration/src/rpc_tests.rs` | Qaspa has broader stealth/ML-DSA/script-version RPC tests; upstream adds reward, covenant and address-v2 cases | Preserve Qaspa coverage and merge upstream regression cases without losing Qaspa network identity or protobuf tag safety |
+
+### Additional E2E gaps confirmed
+
+- The PSKB signer currently signs with classical Schnorr keys; the ML-DSA master/delegation API is not a PQ transaction signer.
+- Converting a generated pending transaction into PSKT does not preserve its PendingStealthChange secret metadata. A post-broadcast wallet recovery scan may recover the output, but this path is not proven by the existing tests.
+- The UTXO index's script-version pagination depends on decoding persisted composite keys; malformed-key handling is not yet fail-closed.
+- The daemon integration harness's ephemeral TCP ports are a sound parallel-test improvement, but Qaspa integration coverage still needs an explicit wRPC path if that transport remains supported.
+
+### Updated overlap progress
+
+- 105 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 36 overlap paths remain `NOT_REVIEWED`.
