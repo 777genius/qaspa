@@ -5,6 +5,10 @@ use crate::settings::WalletSettings;
 use crate::wallet::Wallet;
 use kaspa_wallet_keys::keypair_mldsa::MasterAnchor;
 
+fn is_within_warning_window(current_daa_score: u64, valid_until_daa: u64, warn_window_daa: u64) -> bool {
+    current_daa_score < valid_until_daa && current_daa_score.saturating_add(warn_window_daa) >= valid_until_daa
+}
+
 pub struct DelegationExpiryWatcher {
     wallet: Arc<Wallet>,
 }
@@ -23,7 +27,7 @@ impl DelegationExpiryWatcher {
                     continue;
                 }
 
-                if current_daa_score + warn_window >= until && !rec.warned_recently(current_daa_score, warn_window) {
+                if is_within_warning_window(current_daa_score, until, warn_window) && !rec.warned_recently(current_daa_score, warn_window) {
                     self.wallet.delegation_store().mark_warned_at(id, current_daa_score);
                     let _ = self
                         .wallet
@@ -49,5 +53,25 @@ impl DelegationExpiryWatcher {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_within_warning_window;
+
+    #[test]
+    fn delegation_warning_window_handles_normal_boundaries() {
+        assert!(is_within_warning_window(100, 110, 10));
+        assert!(!is_within_warning_window(99, 110, 10));
+        assert!(!is_within_warning_window(110, 110, 10));
+        assert!(!is_within_warning_window(111, 110, 10));
+    }
+
+    #[test]
+    fn delegation_warning_window_saturates_near_u64_max() {
+        assert!(is_within_warning_window(u64::MAX - 5, u64::MAX - 1, 10));
+        assert!(is_within_warning_window(u64::MAX - 1, u64::MAX, 1));
+        assert!(!is_within_warning_window(u64::MAX, u64::MAX, u64::MAX));
     }
 }
