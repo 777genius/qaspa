@@ -1669,3 +1669,19 @@ Eight Qaspa history commits were inspected at patch level and dispositioned in c
 A further eight Qaspa history commits covering wallet runtime startup, OS-ephemeral daemon ports, centralized getrandom configuration, Docker cache-only E2E, explicit ignored test-target selection, wasm-opt reference-types, gRPC notification conversion and Flutter wallet import were also reviewed. The original Flutter commit included extensive .dart_tool and machine-local pub-cache artifacts; a later commit removed them, and they must remain ignored.
 
 Commit-level progress is now 133/369 reviewed (91 source/patch reviews and 42 scope dispositions); 236 rows remain. The 141/141 source-path overlap ledger is complete, but this does not substitute for the remaining commit-parent/patch review.
+
+
+## 64. Tenth commit-history review batch: upstream consensus-state and RPC bundles
+
+Eight upstream commits were inspected at patch level and dispositioned in commit-review-ledger.tsv:
+
+- SeqCommit state migration (a92c4f9): replaces the accepted-id digest vector with a transparent single-hash type while preserving serialized sequence form and empty legacy placeholders. This is coupled to KIP-21/Toccata activation and virtual-state DB decoding; Qaspa must not port it independently of a database/restart compatibility matrix.
+- ComputeCommit, mass and wallet generator bundle (6768648): changes transaction input commitments, multidimensional mass and wallet/PSKB/WASM generation. It is a coherent transaction-v1/covenant/consensus bundle; do not cherry-pick isolated pieces or claim ML-DSA spend parity from the classical wallet changes.
+- Consensus no_std feature graph (f7d7877): spans a large workspace and raises MSRV to Rust 1.95, while changing collection types and feature gates. Qaspa's declared Rust baseline and feature graph differ; defer absent an explicit embedded/no_std product target.
+- Covenant UTXO index (af6ff23): adds persistent index and paginated RPC. Defer until covenant script/output semantics and Qaspa DB schema migrations are approved.
+- GetTransactionsByAcceptingBlock RPC (4863866): potentially useful for Explorer/indexer, but not a consensus prerequisite. Port only if the product requires acceptance-grouping semantics and can cover pagination/reorg behavior.
+- R0 G16 SDK update (68bd2e9): a separate ZK proof subsystem; preserve existing proof compatibility and keep it out of the ML-DSA/privacy E2E scope unless a dedicated ZK requirement exists.
+- SeqCommit lane-proof RPC (2787953): depends on SeqCommit, SMT lanes, pruning/finality and selected-chain proofs. Defer as a complete KIP-21 protocol bundle, not an isolated RPC endpoint.
+- WASM sighash mapping fix (3563f06): found a real Qaspa bug: AllAnyOneCanPay mapped to ANY_ONE_CAN_PAY without the ALL bit. PR #20 now fixes it to ALL | ANY_ONE_CAN_PAY and adds a regression test covering all six consensus sighash values.
+
+Commit-history progress is now 146/369 reviewed (99 source/patch reviews and 47 scope dispositions); 223 rows remain. The remaining ledger includes merge-ancestry/conflict-resolution commits and additional docs, CI, wallet and consensus patches. The 141/141 overlap path review is complete, but full history review remains ongoing.
