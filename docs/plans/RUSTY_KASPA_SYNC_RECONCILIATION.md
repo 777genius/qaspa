@@ -1148,3 +1148,29 @@ The ML-DSA master payload is encrypted seed custody and delegation scaffolding. 
 - 54 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 87 overlap paths remain `NOT_REVIEWED`.
 - Six one-sided high-risk paths remain separately tracked.
+
+
+## 48. Twelfth source-level overlap batch: wallet payload compatibility and WASM transaction construction
+
+Six additional wallet overlap paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `wallet/core/src/storage/local/payload.rs` | Qaspa reads `encrypt_transactions` only for payload version ≥1; upstream unconditionally reads the field | Preserve Qaspa version-gated decode or add an explicit migration. Test v0 legacy wallet load, v1 round-trip, encrypted ML-DSA payload and interrupted migration |
+| `wallet/core/src/storage/mod.rs` | Qaspa exports ephemeral-key storage and ML-DSA keydata modules; upstream baseline has neither | Preserve one-time stealth ephemeral-key lifecycle and ML-DSA key storage; test encrypted persistence, spent/reorg recovery and no key reuse after restore |
+| `wallet/core/src/wasm/tx/mass.rs` | Qaspa reports overall mass and writes `tx.mass`; upstream computes compute/transient/storage components, writes `storage_mass` and uses relay mass for fee calculation | Do not silently change the meaning of the existing WASM API. Add a typed/versioned mass breakdown and retain v0 compatibility; test node/wallet parity for classical and ML-DSA witness classes |
+| `wallet/core/src/wasm/tx/utils.rs` | Qaspa constructs ephemeral stealth outputs from stealth addresses; upstream adds tx-v1 compute_commit validation, covenant output checks and compute-budget input fields | Preserve explicit stealth output construction; add v1/covenant support only with typed version/compute commitment and separate stealth handling |
+| `wallet/core/src/wasm/tx/generator/generator.rs` | Qaspa accepts custom `scriptPublicKey` outputs and generates stealth outputs; upstream adds covenant/compute-budget settings but omits the Qaspa custom-script/stealth path | Preserve Qaspa custom script and ephemeral stealth functionality while adding versioned compute/covenant settings; test all output types and fee/mass parity |
+| `wallet/core/src/wasm/utxo/context.rs` | The reviewed public UtxoContext API and behavior are identical at both baselines | No functional port required; revalidate callers when adjacent index/notification contracts change |
+
+### Wallet migration implications
+
+1. A storage-layout change must preserve legacy wallet payload decoding. Never infer that the current upstream decoder is backward-compatible with Qaspa's versioned local payload.
+2. A single WASM `mass` number cannot represent both the legacy Qaspa overall mass and the upstream compute/transient/storage dimensions. Version the API or add a typed breakdown; do not silently repurpose `mass`.
+3. Stealth output creation requires ephemeral output data and is not equivalent to a static address script. Keep the Qaspa helper as an explicit output class and never flatten it into ordinary pay-to-address conversion.
+4. Tx-v1 compute commitments and covenant outputs must be validated as a complete transaction-version package, with wallet mass/fee/PSKT and consensus vectors aligned.
+
+### Updated overlap progress
+
+- 60 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 81 overlap paths remain `NOT_REVIEWED`.
