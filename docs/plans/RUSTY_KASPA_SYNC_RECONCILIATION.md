@@ -760,7 +760,7 @@ Required reconciliation:
 ### Updated overlap progress
 
 - The overlap manifest currently has 35 of 141 source-reviewed paths; 106 remain `NOT_REVIEWED`.
-- ScriptClass and `wallet/core/src/wallet/mod.rs` are separately tracked Qaspa-side divergences outside the 141-path overlap set; do not inflate overlap-review progress with these additional reviews.
+- ScriptClass is separately tracked as a Qaspa-side semantic divergence. `wallet/core/src/wallet/mod.rs` is a same-path overlap and is counted within the 141-path overlap set; its master/delegation evidence is maintained in `overlap-paths.tsv`.
 
 
 ## 33. Wallet mass, PSKT and signer review outside the overlap set
@@ -773,7 +773,7 @@ Three wallet paths were inspected at the exact common-base, Qaspa and upstream r
 | `wallet/pskt/src/convert.rs` | Qaspa is byte-identical to common base; upstream changed | Qaspa PSKT conversion carries only `sig_op_count`; upstream adds `compute_budget` to transaction input mass but explicitly leaves v1 `ComputeCommit::ComputeBudget` PSKT support as TODO | Defer with tx-v1/compute-budget activation; require v0/v1 round-trip, malformed mass-variant and sighash commitment vectors |
 | `wallet/core/src/tx/generator/signer.rs` | Qaspa changed; upstream remains byte-identical to common base | Qaspa adds optional partial signing for stealth inputs; both Qaspa and upstream still use `sign_with_multiple_v2` (Schnorr) for generic wallet signing | Preserve the classical partial-sign lane, but add typed script-class-aware ML-DSA signing with fail-closed no-downgrade |
 
-`wallet/core/src/wallet/mod.rs` is a Qaspa-side divergence from the common base, not one of the 141 same-path overlap entries; its source disposition is recorded in `non-overlap-source-review.tsv`. Qaspa's ML-DSA master account can decrypt/unlock a master seed and sign delegation metadata for stealth accounts; that is key custody/delegation functionality, not a normal ML-DSA transaction spend account. The current generic signer remains Schnorr, and UTXO discovery/account selection still follows the legacy address-based path. Preserve the master/delegation lifecycle, but do not treat it as proof of PQ spend readiness.
+`wallet/core/src/wallet/mod.rs` is a same-path overlap: both Qaspa and upstream changed the common-base file. Its source disposition and master/delegation evidence are recorded in `overlap-paths.tsv`; an earlier duplicate entry in `non-overlap-source-review.tsv` has been removed. Qaspa's ML-DSA master account can decrypt/unlock a master seed and sign delegation metadata for stealth accounts; that is key custody/delegation functionality, not a normal ML-DSA transaction spend account. The current generic signer remains Schnorr, and UTXO discovery/account selection still follows the legacy address-based path. Preserve the master/delegation lifecycle, but do not treat it as proof of PQ spend readiness.
 
 ### Wallet qualification implications
 
@@ -1629,7 +1629,7 @@ Before claiming these notifications are production-ready, trace and test:
 The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has been re-counted directly from the machine-readable files:
 
 - **141/141 same-path overlaps** have non-empty source review status, disposition, evidence and review timestamp. No overlap row remains `NOT_REVIEWED`.
-- **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
+- **8 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
 - **217/369 commit rows** have explicit patch/scope review status (112 upstream and 105 Qaspa); **152 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
 - All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
 - PR #18's latest exact-head root CI run `47520304546` has eight jobs queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
@@ -1751,7 +1751,7 @@ The previous section's count was stale relative to the committed machine-readabl
 - 217 reviewed: 164 `REVIEWED_SOURCE_PATCH` and 53 `REVIEWED_SCOPE`.
 - 112 upstream reviewed (70 source/patch, 42 scope) and 105 Qaspa reviewed (96 source/patch, 9 scope).
 - 152 remain `NOT_REVIEWED` (60 upstream, 92 Qaspa).
-- 141/141 overlapping paths remain dispositioned; nine high-risk one-sided paths remain separately reviewed.
+- 141/141 overlapping paths remain dispositioned; eight high-risk one-sided paths remain separately reviewed.
 
 This is a consistency correction, not a claim that the remaining commits have been semantically reviewed. The PR #20 source branch has advanced to `812ae49b5cc37c9048e86d78c947c6cbb46b7ac2`; its 13 exact-head checks were queued at refresh time. PR #18 is at `ae62394fe3017162bb5e9abf1655a8447164e7e0`; its 16 exact-head checks were queued. Neither queued state is PASS, and neither PR has an independent APPROVED review recorded at this refresh. Refresh both HEADs and check runs again before any merge decision.
 
@@ -2307,7 +2307,8 @@ This section supersedes earlier progress snapshots in this addendum where their 
 - Pinned Qaspa master snapshot: `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`.
 - The historical 369 rows were 172 upstream-side commits plus 197 Qaspa-side commits. After three additional Qaspa commits, the deduplicated ledger is 372 rows: 172 upstream-side and 200 Qaspa-side. It is incorrect to describe this as 369 upstream commits.
 - Independent recount of the current TSV confirms 372 unique rows, 172 UPSTREAM and 200 QASPA; every row has a non-empty review status, disposition, evidence and reviewer marker. The upstream and Qaspa-side sets remain separately attributable.
-- The upstream-side commit review is 172/172. The Qaspa-side review is 200/200. The path inventory records 141 same-path overlaps and nine additional high-risk one-sided paths with source review. These are source-review/classification results, not runtime integration qualification.
+- The upstream-side commit review is 172/172. The Qaspa-side review is 200/200. The path inventory records 141 same-path overlaps and eight additional high-risk one-sided paths with source review. These are source-review/classification results, not runtime integration qualification.
+- The non-overlap sidecar was checked against the pinned path manifests: one row (`wallet/core/src/wallet/mod.rs`) was actually an overlap, so its evidence was consolidated into the overlap ledger and the duplicate sidecar row removed. The remaining eight rows are genuinely one-sided.
 - The inventory workflow initially contained an invalid common-base SHA. It has been corrected in PR #18 commit `7746140be23a110f7d1d56ebcbd044ee4ea77650`; exact-HEAD Upstream Sync Inventory and root Tests runs have been created and are queued. The artifact and every required job must be inspected before the inventory mechanism is called CI-qualified.
 - PR #23 remains the first bounded integration trial: spin 0.9.8→0.9.9 and MASM package inclusion. Its exact-HEAD Ubuntu/Windows package jobs and root Rust checks remain pending; the first failed Windows attempt is not a pass.
 - PR #20 remains open, Draft / PAUSED, as a separate Qaspa implementation/security/services source. It is not an upstream commit set and must not be merged as a monolithic bundle. Its commit/path intake ledger is still a distinct follow-up deliverable; the provisional package routing in §18 is not a completed per-commit PR #20 classification.
@@ -2324,3 +2325,12 @@ The corrected PR #23 Windows run exposed a real assertion portability bug, not a
 PR #23 now normalizes each emitted path with PowerShell `String.Replace('\\', '/')` before comparing the exact portable archive path. The command exit code is captured before normalization so a failed Cargo invocation cannot be hidden by a later pipeline. The corrected workflow is on PR #23 HEAD `06687e50ab7a1ff0987ba0b1af20c432f6ecc5a0`; its new Ubuntu/Windows package trial and root Tests runs are queued. This failure is not a PASS, and the earlier failed run remains part of the audit trail.
 
 Acceptance remains: package listing contains the normalized MASM path; `cargo package -p kaspa-hashes --locked` verifies the package build; hashes tests pass on both platforms; root Rust CI passes on the same exact head. If Windows then fails during the actual MASM build, inspect the compiler invocation/toolchain rather than weakening the archive assertion.
+
+
+## 30. Non-overlap sidecar integrity gate (2026-12-05)
+
+A direct comparison of every `non-overlap-source-review.tsv` path against the two generated path manifests found one misclassified row: `wallet/core/src/wallet/mod.rs` appears in both upstream and Qaspa deltas and therefore belongs in the 141-row overlap ledger. Its ML-DSA master/delegation source evidence was merged into the overlap row; the duplicate sidecar row was removed. The sidecar now contains eight genuinely one-sided high-risk paths.
+
+The inventory tool now validates this sidecar against the pinned Git trees: each path must occur on exactly one side, its classification must match that side, the recorded common-base/upstream/Qaspa blob IDs must match the tree objects (including explicit `ABSENT`), and review status, disposition and evidence must be present. Unit tests cover a valid one-sided row and reject an overlapping path. The workflow passes `--non-overlap-ledger` so CI enforces the check rather than merely retaining a manually reviewed TSV.
+
+This correction supersedes earlier references to nine one-sided paths. It does not change the 372 commit rows or 141 same-path overlap count.
