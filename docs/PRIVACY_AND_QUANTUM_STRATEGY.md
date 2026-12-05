@@ -1,5 +1,7 @@
 # Privacy & Quantum Resistance Strategy
 
+> **Historical strategy document — not the normative Genesis v1 specification.** Some sections below describe classical ECC/Schnorr delegation and stealth spending, and the older "Privacy by Default" framing. These must not be treated as post-quantum-safe Genesis v1 behavior. The current product scope is defined in [Qaspa Genesis v1 MVP](product/QASPA_MVP.md); the one-time PQ receiver-invoice proposal is tracked in [PR #19](https://github.com/qaspa-org/qaspa/pull/19). Receiver unlinkability with transparent amounts is the accepted product direction, while its detailed cryptographic construction and consensus rules remain subject to owner decisions and independent review. Do not enable or market legacy classical stealth as PQ-safe.
+
 ## Overview
 Our goal is to build a high-performance DAG (based on Kaspa) that offers **Quantum Resistance** and **Privacy by Default**, without sacrificing the high TPS and low latency characteristics of the protocol.
 
