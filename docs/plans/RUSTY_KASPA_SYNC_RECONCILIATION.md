@@ -2045,3 +2045,70 @@ These fixes are pushed but remain unqualified until the exact-head Rust/WASM CI 
 
 The current master tree contains 55 tracked Flutter IDE/plugin artifacts (including `.iml` and `.flutter-plugins-dependencies`); no tracked `.dart_tool/` paths remain at the inspected tree. This is a repository-hygiene finding, not a reason to broaden the current security/E2E implementation PR. Assess the tracked artifacts against the current ignore policy before removing anything, because some generated files may be intentionally retained for the existing workspace.
 
+
+
+## 18. PR #20 intake — paused implementation branch, not an upstream commit set
+
+**Status (2026-12-05):** PR [#20](https://github.com/qaspa-org/qaspa/pull/20) has been returned to Draft and explicitly paused pending this synchronization review. Its current branch is `fix/api-realip-rate-limit-spoofing`; it is an open Qaspa implementation branch, not a Rusty Kaspa upstream ref. The PR's latest head must always be re-read before classifying it; the branch has continued to move during review.
+
+### 18.1 Why it is included
+
+PR #20 accumulated a broad set of changes discovered while auditing the restored Qaspa monorepo and comparing selected behavior with upstream. It includes multiple distinct work classes:
+
+- API/service security and readiness (Chi trusted-proxy handling, rate limiter, HTTP/gRPC lifecycle, PostgreSQL readiness);
+- Rust consensus, transaction, RPC, P2P and serialization fixes (including compressed-parent validation, RPC cursor bounds, mempool coinbase admission);
+- mining and Stratum resource bounds / Prometheus cardinality;
+- ML-DSA secret lifecycle and wallet key handling;
+- WASM signer/fee mapping and transaction integration;
+- Explorer, Socket.IO, indexer, Testnet Controller and full-stack devnet/browser E2E;
+- audit reports, workflow changes and documentation.
+
+This is useful evidence and a source of candidate Qaspa changes, but the PR is not itself an upstream synchronization implementation. Its changes must not be counted as upstream commits in the 369-row upstream/Qaspa ancestry ledger.
+
+### 18.2 Required classification
+
+Add a separate PR-change intake ledger (distinct from the 369 commit ledger) containing one row per PR #20 commit and changed path, with:
+
+- PR commit SHA and parent(s), path and blob SHA;
+- source provenance: upstream-equivalent commit/path if one exists, Qaspa-originated change, or newly restored service code;
+- subsystem and dependency package;
+- classification: `PORT`, `ADAPT`, `KEEP-QASPA`, `REPLACE-WITH-UPSTREAM`, `SKIP-MVP`, or `REVIEW-REQUIRED`;
+- rationale, behavior/invariant preserved, consensus/wire/storage/API impact;
+- required tests and evidence;
+- disposition: merge through sync package, split into independent security PR, retain as Qaspa-only service work, or defer.
+
+Do not infer provenance from a similar filename or commit message. Compare patch semantics and exact upstream ancestry. A fix that resembles an upstream fix is not automatically the same patch.
+
+### 18.3 Initial package routing (provisional)
+
+| PR #20 change family | Initial routing | Required proof before disposition |
+|---|---|---|
+| Compressed-parent wire validation / P2P | Sync package: P2P + header serialization | Compare exact upstream decoder/encoder, wire compatibility vectors and malformed-frame tests |
+| RPC cursor allocation bounds | Sync package: RPC serialization/security | Compare upstream limits and protocol compatibility; retain Qaspa-specific bounds only with evidence |
+| Consensus mass, mempool and coinbase admission | Sync package: consensus + mining | Compare call paths, preserve Qaspa economics/standardness and test block-vs-mempool distinction |
+| BIP32/WASM sighash and fee parsing | Sync package: wallet/SDK + transaction API | Differential vectors across native/WASM/TypeScript and overflow/round-trip tests |
+| Stratum line/connection bounds and metrics cardinality | Mining/service package | Compare upstream equivalent, prove bounds under churn and ensure no valid miner disconnect regression |
+| ML-DSA zeroization/key lifecycle | Qaspa-specific crypto package, coordinated with upstream dependency versions | Compile/API compatibility, secret-copy/serialization audit, failure-path tests and independent crypto review |
+| Chi/API trusted proxy and readiness | Independent restored-service security package unless upstream code dependency is demonstrated | Exact API E2E, trusted/untrusted proxy tests, Postgres/Kaspad readiness and security advisory verification |
+| Explorer/indexer/Socket.IO/devnet harness | Qaspa restored-services package, outside core upstream commit ledger | Full live devnet → indexer → PostgreSQL → API → Socket.IO → browser E2E |
+| Documentation/audit/workflow changes | Evidence and CI package | Verify claims against current source and ensure workflow triggers cover the owning files |
+
+This table is only a routing hypothesis. It is not a final disposition. Each row must be confirmed at commit/path level against the current upstream baseline and Qaspa invariants.
+
+### 18.4 Dependency ordering and merge policy
+
+PR #20 must not be merged as one 90+ file / 300+ commit unit merely because it is mergeable or its CI eventually passes. The sync work must first:
+
+1. Refresh Qaspa master, upstream master and the PR #20 head; record exact SHAs.
+2. Split PR #20's commit/path inventory into core sync candidates, Qaspa-only crypto/security, and restored-service changes.
+3. Resolve dependency order: common types/toolchain → serialization/P2P/RPC → consensus/mass/mempool → mining/Stratum → wallet/ML-DSA/WASM → services/browser E2E.
+4. Identify overlapping or duplicate fixes already present on current master or upstream.
+5. Choose the narrowest integration boundary that preserves ancestry and allows exact-HEAD tests.
+6. Keep independent service security fixes available for a separate focused PR; do not delay unrelated sync review on those changes.
+7. Re-run the relevant checks on the final integration candidate; prior PR #20 CI is not transferable to a different commit or merge result.
+
+No branch protection, required checks, or owner approval is to be bypassed. PR #20 remains Draft until this intake and scope decision are complete.
+
+### 18.5 Current status is not qualification
+
+At the time this section was added, PR #20 is open and Draft. The historical CI snapshots in its description are not current evidence. Re-read its exact head, base, checks and review state before each integration decision. No PR #20 change is considered upstream-synchronized, independently reviewed, or production-qualified solely by being present in that branch.
