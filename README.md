@@ -55,7 +55,7 @@ Library support for three ML-DSA parameter sets is distinct from the current dir
 | Monorepo and application stack | **Merged:** restored the explorer, API, indexer, socket, pool, faucet and shared tooling alongside the Rust core, with component workflows and source provenance | [PR #17](https://github.com/qaspa-org/qaspa/pull/17), [monorepo guide](docs/monorepo.md) |
 | Upstream synchronization | **Draft PR:** detailed Rusty Kaspa synchronization plan, source inventory and reconciliation of consensus, wallet, network and service changes | [PR #18](https://github.com/qaspa-org/qaspa/pull/18) |
 | Post-quantum private receiving | **Draft PR:** Genesis v1 one-time receive invoice proposal, script-VM proof of concept and supporting key-lifecycle work | [PR #19](https://github.com/qaspa-org/qaspa/pull/19) |
-| Security and full-stack integration | **Open PR:** API/readiness improvements, ML-DSA secret-handling hardening, and an automated live-devnet → indexer → database → API → Socket.IO → browser test pipeline | [PR #20](https://github.com/qaspa-org/qaspa/pull/20), [checks](https://github.com/qaspa-org/qaspa/pull/20/checks) |
+| Security and full-stack integration | **Draft PR:** API/readiness improvements, ML-DSA secret-handling hardening, and an automated live-devnet → indexer → database → API → Socket.IO → browser test pipeline | [PR #20](https://github.com/qaspa-org/qaspa/pull/20), [checks](https://github.com/qaspa-org/qaspa/pull/20/checks) |
 
 **Development phase: implementation and end-to-end qualification.** The next release milestones are independent network/genesis identity; post-quantum coinbase and normal wallet spending with recovery; compatible relay, fee and resource accounting; and independent review of the finalized security design.
 
