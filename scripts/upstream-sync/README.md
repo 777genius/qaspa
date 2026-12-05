@@ -27,7 +27,7 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
 ## Outputs
 
 - snapshot.json: exact refs and counts
-- upstream-commits.tsv / qaspa-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and preserved human disposition
+- upstream-commits.tsv / qaspa-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and JSON path list, plus preserved human disposition
 - upstream-changed-paths.tsv / qaspa-changed-paths.tsv: base/head blob inventory
 - overlap-paths.tsv: both-side path overlap plus prior human review decision
 - unreviewed-commits.tsv: new/missing decisions
