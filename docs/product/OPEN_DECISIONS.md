@@ -177,7 +177,21 @@ The product direction of one-time PQ receiver unlinkability with transparent amo
 
 **Recommendation: A as the default product principle, with B considered only if a quantitative simulation shows a clear benefit and the owner approves a consensus change.** A public fair launch does not guarantee decentralized hashrate or prevent a large external miner from participating. Do not claim that a slow start can reliably exclude large miners; it changes issuance/difficulty incentives, not identity. C changes the trust model and should not be smuggled into a PoW launch.
 
-## 18. Decisions that must be approved before genesis
+## 18. Receiver discovery mechanism: ML-KEM vs invoice-only key hash
+
+There is a material specification mismatch that must be resolved before implementation: the saved `qaspa-pq-stealth-genesis-spec.md` describes ML-KEM-768 discovery ciphertext and an encrypted note, while the current Draft PR #19 describes a 37-byte key-hash output and explicitly says the interactive invoice path does not use ML-KEM/ECDH/view tags. Both aim at one-time receiver unlinkability, but they are not the same protocol or transaction format.
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — ML-KEM discovery | One-time ML-KEM encapsulation and encrypted discovery note, with strict context/network binding and reviewed AEAD | 9* | 7 | 10 | 900–2,200 additional protocol/wallet/tests |
+| B — Invoice key-hash only | Payer receives one-time ML-DSA public key in private invoice; chain commits to its hash; recipient scans matching key hashes without on-chain KEM payload | 9* | 8 | 7 | 350–900 |
+| C — Reusable static scan key | Reusable recipient scan key plus per-payment tags/metadata | 6* | 6 | 9 | 700–1,800 |
+
+**Recommendation: B for the first practical receiver-unlinkability slice, unless the owner explicitly requires on-chain discovery ciphertext as part of the product promise.** It avoids introducing ML-KEM and AEAD into the first payment path and is closer to the current PR #19 proposal. However, it must not be described as implementing the ML-KEM discovery design from the saved spec. If A is chosen, it needs a separate formal design and independent review of KEM key lifecycle, ciphertext validation, AEAD, metadata privacy, scan performance and backup. C is not recommended for Genesis v1 without a formal key-anonymity and unlinkability argument.
+
+The `*` reliability rating is conditional on the threat model and independent cryptographic review; it is not a security proof.
+
+## 19. Decisions that must be approved before genesis
 
 The following are Genesis/consensus-affecting and must not be silently frozen by an implementation agent:
 
