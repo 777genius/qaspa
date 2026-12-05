@@ -913,3 +913,10 @@ PR #20 fixes this in commits `144af8ba6c1350bf78e139a5d122156e0727cb4d` and `7a3
 The stealth/address refactor downgraded two `Address::new` runtime assertions to `debug_assert!`. In optimized builds, mismatched stealth prefix/version pairs and invalid ML-DSA payload lengths could therefore construct malformed `Address` values instead of preserving the previous fail-fast invariant. Parser/Borsh validation protects external decoding paths, but the public constructor is used throughout Rust and wallet code, so release behavior must not depend on debug assertions.
 
 PR #20 restores the original all-build assertions and adds regression tests for mismatched stealth prefix/version and invalid ML-DSA payload length in commit `c464920f6801e400d605ed63d978682075dcd9a9`. This preserves the previous constructor contract; untrusted strings should continue to enter through fallible parsing APIs. Exact-head Rust tests are pending.
+
+
+### P1 Musl release toolchain OpenSSL supply-chain and support status (2026-12-05)
+
+The musl release helper downloaded OpenSSL 3.2.1 directly from the upstream URL without verifying a pinned digest. OpenSSL 3.2 reached end of support on 2025-11-23; it is not an acceptable production build dependency for a 2026 release. The CI cache also reused a shared `~/openssl-musl` directory with a broad restore key, so an older cached install could satisfy the directory-exists check after a version bump.
+
+PR #20 replaces this with OpenSSL 3.5.10 LTS, pins the upstream tarball SHA-256 (`809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`), verifies it before extraction, uses a version-specific install directory and completion marker, and removes the broad cache restore key. This closes the unverified-download and stale-cache paths. The musl cross-build must still pass on the exact new HEAD; do not count the toolchain as qualified until it does.
