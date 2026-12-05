@@ -6548,14 +6548,14 @@ The upstream UTXO \`ScriptPublicKeyBucket\` preallocation commit only reserves t
 
 The upstream SMT IBD blue-score correction and bounded pruning work belong to the future KIP21/SeqCommit SMT-store package; Qaspa does not currently contain that streaming-import subsystem. The DAA-paginated UTXO API is a separate feature and must not be adopted until its 1120/1121 protobuf collision with Qaspa's ML-DSA delegation messages is resolved.
 
-### 86.7. PQ key-hash invoice mempool policy is blocked by two independent checks
+### 86.11. PQ key-hash invoice mempool policy is blocked by two independent checks
 
 The compact ML-DSA-44 key-hash invoice spend has a 3,739-byte complete scriptSig. The generic VM permits it because each pushed element is below 2,500 bytes and the complete script is below 10,000 bytes, but `mining/src/mempool/check_transaction_standard.rs` separately caps the entire input `signature_script` at 2,500 bytes. A class-aware 4,000-byte exception may be considered for the new PQ class after its script/opcode format is frozen; do not raise the global per-element VM limit or grant the exception to legacy classes.
 
 There is a second independent relay blocker: Qaspa mempool config defaults `stealth_only_inputs` and `stealth_only_outputs` to true. The current input/output standardness checks therefore reject a non-Stealth PQ key-hash invoice output and reject spending its UTXO even if the size cap is changed. Define an explicit PQ-safe policy that admits only the approved PQ class while preserving the intended rejection of legacy classical classes. This depends on the owner decision between strict-PQ-only and mixed cryptography; do not silently disable the existing stealth-only policy. See reconciliation addendum §11 and PR #20 audit §24.
-### 86.8. Toccata script limits and block-version changes are one consensus fork package
+### 86.12. Toccata script limits and block-version changes are one consensus fork package
 
 Upstream Toccata changes pre/post script limits from 10,000-byte scripts / 520-byte elements / 201 opcodes to 1,000,000 / 1,000,000 / 1,000,000 after activation, and couples those limits to EngineFlags, ScriptBuilder behavior, script-unit pricing, mempool/standardness, block version 1→2, P2P/IBD, wallet sizing and consensus activation. Qaspa currently has its own 10,000-byte complete-script bound, 2,500-byte push-element bound, 201-op limit, ML-DSA sigop mass and separate mempool whole-scriptSig policy. Do not cherry-pick the upstream constants or enable the larger limits independently; design a Qaspa-specific versioned activation, resource/DoS benchmark and old/new replay/peer vectors. See reconciliation addendum §§11 and 41.
-### 86.9. API node-readiness and route-registration lifecycle
+### 86.13. API node-readiness and route-registration lifecycle
 
 The Go API's Kaspad client is constructed asynchronously. Mempool/hashrate routes must be registered when the optional client is successfully constructed, not only when its transport is already connected; `/health` alone should reflect transient readiness. PR #20 changes this behavior and corrects the testnet-controller miner request/node-ID/health contracts. Require an E2E that starts the API before the node is ready, proves node-backed routes exist (503 rather than 404), then proves they recover after node connection/reconnect without restarting the API. The Python Socket.IO browser test is not proof of the separate Go Socket.IO handler. See reconciliation addendum §44.
