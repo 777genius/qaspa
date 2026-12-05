@@ -1,6 +1,8 @@
 package config
 
 import (
+	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -50,6 +52,15 @@ type RateLimitConfig struct {
 
 type FeaturesConfig struct {
 	EnableStealth bool
+}
+
+func (c *Config) Validate() error {
+	for i, cidr := range c.Server.TrustedProxyCIDRs {
+		if _, err := netip.ParsePrefix(cidr); err != nil {
+			return fmt.Errorf("invalid TRUSTED_PROXY_CIDRS entry %d (%q): %w", i+1, cidr, err)
+		}
+	}
+	return nil
 }
 
 func Load() *Config {
