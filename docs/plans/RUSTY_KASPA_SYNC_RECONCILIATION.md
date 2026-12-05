@@ -1527,7 +1527,7 @@ Ten additional paths were inspected at both pinned refs:
 - 26 overlap paths remain `NOT_REVIEWED`.
 
 
-## 60. Seventh source-level overlap batch: staging consensus, UTXO index migration, PSKB and address manager
+## 63. Seventh source-level overlap batch: staging consensus, UTXO index migration, PSKB and address manager
 
 Five additional same-path files were inspected at both exact baseline refs and assigned explicit dispositions:
 
@@ -1547,11 +1547,10 @@ Upstream introduces `indexes/core/src/indexed_utxos.rs` as a new shared data mod
 
 ### Updated review progress
 
-- 102 of 141 overlap paths now have source-level review status and explicit dispositions.
-- 39 overlap paths remain `NOT_REVIEWED`.
-- The separate non-overlap sidecar now has 7 reviewed paths; it does not inflate the overlap count.
+- The latest overlap ledger now has source-level review status and explicit dispositions for all 141/141 paths; no `NOT_REVIEWED` overlap rows remain.
+- The separate non-overlap sidecar now has 9 reviewed paths; it does not inflate the overlap count.
 
-## 61. Latest PR #20 refresh: active-stream cancellation test (2026-12-05)
+## 64. Latest PR #20 refresh: active-stream cancellation test (2026-12-05)
 
 The latest live refresh supersedes §58's earlier HEAD snapshot:
 
@@ -1590,7 +1589,7 @@ The final ten previously unreviewed overlap paths were inspected at both pinned 
 - PR #18 remains Draft: this completes the source-path inventory pass, not a production merge decision or the full semantic review of all 369 commits.
 
 
-## 62. Eighth source-level overlap batch: notification compounding and index dependencies
+## 65. Eighth source-level overlap batch: notification compounding and index dependencies
 
 Three more same-path files were inspected and dispositioned:
 
@@ -1621,6 +1620,31 @@ Before claiming these notifications are production-ready, trace and test:
 
 ### Updated review progress
 
-- 105 of 141 overlap paths now have source-level review status and explicit dispositions.
-- 36 overlap paths remain `NOT_REVIEWED`.
-- The separate non-overlap sidecar now contains 9 reviewed one-sided paths; these do not inflate overlap or commit review counts.
+- The latest overlap ledger has 141/141 source-reviewed paths and no `NOT_REVIEWED` rows.
+- The separate non-overlap sidecar contains 9 reviewed one-sided paths; these do not inflate overlap or commit review counts.
+
+
+## 66. Current audit completeness and execution boundary (2026-12-05)
+
+The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has been re-counted directly from the machine-readable files:
+
+- **141/141 same-path overlaps** have non-empty source review status, disposition, evidence and review timestamp. No overlap row remains `NOT_REVIEWED`.
+- **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
+- **117/369 commit rows** have explicit patch/scope review status (88 upstream and 29 Qaspa); **252 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions.
+- All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
+- PR #18's latest exact-head root CI run `47519090799` is queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
+- PR #20's latest exact HEAD is `475b3d89dda49e336021dbdff96542af284fc216`; its five workflows are queued and no independent review is present.
+
+### What is now established
+
+The path-level reconciliation pass has identified and documented the high-risk interfaces and incompatibilities: opcode map collisions, gRPC field-number collisions, transaction/version/mass activation coupling, UTXO index storage migration, wallet/PSKT signer and fee assumptions, network identity gaps, and service readiness/resource-bound issues. Each overlapping path now has a source-level disposition and evidence note.
+
+### What is not established
+
+- A complete semantic review of all 369 commits and every merge-parent topology.
+- The final owner-approved Qaspa chain ID/genesis lineage, PQ spend policy, ML-DSA suite/context/opcode, activation schedule, economics and privacy threat model.
+- An independent cryptographic/protocol review of the PQ invoice design and ZK/covenant packages.
+- A production ML-DSA wallet receive/spend path, coinbase maturity, peer relay, backup/restore and reorg E2E.
+- Mainnet or pooled-mining readiness.
+
+**Execution rule:** the documentation now supports starting and continuing bounded Phase 0/1 review work, and a specific implementation package may proceed only after its own commit/consumer evidence and owner decisions are satisfied. Do not treat 141/141 path review as a blanket authorization to port all upstream commits or to launch mainnet.
