@@ -37,6 +37,7 @@ jobs:
             --ledger docs/plans/sync-inventory/commit-review-ledger.tsv \
             --overlap-ledger docs/plans/sync-inventory/overlap-paths.tsv \
             --non-overlap-ledger docs/plans/sync-inventory/non-overlap-source-review.tsv \
+            --dependency-review docs/plans/sync-inventory/dependency-refresh-review.tsv \
             --out-dir "$RUNNER_TEMP/qaspa-sync-inventory" \
             --check \
             --verify-path-manifests
