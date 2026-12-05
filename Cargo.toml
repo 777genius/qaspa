@@ -80,7 +80,6 @@ include = [
     "src/**/*.rs",
     "src/**/*.s",
     "src/**/*.asm",
-    "src/asm/*.asm",
     "src/**/*.r",
     "proto/**/*.proto",
     "benches/**/*.rs",
