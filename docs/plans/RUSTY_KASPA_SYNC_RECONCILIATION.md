@@ -1630,7 +1630,7 @@ The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has
 
 - **141/141 same-path overlaps** have non-empty source review status, disposition, evidence and review timestamp. No overlap row remains `NOT_REVIEWED`.
 - **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
-- **189/369 commit rows** have explicit patch/scope review status (112 upstream and 77 Qaspa); **180 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
+- **190/369 commit rows** have explicit patch/scope review status (112 upstream and 78 Qaspa); **179 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
 - All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
 - PR #18's latest exact-head root CI run `47520304546` has eight jobs queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
 - PR #20's latest exact HEAD is `475b3d89dda49e336021dbdff96542af284fc216`; its five workflows are queued and no independent review is present.
@@ -1748,9 +1748,9 @@ Commit-history progress is now 158/369 reviewed (111 source/patch reviews and 47
 
 The previous section's count was stale relative to the committed machine-readable ledger. Recounting all 369 data rows in `commit-review-ledger.tsv` on PR #18 branch `docs/rusty-kaspa-full-sync-plan` gives:
 
-- 189 reviewed: 138 `REVIEWED_SOURCE_PATCH` and 51 `REVIEWED_SCOPE`.
-- 112 upstream reviewed (70 source/patch, 42 scope) and 77 Qaspa reviewed (68 source/patch, 9 scope).
-- 180 remain `NOT_REVIEWED` (60 upstream, 120 Qaspa).
+- 190 reviewed: 139 `REVIEWED_SOURCE_PATCH` and 51 `REVIEWED_SCOPE`.
+- 112 upstream reviewed (70 source/patch, 42 scope) and 78 Qaspa reviewed (69 source/patch, 9 scope).
+- 179 remain `NOT_REVIEWED` (60 upstream, 119 Qaspa).
 - 141/141 overlapping paths remain dispositioned; nine high-risk one-sided paths remain separately reviewed.
 
 This is a consistency correction, not a claim that the remaining commits have been semantically reviewed. The PR #20 source branch has advanced to `812ae49b5cc37c9048e86d78c947c6cbb46b7ac2`; its 13 exact-head checks were queued at refresh time. PR #18 is at `ae62394fe3017162bb5e9abf1655a8447164e7e0`; its 16 exact-head checks were queued. Neither queued state is PASS, and neither PR has an independent APPROVED review recorded at this refresh. Refresh both HEADs and check runs again before any merge decision.
@@ -1792,4 +1792,13 @@ Eight additional Qaspa commits were reviewed and dispositioned in the ledger:
 - A three-commit sig-op mass test sequence was reviewed end-to-end: the initial 1250 value does not fit the u8 field; the next attempt targets the coinbase transaction, which has no inputs; the final correction uses regular `txs[1]`, ten inputs and `sig_op_count=255`, giving 2,040,000 mass against the 2,000,000 limit. Only the final test patch is valid evidence; intermediate commits are explicitly marked superseded.
 - A txscript test cleanup preserves the exact stealth script bytes while avoiding dynamic concatenation.
 
-The ledger now records **189/369 reviewed** (138 source/patch, 51 scope): 112 upstream and 77 Qaspa; **180/369 remain NOT_REVIEWED** (60 upstream, 120 Qaspa). This review is still partial; the remaining high-risk PQ, consensus, RPC and wallet commits must be inspected before claiming the complete 369-commit audit.
+The ledger now records **190/369 reviewed** (139 source/patch, 51 scope): 112 upstream and 78 Qaspa; **179/369 remain NOT_REVIEWED** (60 upstream, 119 Qaspa). This review is still partial; the remaining high-risk PQ, consensus, RPC and wallet commits must be inspected before claiming the complete 369-commit audit.
+
+
+## 73. Atomic ephemeral-key reload fix (2026-12-05)
+
+A deeper read of the wallet storage path found that the 1561707 delegation/expiry change also cleared in-memory ephemeral keys before file I/O and authenticated decryption. The unlock caller ignored the load error. If the encrypted key file was temporarily unreadable or corrupt, a wallet could unlock with an empty in-memory stealth-key store while hiding the failure.
+
+PR #20 now loads and authenticates the disk snapshot before replacing memory. If the file is absent, stale in-memory entries are still cleared intentionally; if read/decode/decrypt fails, the existing memory and modified flag are preserved. The unlock caller logs the error. A regression test covers corrupt storage preserving an existing entry. Commits: `144af8ba6c1350bf78e139a5d122156e0727cb4d`, `7a300b93b3db3afce5beabdc83c881b6ae81d0bc`. This fix is not yet CI-qualified.
+
+Ledger status: **190/369 reviewed** (139 source/patch, 51 scope); **179 remain NOT_REVIEWED** (60 upstream, 119 Qaspa). The remaining wallet/RPC/PQ commits still need patch-level review.
