@@ -6583,3 +6583,7 @@ Upstream Toccata changes pre/post script limits from 10,000-byte scripts / 520-b
 ### 86.13. API node-readiness and route-registration lifecycle
 
 The Go API's Kaspad client is constructed asynchronously. Mempool/hashrate routes must be registered when the optional client is successfully constructed, not only when its transport is already connected; `/health` alone should reflect transient readiness. PR #20 changes this behavior and corrects the testnet-controller miner request/node-ID/health contracts. Require an E2E that starts the API before the node is ready, proves node-backed routes exist (503 rather than 404), then proves they recover after node connection/reconnect without restarting the API. The Python Socket.IO browser test is not proof of the separate Go Socket.IO handler. See reconciliation addendum §44.
+
+### PR #20 — paused implementation/change intake
+
+PR [#20](https://github.com/qaspa-org/qaspa/pull/20) is intentionally Draft/paused while its broad implementation diff is classified against upstream. Treat it as a separate Qaspa change source, not as an upstream commit set. Its consensus/P2P/RPC/mining/wallet changes are candidate inputs to the corresponding sync packages; API/security and restored Explorer/service work may belong in separate focused PRs. The reconciliation addendum §18 defines the required commit/path-level intake ledger, provisional package routing, dependency order and evidence gates. Do not merge PR #20 as a single bundle or count its CI as sync qualification.
