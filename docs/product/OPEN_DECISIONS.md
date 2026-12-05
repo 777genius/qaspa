@@ -1,0 +1,136 @@
+# Qaspa Genesis v1 — Owner Decisions and Options
+
+**Status:** Recommendations for owner decision; not approvals.  
+**Parent:** [QASPA_MVP.md](QASPA_MVP.md)
+
+Scores are engineering judgments, not cryptographic proofs. Reliability is the expected robustness if implemented correctly (10 = strongest); confidence is confidence in the recommendation/evidence (10 = strongest); complexity is implementation/maintenance difficulty (10 = hardest). LOC is a rough incremental handwritten production + test/configuration estimate. Overlapping estimates must not be summed.
+
+The product direction of one-time PQ receiver unlinkability with transparent amounts was previously accepted by the owner. The detailed protocol, cryptographic, chain identity and Genesis policy choices below remain separate decisions unless explicitly marked otherwise.
+
+## 1. Spending policy: strict PQ-only or mixed cryptography
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Strict PQ-only | Every spendable Genesis v1 monetary output must satisfy the approved PQ spend contract | 9.5 | 9 | 8 | 500–1,200 |
+| B — Mixed | Classical and PQ output classes coexist with explicit wallet warnings | 7 | 8 | 7 | 400–1,000 |
+| C — Time-bounded migration | Classical outputs are allowed initially and disabled at a scheduled sunset | 7.5 | 7 | 9 | 700–1,800 |
+
+**Recommendation: A.** It best supports a clear post-quantum ownership claim. Fresh Genesis avoids importing classical UTXOs that cannot satisfy that claim. Main trade-off: strict enforcement must cover every consensus spend path, coinbase, scripts, legacy opcodes and upgrade rules—not just wallet defaults.
+
+## 2. Network identity and replay domain
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Explicit 32-byte Chain ID + genesis hash | Chain ID is committed before genesis and used by P2P/RPC/wallet/invoice/signing; genesis hash is a second fingerprint | 10 | 9 | 5 | 150–350 |
+| B — Genesis hash only | Final genesis hash is the immutable network identity and replay domain | 9 | 8 | 4 | 100–250 |
+| C — Network enum/name only | `mainnet/testnet/devnet`, HRP or a display label identifies the network | 6 | 8 | 3 | 50–120 |
+
+**Recommendation: A.** Avoid circular derivation by defining whether Chain ID is a pre-genesis constant committed into genesis, rather than deriving a hash from a genesis that itself contains that hash. Friendly names and HRPs are display/encoding aids, not replay protection.
+
+## 3. ML-DSA parameter set
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — ML-DSA-44 only | One v1 suite with the smaller signature/key profile | 9 | 8.5 | 5 | 100–250 |
+| B — ML-DSA-65 only | One v1 suite with a higher security category and larger resource footprint | 9.5 | 8 | 6 | 150–350 |
+| C — 44 and 65 suites | Versioned support for both from Genesis | 9 | 7 | 8 | 350–800 |
+
+**Recommendation: A, conditional on a reviewed security profile and approved randomness.** ML-DSA-44's Category 2 claim requires an approved RBG with at least 192-bit strength; below that threshold NIST IR 8547 reduces the category claim. Do not infer approved-RBG qualification from calling the OS random API. Benchmark the complete signing and verification path on minimum hardware. If the product's security target requires 65, decide before genesis rather than promising a silent migration.
+
+## 4. Invoice key lifecycle and recovery
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Random keys + encrypted journal | Fresh random per-invoice keypairs; persist encrypted key record and backup state before invoice export | 9.5 | 9 | 6 | 300–650 |
+| B — Deterministic derivation | Domain-separated derivation from wallet seed and monotonic invoice index | 8.5 | 7.5 | 7 | 250–600 |
+| C — Hybrid | Seed-derived root plus unique nonce and rollback-safe encrypted journal | 9 | 7 | 8 | 400–850 |
+
+**Recommendation: A for v1.** It avoids inventing a new HD derivation scheme. Atomic ordering is mandatory: persist and fsync encrypted private key + metadata before exposing/exporting invoice. Backup, rollback, crash, duplicate and wrong-password cases must be tested. Deterministic derivation may be revisited after a formal cross-device/rollback design.
+
+## 5. Invoice expiry
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Advisory expiry | Expiry is invoice metadata enforced by wallet UX; late payments are surfaced clearly | 9 | 9 | 3 | 80–180 |
+| B — No expiry | Invoice remains usable until the wallet marks it consumed or user revokes it | 8 | 9 | 1 | 30–80 |
+| C — Consensus expiry | Consensus rejects payment after a defined time/height | 7 | 6 | 9 | 400–1,000 |
+
+**Recommendation: A.** Keep wall-clock UX policy out of consensus in v1. Define the behavior for a late payment and do not claim that expiry cryptographically prevents payment.
+
+## 6. Pool payouts and initial mining mode
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Pre-generated invoice batches | Pool reserves unique invoices and maintains idempotent payout batches/ledger | 9 | 8 | 7 | 500–1,200 |
+| B — Online invoice per payout | Pool creates/resolves invoice for every payout at processing time | 8.5 | 7.5 | 8 | 700–1,500 |
+| C — Solo-first; pool after reward E2E | Qualify coinbase and PQ reward spend before enabling pooled accounting | 9.5 | 9 | 3 | 100–250 for solo qualification; pool is later scope |
+
+**Recommendation: C for first launch, then A.** Solo-first does not remove Stratum/ASIC compatibility. It isolates the core consensus reward path from pool accounting. A pool must not pay via the inherited classical signer or generic Kaspa network adapter.
+
+## 7. Address and invoice transport
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Bech32m address + separate invoice format | Address remains a compact destination; invoice is a separately versioned canonical binary/text object | 9.5 | 9 | 5 | 150–350 |
+| B — Canonical `qaspa:` URI | URI wraps address and explicitly parsed network/payment metadata | 8.5 | 8 | 5 | 200–450 |
+| C — Everything in Bech32 | All payment metadata encoded into a single Bech32 payload | 7 | 7 | 7 | 250–600 |
+
+**Recommendation: A.** Add a strictly parsed `qaspa:` URI wrapper only if interoperability/UX requires it. The invoice must bind exact chain ID, suite and version; address prefix alone may not distinguish all network instances.
+
+## 8. Genesis lineage and initial allocation
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Fresh Genesis, no premine | New independent chain and no preallocated spendable balances | 10 | 9 | 6 | 250–600 |
+| B — State snapshot | Import an existing state with a published snapshot manifest | 7 | 8 | 9 | 700–1,800 |
+| C — Snapshot + claim migration | Import state and require claims/conversion into new PQ outputs | 8 | 6 | 10 | 1,000–2,500 |
+
+**Recommendation: A.** It is easiest to audit and aligns with fair launch. Snapshot/claim creates difficult ownership, legacy key, allocation and PQ migration questions.
+
+## 9. Genesis v1 privacy level
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Receiver unlinkability | One-time PQ receive invoice; transparent amount, sender inputs and graph | 9* | 8 | 9 | 2,900–6,450 |
+| B — Transparent PQ only | Ordinary PQ payments; defer invoice unlinkability | 9.5 | 9 | 5 | 0–400 additional privacy-specific LOC |
+| C — Confidential and anonymous | Hide amounts and sender/graph using additional proof systems | 7* | 6 | 10 | 8,000–20,000+ |
+
+**Recommendation: A, reflecting the previously accepted product direction.** The asterisk is important: reliability is conditional on independent protocol review; no production security rating is established by the proposal or PoC. C is not Genesis v1. B is a fallback scope only if the owner explicitly changes the previously accepted privacy direction.
+
+## 10. Coinbase and mining payout format
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Compact transparent PQ output | Coinbase pays a compact commitment/template whose only valid spend path is the approved PQ verifier | 9.5 | 8 | 8 | 450–900 |
+| B — Direct ML-DSA public-key output | Put the full ML-DSA public key in coinbase output | 8 | 8 | 5 | 250–550 plus serialization/consensus changes |
+| C — Classical coinbase then migration | Classical reward outputs are later converted to PQ | 5 | 7 | 9 | 600–1,400 |
+
+**Recommendation: A, subject to a concrete script/consensus proof.** A generic script hash is not enough if arbitrary classical scripts remain spendable under a strict-PQ claim. B may exceed existing coinbase script size/serialization constraints. C conflicts with the strongest PQ ownership claim.
+
+## 11. Signing mode, context and RNG
+
+| Option | Design | Reliability | Confidence | Complexity | LOC |
+|---|---|---:|---:|---:|---:|
+| A — Hedged signing + fixed non-empty context + chain-bound preimage | Fresh approved randomness, explicit context, fail-closed RNG and chain binding | 10 | 9 | 7 | 200–500 |
+| B — Deterministic signing + context/chain binding | Deterministic mode with documented side-channel/fault model | 8 | 7 | 5 | 150–350 |
+| C — Existing empty-context generic signer | Reuse current wrapper/sighash | 4 | 9 | 2 | 0–100 |
+
+**Recommendation: A, subject to API and RNG compatibility research.** Never silently fall back to deterministic or empty-context signing when randomization/context setup fails. The PR #19 VM PoC currently uses the existing deterministic empty-context path; it does not qualify A.
+
+## 12. Decisions that must be approved before genesis
+
+The following are Genesis/consensus-affecting and must not be silently frozen by an implementation agent:
+
+1. Strict PQ-only vs mixed spend policy.
+2. Chain ID construction and commitment.
+3. ML-DSA parameter set and approved-RBG security target.
+4. Invoice key lifecycle/recovery semantics.
+5. Canonical address and invoice transport.
+6. Genesis lineage and allocation.
+7. Receiver-privacy protocol version and exact threat-model claim.
+8. Coinbase PQ output construction.
+9. Signing mode, context and replay domain.
+10. Mempool standardness limits and class-aware exception.
+11. Consensus activation/upgrade policy.
+
+The recommendations above are a coherent candidate bundle, not owner approval. Independent cryptographic review is a separate release gate, not something replaced by owner selection or AI review.
