@@ -1,61 +1,111 @@
-# Qaspa monorepo
+# Qaspa
 
-Qaspa develops privacy and quantum-resistant extensions to the Rust Kaspa node.
-The canonical repository is [qaspa-org/qaspa](https://github.com/qaspa-org/qaspa).
+**Building a fast, scalable proof-of-work blockDAG with post-quantum transaction security and optional privacy.**
 
-> **Current security qualification (2026-12-04):** This repository contains legacy ML-DSA-44 consensus script verification and a direct ML-DSA P2PK script, but the normal wallet transaction signer does not yet sign ML-DSA UTXO inputs. The current opcode uses an empty FIPS 204 context and the generic transaction-signing hash without a Qaspa chain ID; it is not the proposed Genesis v1 signing domain. The existing stealth-address path uses secp256k1 ECDH and Schnorr and is **not post-quantum safe**. The proposed one-time PQ invoice design is documented in [Genesis v1 PQ receive protocol](docs/plans/PQ_STEALTH_RECEIVE_V1.md); it is not yet implemented, independently audited, or mainnet-qualified. Do not interpret the project heading below as a claim that every current Qaspa spend is quantum-resistant or that privacy is complete.
+Qaspa builds on [Rusty Kaspa](https://github.com/kaspanet/rusty-kaspa) and its GHOSTDAG foundation. Our goal is to combine parallel block processing and scalable network infrastructure with post-quantum ownership protection and privacy features that users can choose when they need them.
 
-The Rust core stays at the repository root. Restored applications live under
-[`services/`](services/README.md): explorer, REST API, indexer, socket server,
-pool, faucet, and shared E2E tooling. These are development snapshots, **not
-mainnet-qualified releases**. In particular, pool target calculation and faucet
-key derivation require further work before production use.
+The repository already contains substantial implementation across ML-DSA cryptography, transaction scripts and addresses, wallet master accounts and offline delegation, stealth receiving, native/C/WASM integration surfaces, mining infrastructure, and explorer/API/indexing services. Current work brings these components together into an independently configured Qaspa network with reproducible end-to-end verification.
 
-Start with the [monorepo guide](docs/monorepo.md) for component commands and CI
-coverage. For core prerequisites and platform-specific build instructions, see
-[Installation](#installation) below. Historical upstream documentation follows;
-its Kaspa release and network claims do not qualify Qaspa or the restored services.
+> **Current security qualification (2026-12-05):** ML-DSA-44 consensus verification and a direct P2PK script exist, but the ordinary wallet transaction signer is not yet integrated for ML-DSA UTXO spends. The current opcode uses an empty FIPS 204 context and the generic transaction-signing hash without an immutable Qaspa chain ID; it is not the proposed Genesis v1 signing domain. Existing stealth receiving/spending uses classical secp256k1 ECDH/Schnorr and is **not post-quantum safe**. The one-time PQ invoice design in [PR #19](https://github.com/qaspa-org/qaspa/pull/19) remains a proposal/VM PoC, not a production wallet, mempool, coinbase or recovery implementation, and has not received an independent cryptographic audit. Do not interpret the project vision as a claim that every current spend is quantum-resistant or that privacy is complete.
+
+[Implemented components](#implemented-components) · [Current work](#current-work-and-pull-requests) · [Research and collaboration](#open-source-research-and-collaboration) · [Build](#installation) · [Services](services/README.md)
+
+## Vision
+
+| Priority | What we are building | Engineering foundation |
+| --- | --- | --- |
+| **Speed** | Fast transaction processing and a responsive payment experience | Rusty Kaspa's parallel blockDAG processing and GHOSTDAG ordering |
+| **Scalability** | A network that can grow in throughput while keeping validation and node resource costs measurable | The Rust node, consensus, networking, storage and indexing stack, with Qaspa-specific benchmarking and resource measurements tracked as release work |
+| **Post-quantum security** | Transaction ownership and wallet workflows designed for the post-quantum era | ML-DSA cryptography and existing address/script integration, with full spending and recovery qualification as the next integration milestone |
+| **Optional privacy** | Privacy features available by choice, alongside straightforward transparent use | Existing stealth-address and scanning code, plus the proposed post-quantum one-time receive design in [PR #19](https://github.com/qaspa-org/qaspa/pull/19) |
+
+Speed and scalability are architectural priorities, not a published Qaspa throughput result. Post-quantum signatures have different size and verification costs from classical signatures; Qaspa-specific benchmarks and resource limits are part of the release work.
+
+## Implemented components
+
+The following source implementations are available on the default branch. The node and blockDAG foundation come from Rusty Kaspa; Qaspa adds post-quantum, privacy and integration work on top.
+
+| Area | Available implementation | Source |
+| --- | --- | --- |
+| Rust node and blockDAG | Proof-of-work node, GHOSTDAG ordering, P2P, persistence and RPC infrastructure | [Node](kaspad/), [GHOSTDAG](consensus/src/processes/ghostdag/), [RPC](rpc/) |
+| ML-DSA cryptography | Key generation, signing and verification for ML-DSA-44, ML-DSA-65 and ML-DSA-87 using RustCrypto | [Cryptography](crypto/mldsa/src/), [parameter sets](crypto/mldsa/src/params.rs) |
+| Transaction integration | ML-DSA-44 address support, direct-public-key output construction and script-VM signature verification | [Addresses](crypto/addresses/src/lib.rs), [scripts](crypto/txscript/src/standard.rs), [integration tests](crypto/txscript/tests/integration_mldsa.rs) |
+| Wallet authority and offline workflows | ML-DSA master accounts, signed delegations, and offline signing/applying flows | [Master account](wallet/core/src/account/variants/mldsa_master.rs), [delegations](wallet/core/src/account/delegation.rs), [airgap tests](testing/integration/src/airgap_mldsa.rs) |
+| Privacy tooling | Stealth destinations, separate scan/spend keys, view-tag filtering and recipient scanning; optional priority-fee randomization in the wallet API | [Stealth cryptography](crypto/stealth/src/), [wallet scanning](wallet/core/src/utxo/stealth_handler.rs), [fee controls](wallet/README.md#fee-randomization) |
+| Integration surfaces | C-compatible ML-DSA bindings, native wallet code and WASM/JavaScript integration surfaces; Flutter wallet source | [C API](crypto/mldsa-ffi/src/lib.rs), [native wallet](wallet/native/), [WASM](wasm/), [Flutter](wallet/flutter/) |
+| Applications and operators | Explorer, REST API, indexer, Socket.IO service, pool and faucet source, plus a local testnet controller and miner tooling | [Services](services/README.md), [testnet](testnet/), [Stratum bridge](bridge/docs/README.md) |
+| Verification tooling | Unit, property, fuzz and integration suites, local network tooling, API/indexed-data suites and explorer browser tests | [ML-DSA tests](crypto/txscript/tests/), [stealth tests](crypto/stealth/tests/), [wallet fuzzing](wallet/core/fuzz/), [API/indexed-data suites](services/e2e-tests/explorer/), [browser tests](services/explorer/tests/e2e/) |
+
+Library support for three ML-DSA parameter sets is distinct from the current direct-address transaction path, which uses ML-DSA-44. Wallet master/delegation support is also distinct from a fully qualified ordinary post-quantum payment and recovery flow.
+
+## Current work and pull requests
+
+**Status snapshot: 5 December 2026.** The implementation inventory above is based on default-branch commit [`d32b0316`](https://github.com/qaspa-org/qaspa/commit/d32b0316c63b20b87f9bd3341f498c777317cc72). Open PRs contain additional engineering work; their current heads, reviews and checks are the live status source.
+
+| Workstream | Progress | Reference |
+| --- | --- | --- |
+| Monorepo and application stack | **Merged:** restored the explorer, API, indexer, socket, pool, faucet and shared tooling alongside the Rust core, with component workflows and source provenance | [PR #17](https://github.com/qaspa-org/qaspa/pull/17), [monorepo guide](docs/monorepo.md) |
+| Upstream synchronization | **Draft PR:** detailed Rusty Kaspa synchronization plan, source inventory and reconciliation of consensus, wallet, network and service changes | [PR #18](https://github.com/qaspa-org/qaspa/pull/18) |
+| Post-quantum private receiving | **Draft PR:** Genesis v1 one-time receive invoice proposal, script-VM proof of concept and supporting key-lifecycle work | [PR #19](https://github.com/qaspa-org/qaspa/pull/19) |
+| Security and full-stack integration | **Open PR:** API/readiness improvements, ML-DSA secret-handling hardening, and an automated live-devnet → indexer → database → API → Socket.IO → browser test pipeline | [PR #20](https://github.com/qaspa-org/qaspa/pull/20), [checks](https://github.com/qaspa-org/qaspa/pull/20/checks) |
+
+**Development phase: implementation and end-to-end qualification.** The next release milestones are independent network/genesis identity; post-quantum coinbase and normal wallet spending with recovery; compatible relay, fee and resource accounting; and independent review of the finalized security design.
+
+These milestones build on the code already present. An open PR or a test definition establishes engineering progress; successful release qualification requires completed results for the relevant commit. The current repository is intended for development and controlled test networks, not custody of real assets.
+
+## Privacy and security scope
+
+Optional privacy is part of Qaspa's product vision. The existing code already implements stealth receiving and wallet scanning. That implementation uses classical secp256k1 ECDH/Schnorr cryptography; an ML-DSA master key does not make that delegated spending path post-quantum.
+
+[PR #19](https://github.com/qaspa-org/qaspa/pull/19) develops a separate post-quantum receiving design based on fresh, one-time payment invoices. Its privacy objective is to make a recipient's persistent identity harder to link to individual received outputs, with **transparent amounts**. This depends on private invoice delivery, no invoice reuse and careful wallet behavior; combining inputs can link separate received payments. Full transaction-graph anonymity, hidden amounts and network/IP privacy are separate properties. The invoice proposal and its VM proof of concept still require protocol integration and independent cryptographic review.
+
+The optional-privacy policy, supported output types and activation rules must be reconciled with the final Genesis configuration. Post-quantum authorization, usable recovery and clear privacy guarantees are evaluated together.
+
+## Open-source research and collaboration
+
+Qaspa welcomes protocol developers, wallet teams, node operators and independent cryptographers. The project offers a concrete codebase for researching how post-quantum signatures affect a proof-of-work blockDAG and its surrounding applications.
+
+Proposed collaboration deliverables include:
+
+- **Reusable cryptographic integration:** ML-DSA bindings, test vectors and transaction-validation compatibility tests.
+- **Wallet and migration engineering:** explicit key-management and recovery contracts, network-bound signing, and reproducible payment/recovery scenarios.
+- **Performance and verification:** measured signature, transaction-size and validation costs, documented resource limits and independently repeatable tests.
+- **Controlled pilots:** a local network with observable node, mining, indexing, API and wallet behavior, supported by acceptance criteria and published results.
+
+These proposed outputs overlap with the open-source research, migration-tooling and pilot areas described in [Binance's Post-Quantum Support Program announcement of 5 December 2026](https://www.binance.com/en/square/post/395537984563408). Qaspa is independently maintained; this reference describes thematic alignment, not confirmed eligibility or support. Any funding or partnership will be announced explicitly.
+
+Collaboration proposals should identify the component, deliverable, acceptance criteria, schedule and budget. Contribute through a [Qaspa pull request](https://github.com/qaspa-org/qaspa/pulls), or discuss a specific workstream in its existing PR.
+
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| [`consensus/`](consensus/), [`kaspad/`](kaspad/), [`protocol/`](protocol/) | Node, consensus and P2P foundation |
+| [`crypto/`](crypto/) | ML-DSA, transaction scripts, hashes and stealth primitives |
+| [`wallet/`](wallet/), [`cli/`](cli/), [`wasm/`](wasm/) | Wallet, command-line and SDK integration |
+| [`bridge/`](bridge/), [`mining/`](mining/) | Mining and Stratum integration |
+| [`services/`](services/README.md) | Explorer and application/operator services |
+| [`testnet/`](testnet/), [`testing/`](testing/) | Local network orchestration and integration tooling |
+| [`docs/`](docs/) | Architecture, operator guides and engineering history |
+
+## Quick start
+
+The canonical repository is [qaspa-org/qaspa](https://github.com/qaspa-org/qaspa); its default branch is `master`. Install the platform prerequisites below first. The Rust workspace currently declares Rust **1.88.0 or newer**.
 
 ```sh
 git clone https://github.com/qaspa-org/qaspa.git
 cd qaspa
-# After installing the core prerequisites below:
-cargo build --release --bin kaspad
-# Explorer development (Node.js 22):
+cargo build --release --locked --bin kaspad
+cargo run --release --bin kaspad -- --help
+```
+
+For applications, start with the [services overview](services/README.md) and [monorepo guide](docs/monorepo.md). Explorer development uses Node.js 22:
+
+```sh
 cd services/explorer
 npm ci
 npm run dev
 ```
-
----
-
-[![DeepWiki](https://img.shields.io/badge/DeepWiki-kaspanet%2Frusty--kaspa-blue.svg?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAyCAYAAAAnWDnqAAAAAXNSR0IArs4c6QAAA05JREFUaEPtmUtyEzEQhtWTQyQLHNak2AB7ZnyXZMEjXMGeK/AIi+QuHrMnbChYY7MIh8g01fJoopFb0uhhEqqcbWTp06/uv1saEDv4O3n3dV60RfP947Mm9/SQc0ICFQgzfc4CYZoTPAswgSJCCUJUnAAoRHOAUOcATwbmVLWdGoH//PB8mnKqScAhsD0kYP3j/Yt5LPQe2KvcXmGvRHcDnpxfL2zOYJ1mFwrryWTz0advv1Ut4CJgf5uhDuDj5eUcAUoahrdY/56ebRWeraTjMt/00Sh3UDtjgHtQNHwcRGOC98BJEAEymycmYcWwOprTgcB6VZ5JK5TAJ+fXGLBm3FDAmn6oPPjR4rKCAoJCal2eAiQp2x0vxTPB3ALO2CRkwmDy5WohzBDwSEFKRwPbknEggCPB/imwrycgxX2NzoMCHhPkDwqYMr9tRcP5qNrMZHkVnOjRMWwLCcr8ohBVb1OMjxLwGCvjTikrsBOiA6fNyCrm8V1rP93iVPpwaE+gO0SsWmPiXB+jikdf6SizrT5qKasx5j8ABbHpFTx+vFXp9EnYQmLx02h1QTTrl6eDqxLnGjporxl3NL3agEvXdT0WmEost648sQOYAeJS9Q7bfUVoMGnjo4AZdUMQku50McDcMWcBPvr0SzbTAFDfvJqwLzgxwATnCgnp4wDl6Aa+Ax283gghmj+vj7feE2KBBRMW3FzOpLOADl0Isb5587h/U4gGvkt5v60Z1VLG8BhYjbzRwyQZemwAd6cCR5/XFWLYZRIMpX39AR0tjaGGiGzLVyhse5C9RKC6ai42ppWPKiBagOvaYk8lO7DajerabOZP46Lby5wKjw1HCRx7p9sVMOWGzb/vA1hwiWc6jm3MvQDTogQkiqIhJV0nBQBTU+3okKCFDy9WwferkHjtxib7t3xIUQtHxnIwtx4mpg26/HfwVNVDb4oI9RHmx5WGelRVlrtiw43zboCLaxv46AZeB3IlTkwouebTr1y2NjSpHz68WNFjHvupy3q8TFn3Hos2IAk4Ju5dCo8B3wP7VPr/FGaKiG+T+v+TQqIrOqMTL1VdWV1DdmcbO8KXBz6esmYWYKPwDL5b5FA1a0hwapHiom0r/cKaoqr+27/XcrS5UwSMbQAAAABJRU5ErkJggg==)](https://deepwiki.com/kaspanet/rusty-kaspa)
-<!-- DeepWiki badge generated by https://deepwiki.ryoppippi.com/ -->
-<h1>Kaspa on Rust</h1>
-
-## Qaspa fork: Privacy + Quantum Resistant
-
-New features:
-- Privacy: legacy secp256k1 ECDH/Schnorr stealth address (not PQ-safe)
-- ML-DSA-44 consensus verification (ordinary wallet spend integration pending)
-- Privacy: random fees
-- Legacy air-gapped ML-DSA master → secp256k1/Schnorr stealth delegation (not PQ-safe for spending; see `docs/guides/master_cold_storage.md`)
-
-ML-DSA-44: consensus opcode and direct P2PK script exist; ordinary wallet transaction signing is not integrated. Level 3/5 are not supported by the current consensus opcode.
-
-Welcome to the Rust-based implementation of the Kaspa full-node and its ancillary libraries. The contained node release serves as a drop-in replacement to the established <a href="https://github.com/kaspanet/kaspad">Golang node</a> and to date is the recommended node software for the Kaspa network, introducing developers to the possibilities of Rust in the Kaspa network's context.
-
-We invite developers and blockchain enthusiasts to collaborate, test, and optimize our Rust implementation. Each line of code here is an opportunity to contribute to the open-source blockchain movement, shaping a platform designed for scalability and speed without compromising on security and decentralization.
-
-Your feedback, contributions, and issue reports will be integral to evolving this codebase and continuing its maturity as a reliable node in the Kaspa network.
-
-The default branch of this repository is `master` and new contributions are constantly merged into it. For a stable branch corresponding to the latest stable release please pull and compile the `stable` branch. 
-
-## The Crescendo Hardfork  
-
-The [Crescendo Hardfork](docs/crescendo-guide.md) took place on May 5, 2025, at approximately 15:00 UTC. The fork has transitioned the network from a blockrate of 1 BPS to that of 10 BPS, and incorporated several major KIPs.
-
-
 
 ## Installation
   <details>
@@ -96,8 +146,8 @@ The [Crescendo Hardfork](docs/crescendo-guide.md) took place on May 5, 2025, at 
       ```
   7. Clone the repo
       ```bash
-      git clone https://github.com/kaspanet/rusty-kaspa
-      cd rusty-kaspa
+      git clone https://github.com/qaspa-org/qaspa.git
+      cd qaspa
       ```
   </details>
 
@@ -133,8 +183,8 @@ The [Crescendo Hardfork](docs/crescendo-guide.md) took place on May 5, 2025, at 
       ```
   7. Clone the repo
       ```bash
-      git clone https://github.com/kaspanet/rusty-kaspa
-      cd rusty-kaspa
+      git clone https://github.com/qaspa-org/qaspa.git
+      cd qaspa
       ```
  </details>
 
@@ -193,8 +243,8 @@ To build WASM on MacOS you need to install `llvm` from homebrew (at the time of 
       ```
   6. Clone the repo
       ```bash
-      git clone https://github.com/kaspanet/rusty-kaspa
-      cd rusty-kaspa
+      git clone https://github.com/qaspa-org/qaspa.git
+      cd qaspa
       ```
 
  </details>
@@ -209,7 +259,7 @@ To build WASM on MacOS you need to install `llvm` from homebrew (at the time of 
   To build for your current architecture (e.g., `linux/amd64`):
 
   ```sh
-  docker build -f docker/Dockerfile.kaspad -t kaspad:latest .
+  docker build -f docker/Dockerfile.kaspad -t qaspa-kaspad:dev .
   ```
 
   Replace `Dockerfile.kaspad` with the appropriate Dockerfile for your target (`kaspad`, `kaspa-wallet`, `rothschild`, or `simpa`).
@@ -232,7 +282,7 @@ To build WASM on MacOS you need to install `llvm` from homebrew (at the time of 
   Build and push a multi-arch image for `kaspad`:
 
   ```sh
-  ./build-docker-multi-arch.sh --tag myrepo/kaspad:latest --artifact kaspad --push
+  ./build-docker-multi-arch.sh --tag myrepo/qaspa-kaspad:dev --artifact kaspad --push
   ```
 
   Build a multi-arch image for `kaspa-wallet` without pushing:
@@ -245,300 +295,38 @@ To build WASM on MacOS you need to install `llvm` from homebrew (at the time of 
   In order to use `build-docker-multi-arch.sh`, you need Docker with Buildx enabled.
  </details>
 
-  <details>
+## Local node and wallet development
 
-  <summary>Building WASM32 SDK</summary>
+Use an explicitly selected local development network and test data. The node binary and many crate names retain their upstream `kaspa`/`kaspad` names; inherited network names are not proof of an independently configured Qaspa mainnet.
 
-  Rust WebAssembly (WASM) refers to the use of the Rust programming language to write code that can be compiled into WebAssembly, a binary instruction format that runs in web browsers and NodeJs. This allows for easy development using JavaScript and TypeScript programming languages while retaining the benefits of Rust.
-
-  WASM SDK components can be built from sources by running:
-    - `./build-release` - build a full release package (includes both release and debug builds for web and nodejs targets)
-    - `./build-docs` - build TypeScript documentation
-    - `./build-web` - release web build
-    - `./build-web-dev` - development web build
-    - `./build-nodejs` - release nodejs build
-    - `./build-nodejs-dev` - development nodejs build
-
-  IMPORTANT: do not use `dev` builds in production. They are significantly larger, slower and include debug symbols.
-
-### Requirements
-
-  - NodeJs (v20+): https://nodejs.org/en
-  - TypeDoc: https://typedoc.org/
-
-### Builds & documentation
-
-  - Release builds: https://github.com/kaspanet/rusty-kaspa/releases
-  - Developer builds: https://kaspa.aspectron.org/nightly/downloads/
-  - Developer TypeScript documentation: https://kaspa.aspectron.org/docs/
-
-  </details>
-<details>
-
-<summary>
-Kaspa CLI + Wallet
-</summary>
-
-`kaspa-cli` crate provides a cli-driven RPC interface to the node and a
-terminal interface to the Rusty Kaspa Wallet runtime. These wallets are
-compatible with WASM SDK Wallet API and Kaspa NG projects.
-
-
-```bash
-cd cli
-cargo run --release
+```sh
+cargo run --release --bin kaspad -- --devnet --enable-unsynced-mining --utxoindex --rpclisten=127.0.0.1 --rpclisten-borsh=127.0.0.1
 ```
 
-</details>
+See the [testnet Makefile](testnet/Makefile) for multi-node/controller/miner tooling, the [wallet guide](wallet/README.md) for native/WASM development, and the [offline master guide](docs/guides/master_cold_storage.md) for delegation workflows. Final network defaults and the complete PQ payment path are tracked in the workstreams above.
 
+For WASM build targets, follow the [SDK guide](wasm/README.md). The pool's local Node.js SDK can be built from the repository root with `(cd wasm && bash build-node)`. For Stratum setup, use the [bridge guide](bridge/docs/README.md). Discuss Qaspa-specific implementation work in the [relevant pull request](https://github.com/qaspa-org/qaspa/pulls).
 
+## Development and verification
 
-<details>
+Run Rust commands from the repository root:
 
-<summary>
-Local Web Wallet
-</summary>
-
-Run an http server inside of `wallet/wasm/web` folder. If you don't have once, you can use the following:
-
-```bash
-cd wallet/wasm/web
-cargo install basic-http-server
-basic-http-server
-```
-The *basic-http-server* will serve on port 4000 by default, so open your web browser and load http://localhost:4000
-
-The framework is compatible with all major desktop and mobile browsers.
-
-
-</details>
-
-
-## Running the node
-
-  **Start a mainnet node**
-
-  ```bash
-  cargo run --release --bin kaspad
-  # or with UTXO-index enabled (needed when using wallets)
-  cargo run --release --bin kaspad -- --utxoindex
-  ```
-  **Start a testnet node**
-
-  ```bash
-cargo run --release --bin kaspad -- --testnet
-  ```
-
-<details>
-  <summary>
-    Start a devnet node
-  </summary>
-
-Start the DevNet node with the following command:
-
-```bash
-cargo run --bin kaspad -- --devnet --enable-unsynced-mining --rpclisten=127.0.0.1 --rpclisten-borsh=127.0.0.1 --utxoindex
-```
-* `enable-unsynced-mining` is required when the network isn't synchronized, which is the case on the first launch
-* `utxoindex` enables the UTXO index, which is necessary for wallet functionality.
-* `rpclisten` and `rpclisten-borsh` are likely to be required by mining software
-
-note: it will take a bit of time for difficulty to adjust, so you may need to wait a bit before you see blocks being mined consistently.
-
-</details>
-
-<details>
-
-  <summary>
-Using a configuration file
-  </summary>
-
-  ```bash
-cargo run --release --bin kaspad -- --configfile /path/to/configfile.toml
-# or
-cargo run --release --bin kaspad -- -C /path/to/configfile.toml
-  ```
-  - The config file should be a list of \<CLI argument\> = \<value\> separated by newlines.
-  - Whitespace around the `=` is fine, `arg=value` and `arg = value` are both parsed correctly.
-  - Values with special characters like `.` or `=` will require quoting the value i.e \<CLI argument\> = "\<value\>".
-  - Arguments with multiple values should be surrounded with brackets like `addpeer = ["10.0.0.1", "1.2.3.4"]`.
-
-  For example:
-  ```
-testnet = true
-utxoindex = false
-disable-upnp = true
-perf-metrics = true
-appdir = "some-dir"
-netsuffix = 11
-addpeer = ["10.0.0.1", "1.2.3.4"]
-  ```
- Pass the `--help` flag to view all possible arguments
-
-  ```bash
-cargo run --release --bin kaspad -- --help
-  ```
-</details>
-
-<details>
-
-  <summary>
-wRPC
-  </summary>
-
-  wRPC subsystem is disabled by default in `kaspad` and can be enabled via:
-
-
-  JSON protocol:
-  ```bash
-  --rpclisten-json=<interface:port>
-  # or use the defaults for current network
-  --rpclisten-json=default
-  ```
-
-  Borsh protocol:
-  ```bash
-  --rpclisten-borsh=<interface:port>
-  # or use the defaults for current network
-  --rpclisten-borsh=default
-  ```
-
-  **Sidenote:**
-
-  Rusty Kaspa integrates an optional wRPC
-  subsystem. wRPC is a high-performance, platform-neutral, Rust-centric, WebSocket-framed RPC
-  implementation that can use [Borsh](https://borsh.io/) and JSON protocol encoding.
-
-  JSON protocol messaging
-  is similar to JSON-RPC 1.0, but differs from the specification due to server-side
-  notifications.
-
-  [Borsh](https://borsh.io/) encoding is meant for inter-process communication. When using [Borsh](https://borsh.io/)
-  both client and server should be built from the same codebase.
-
-  JSON protocol is based on
-  Kaspa data structures and is data-structure-version agnostic. You can connect to the
-  JSON endpoint using any WebSocket library. Built-in RPC clients for JavaScript and
-  TypeScript capable of running in web browsers and Node.js are available as a part of
-  the Kaspa WASM framework.
-
-</details>
-
-## Stratum Bridge Beta
-
-This Stratum Bridge is currently in BETA. Support is available in the Kaspa Discord’s [#mining-and-hardware](https://discord.com/channels/599153230659846165/910178666099646584) channel.
-
-For bug reports or feature request, please open an issue at https://github.com/kaspanet/rusty-kaspa/issues and prefix your issue title with [Bridge].
-
-Check out the [README.md](bridge/docs/README.md) for instructions on how to run the stratum bridge.
-
-## Benchmarking & Testing
-
-
-<details>
-
-<summary>Simulation framework (Simpa)</summary>
-
-The current codebase supports a full in-process network simulation, building an actual DAG over virtual time with virtual delay and benchmarking validation time (following the simulation generation).
-
-To see the available commands
-```bash
-cargo run --release --bin simpa -- --help
-```
-
-The following command will run a simulation to produce 1000 blocks with communication delay of 2 seconds and 8 BPS (blocks per second) while attempting to fill each block with up to 200 transactions.
-
-```bash
-cargo run --release --bin simpa -- -t=200 -d=2 -b=8 -n=1000
-```
-
-</details>
-
-
-
-
-<details>
-
-<summary>Heap Profiling</summary>
-
-Heap-profiling in `kaspad` and `simpa` can be done by enabling `heap` feature and profile using the `--features` argument
-
-```bash
-cargo run --bin kaspad --profile heap --features=heap
-```
-
-It will produce `{bin-name}-heap.json` file in the root of the workdir, that can be inspected by the [dhat-viewer](https://github.com/unofficial-mirror/valgrind/tree/master/dhat)
-
-</details>
-
-
-<details>
-
-<summary>Tests</summary>
-
-
-**Run unit and most integration tests**
-
-```bash
-cd rusty-kaspa
+```sh
+cargo test --release -p kaspa-mldsa
+cargo test --release -p kaspa-txscript
 cargo test --release
-// or install nextest and run
-```
-
-
-
-**Using nextest**
-
-```bash
-cd rusty-kaspa
+# Optional nextest runner:
 cargo nextest run --release
-```
-
-</details>
-
-<details>
-
-<summary>Lints</summary>
-
-```bash
-cd rusty-kaspa
+# Repository lint/check entry point:
 ./check
 ```
 
-</details>
+Network, fuzz, service and hardware scenarios have their own prerequisites. Consult the relevant suites and [monorepo guide](docs/monorepo.md) before running them. [GitHub Actions](https://github.com/qaspa-org/qaspa/actions) and each PR's checks provide the results for specific commits; a component test alone does not establish the full payment/recovery lifecycle.
 
+The inherited [Simpa framework](simpa/) supports network simulation and validation benchmarking. Use `cargo run --release --bin simpa -- --help` to inspect its options. Simulation results and upstream Kaspa throughput should be attributed to the configuration and code actually tested.
 
-<details>
+## Upstream and licensing
 
-<summary>Benchmarks</summary>
+Qaspa builds on the engineering of [Rusty Kaspa](https://github.com/kaspanet/rusty-kaspa). GHOSTDAG, the inherited Rust node and upstream release history remain attributable to Kaspa; Qaspa's network configuration, cryptographic extensions and release qualification are maintained here.
 
-```bash
-cd rusty-kaspa
-cargo bench
-```
-
-</details>
-
-<details>
-
-<summary>Logging</summary>
-
-Logging in `kaspad` and `simpa` can be [filtered](https://docs.rs/env_logger/0.10.0/env_logger/#filtering-results) by either:
-
-1. Defining the environment variable `RUST_LOG`
-2. Adding the --loglevel argument like in the following example:
-
-    ```
-    (cargo run --bin kaspad -- --loglevel info,kaspa_rpc_core=trace,kaspa_grpc_core=trace,consensus=trace,kaspa_core=trace) 2>&1 | tee ~/rusty-kaspa.log
-    ```
-    In this command we set the `loglevel` to `INFO`.
-
-</details>
-
-<details>
-
-<summary>Override consensus parameters</summary>
-
-You can experiment with non-standard consensus parameters in non-mainnet environments by supplying a JSON file with `--override-params-file <path>`. See [docs/override-params.md](docs/override-params.md) for a more detailed explanation.
-
-</details>
+The root code is covered by the [ISC license](LICENSE). Restored service components retain their own licenses and notices, including GPL-3.0 for the indexer and MIT for the socket service. See the [monorepo provenance guide](docs/monorepo.md#source-preservation-and-provenance) and component license files before reuse.
