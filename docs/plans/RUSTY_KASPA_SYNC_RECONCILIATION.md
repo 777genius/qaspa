@@ -1630,7 +1630,7 @@ The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has
 
 - **141/141 same-path overlaps** have non-empty source review status, disposition, evidence and review timestamp. No overlap row remains `NOT_REVIEWED`.
 - **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
-- **210/369 commit rows** have explicit patch/scope review status (112 upstream and 98 Qaspa); **159 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
+- **217/369 commit rows** have explicit patch/scope review status (112 upstream and 105 Qaspa); **152 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
 - All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
 - PR #18's latest exact-head root CI run `47520304546` has eight jobs queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
 - PR #20's latest exact HEAD is `475b3d89dda49e336021dbdff96542af284fc216`; its five workflows are queued and no independent review is present.
@@ -1748,9 +1748,9 @@ Commit-history progress is now 158/369 reviewed (111 source/patch reviews and 47
 
 The previous section's count was stale relative to the committed machine-readable ledger. Recounting all 369 data rows in `commit-review-ledger.tsv` on PR #18 branch `docs/rusty-kaspa-full-sync-plan` gives:
 
-- 210 reviewed: 159 `REVIEWED_SOURCE_PATCH` and 51 `REVIEWED_SCOPE`.
-- 112 upstream reviewed (70 source/patch, 42 scope) and 98 Qaspa reviewed (89 source/patch, 9 scope).
-- 159 remain `NOT_REVIEWED` (60 upstream, 99 Qaspa).
+- 217 reviewed: 164 `REVIEWED_SOURCE_PATCH` and 53 `REVIEWED_SCOPE`.
+- 112 upstream reviewed (70 source/patch, 42 scope) and 105 Qaspa reviewed (96 source/patch, 9 scope).
+- 152 remain `NOT_REVIEWED` (60 upstream, 92 Qaspa).
 - 141/141 overlapping paths remain dispositioned; nine high-risk one-sided paths remain separately reviewed.
 
 This is a consistency correction, not a claim that the remaining commits have been semantically reviewed. The PR #20 source branch has advanced to `812ae49b5cc37c9048e86d78c947c6cbb46b7ac2`; its 13 exact-head checks were queued at refresh time. PR #18 is at `ae62394fe3017162bb5e9abf1655a8447164e7e0`; its 16 exact-head checks were queued. Neither queued state is PASS, and neither PR has an independent APPROVED review recorded at this refresh. Refresh both HEADs and check runs again before any merge decision.
@@ -1814,7 +1814,7 @@ Five additional Qaspa wallet/address commits were reviewed and recorded:
 - The RPC converter now emits null for unrepresentable/nonstandard script addresses. This is acceptable for optional display metadata but must never be reused as an authorization or validity check; extraction failures remain intentionally non-fatal for block display.
 - Wallet builder methods now avoid panics but silently discard setter errors because the fluent API returns Self. Keep this as best-effort convenience only; production configuration should use fallible setters or verify the final configuration. Shutdown/cancel paths now log or return errors instead of panicking; callers must not interpret best-effort stop as confirmed shutdown.
 
-Ledger status: **210/369 reviewed** (159 source/patch, 51 scope): 112 upstream and 98 Qaspa; **159/369 remain NOT_REVIEWED** (60 upstream, 99 Qaspa). This remains a partial audit; the outstanding 114 Qaspa rows still include wallet/RPC/PQ and merge ancestry.
+Ledger status: **217/369 reviewed** (164 source/patch, 53 scope): 112 upstream and 105 Qaspa; **152/369 remain NOT_REVIEWED** (60 upstream, 92 Qaspa). This remains a partial audit; the outstanding 114 Qaspa rows still include wallet/RPC/PQ and merge ancestry.
 
 
 ## 75. gRPC stealth notification parity and remaining cross-cutting review (2026-12-05)
@@ -1824,3 +1824,15 @@ Patch-level review of `89c9d6782994bdd203b6777996291d09d8ecc2d1` found that the 
 Related reviewed changes: WASM/WASI system dependencies and sysroot are build-only; ML-DSA keypair deserialization now rejects public/secret level mismatch; stealth key generation exposes a fallible RNG API; AccountKind Borsh decoding bounds length before slicing; integration daemons use ephemeral ports to avoid parallel collisions; RPC ML-DSA activation reads the updated Params API; Protobuf compiler setup is explicit; FFI Result<bool> fallback preserves false-on-error behavior; math errors propagate through consensus-client; crate-wide Clippy allows are overly broad and should be narrowed when practical; Rust 1.85/clang/Stratum compatibility changes are build/runtime neutral; per-UTXO logs are reduced to trace.
 
 Ledger status: **210/369 reviewed** (159 source/patch, 51 scope): 112 upstream and 98 Qaspa; **159/369 remain NOT_REVIEWED** (60 upstream, 99 Qaspa). The highest-priority outstanding work is the remaining Qaspa wallet/RPC/PQ/consensus/storage source, then merge ancestry and dependency/docs rows. The gRPC transport gap is an explicit launch gate if gRPC is a supported stealth-wallet transport.
+
+
+## 76. Remaining wallet/UI and address-identity history review (2026-12-05)
+
+Seven further Qaspa commits were reviewed:
+
+- The legacy migration strategy document proposes parallel Schnorr/ECDSA/ML-DSA support and mass incentives. It is an old, unapproved alternative (and uses the QUBIC label), not current Qaspa policy; the current PQ-only Genesis proposal and owner decision matrix supersede it until an explicit decision is made.
+- The MLDSA wallet commit makes key generation/signing fallible, updates callsites and adds the testnet controller/miner to the workspace. The same broad change includes best-effort AddressManager cache writes: DB errors are ignored while the in-memory cache is updated, and iterator errors are filtered. This only affects rediscoverable peer-address state, not consensus or the ban store, but it can silently lose peer-address persistence; surface/log errors when this code is next changed.
+- The Flutter follow-up removes tracked `.dart_tool`, build and test-cache artifacts. Only five Dart source files remain, with small password-regex caching and theme-token changes. Current PR #20 has no generated Flutter artifacts in its changed-file list.
+- The Qaspa address aliases are input/display compatibility aliases for existing regular prefixes, not a ChainId or independent genesis identity. The explorer documentation is mostly scaffolding/pseudocode; the `qaspa-mainnet` environment string is not authoritative until ChainId and genesis are frozen. Never use prefix aliases as a security boundary.
+
+The ledger now records **217/369 reviewed** (164 source/patch, 53 scope), including 112 upstream and 105 Qaspa; **152 remain NOT_REVIEWED** (60 upstream, 92 Qaspa). Remaining rows are predominantly docs, merge ancestry and dependency/CI, but the outstanding source-level PQ privacy row and all merge ancestry still require review before calling the audit complete.
