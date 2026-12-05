@@ -38,8 +38,17 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
 
-      - name: Verify dependency graph is locked
-        run: cargo tree -i spin --locked
+      - name: Verify workspace dependency graph is locked
+        shell: pwsh
+        run: |
+          $tree = cargo tree --workspace --target all --invert spin --locked
+          $treeExitCode = $LASTEXITCODE
+          if ($treeExitCode -ne 0) { throw "cargo tree failed" }
+          $treeText = $tree -join "`n"
+          Write-Output $treeText
+          if ($treeText -notmatch 'spin v0\.9\.9') {
+            throw "The all-target workspace dependency graph does not resolve spin 0.9.9"
+          }
 
       - name: Verify package file list
         shell: pwsh
