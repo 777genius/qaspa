@@ -1284,3 +1284,31 @@ Upstream allocates GetBlockRewardInfo request/response at fields 1116/1117 in `m
 - 101 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 268 rows remain unreviewed.
 - The overlap manifest remains 72/141 source-reviewed; the four commits above add patch-level review, not new overlap paths.
+
+
+## 53. Seventeenth source-level overlap batch: wallet errors, key IDs, generator settings and PSKT/WASM
+
+Seven additional wallet paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `wallet/core/src/error.rs` | Qaspa adds stealth/ephemeral-key/ML-DSA delegation errors; upstream adds Toccata storage-mass/covenant errors | Merge both error domains and preserve structured conversions into RPC/WASM/CLI |
+| `wallet/core/src/storage/keydata/id.rs` | Qaspa validates exactly 16 hex characters before fixed-size conversion and tests malformed input; upstream lacks the same explicit pre-check | Preserve strict length validation across JSON and JS/WASM |
+| `wallet/core/src/tx/generator/settings.rs` | Qaspa adds raw ScriptPublicKey output overrides, stealth change creator and delegation TLV flag; upstream adds ComputeCommit | Merge versioned compute commitment while retaining raw stealth outputs/delegation behavior |
+| `wallet/core/src/utxo/settings.rs` | Qaspa has distinct Mainnet/Testnet10/Devnet/Simnet maturity and compound-mass parameters; upstream changes Toccata testnet presets | Preserve Qaspa-specific values; never map upstream Testnet-10/12 presets by NetworkType alone |
+| `wallet/core/src/wasm/notify.rs` | Qaspa exposes ML-DSA master/delegation/stealth event maps; upstream adds SMT sync state to WASM sync union | Add SmtSync without dropping Qaspa event maps; test generated TypeScript declarations and event names |
+| `wallet/pskt/src/bundle.rs` | Qaspa renders version-16 stealth outputs as `<stealth-output>`; upstream adds covenant/v1 PSKT data | Preserve privacy-aware display and versioned covenant/compute fields; never expose an ephemeral output as a reusable address |
+| `wallet/pskt/src/wasm/pskt.rs` | Qaspa restores PSKT state when a transition fails and uses fallible parsing; upstream adds v1 storage-mass calculation | Preserve rollback/error behavior and make mass calculation version-aware with v0/v1 vectors |
+
+### Network parameter mapping is part of chain identity
+
+Wallet maturity and compound mass must be selected by the full Qaspa NetworkId, not just NetworkType. Qaspa's Testnet10, Devnet and Simnet values are distinct; upstream's Testnet-10/12 presets and Toccata defaults are not automatically valid for Qaspa. Once the explicit Qaspa network identity is implemented, add one table-driven vector per supported chain for coinbase maturity, stasis, user maturity and compound mass.
+
+### PSKT state transitions are transactional
+
+The Qaspa WASM PSKT wrapper snapshots state before a role transition and restores it when the operation returns an error or the expected state does not match. Preserve this invariant when adding v1 ComputeCommit/covenant fields: a failed signing/update/combining attempt must not leave partially mutated PSKT state. Add round-trip and failure-injection tests for v0/v1.
+
+### Updated overlap progress
+
+- 79 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 62 overlap paths remain `NOT_REVIEWED`.
