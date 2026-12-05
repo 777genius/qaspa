@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"go.uber.org/zap"
 )
@@ -54,31 +53,34 @@ func TestRateLimiterStopIsIdempotent(t *testing.T) {
 }
 
 
-func TestRateLimiterEvictsOldestVisitorFirst(t *testing.T) {
-	oldest := time.Unix(1, 0)
-	limiter := &RateLimiter{
-		visitors: map[string]*visitor{
-			"oldest": {limiter: nil, lastSeen: oldest},
-			"middle": {limiter: nil, lastSeen: oldest.Add(time.Second)},
-			"newest": {limiter: nil, lastSeen: oldest.Add(2 * time.Second)},
-		},
-		maxSize: 3,
+func TestRateLimiterDoesNotEvictActiveVisitorsWhenIPTableIsFull(t *testing.T) {
+	limiter := NewRateLimiter(0, 1)
+	limiter.maxSize = 1
+	t.Cleanup(limiter.Stop)
+
+	victimLimiter := limiter.getVisitor("victim")
+	if !victimLimiter.Allow() {
+		t.Fatal("victim's initial request should consume the burst token")
+	}
+	if victimLimiter.Allow() {
+		t.Fatal("victim should be rate limited after consuming the burst token")
 	}
 
-	limiter.mu.Lock()
-	limiter.evictOldest(1)
-	limiter.mu.Unlock()
-
-	if _, exists := limiter.visitors["oldest"]; exists {
-		t.Fatal("oldest visitor was not evicted")
+	// Distinct new IPs share the bounded overflow limiter; they must not evict
+	// the victim's limiter and reset its rate budget.
+	if !limiter.getVisitor("attacker-1").Allow() {
+		t.Fatal("first overflow request should consume the shared burst token")
 	}
-	if len(limiter.visitors) != 2 {
-		t.Fatalf("visitor count = %d, want 2", len(limiter.visitors))
+	if limiter.getVisitor("attacker-2").Allow() {
+		t.Fatal("new overflow IP unexpectedly received a fresh rate budget")
 	}
-	if _, exists := limiter.visitors["middle"]; !exists {
-		t.Fatal("middle visitor was unexpectedly evicted")
+	if limiter.getVisitor("victim") != victimLimiter {
+		t.Fatal("active victim limiter was replaced after IP churn")
 	}
-	if _, exists := limiter.visitors["newest"]; !exists {
-		t.Fatal("newest visitor was unexpectedly evicted")
+	if limiter.getVisitor("victim").Allow() {
+		t.Fatal("IP churn reset the victim's rate budget")
+	}
+	if len(limiter.visitors) != 1 {
+		t.Fatalf("visitor count = %d, want 1", len(limiter.visitors))
 	}
 }
