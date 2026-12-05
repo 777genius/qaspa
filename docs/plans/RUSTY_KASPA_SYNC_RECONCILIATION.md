@@ -2179,3 +2179,20 @@ Key findings:
 - `860b63d3`: Qaspa ML-DSA master account iteration-3 wallet/CLI/WASM implementation; preserve as Qaspa-specific vertical feature, but do not treat same-commit docs' production claims as qualified evidence.
 
 This batch reduces unreviewed Qaspa-history rows from 67 to 52. The next batch should focus on remaining Qaspa implementation commits and the later upstream merge ancestry, with special attention to network/testnet configuration, random-fee behavior, ML-DSA master lifecycle, and wallet/stealth integration.
+
+
+## 22. Qaspa-history source-review batch 2 (15 commits)
+
+This batch reviews 15 more Qaspa-side commits; full evidence and disposition are in the machine ledger.
+
+Key findings:
+- Iteration 5 implements Qaspa-specific stealth delegation metadata, orphan/reorg handling and versioned RPC fields. Its optional `anchor_hint` optimization is **not implemented end-to-end**: the source explicitly says the cache is empty and responses are always `None` because no authoritative outpoint→anchor source is connected. Defer the optimization; keep the core key-lifecycle/reorg work.
+- Iteration 6 adds an offline ML-DSA delegation flow, CLI/FFI/WASM plumbing, wallet events, integration tests and fuzz targets. Keep it as Qaspa product scope, but require encrypted restore/tamper/wrong-password, network binding, nonce/replay and real wallet spend E2E before production claims.
+- The upstream TxScript cleanup (#774), imported by merge `b2cadc67`, removes `kip10_enabled` and runtime sigop-counting parameters and makes i64 script-number decoding use 8-byte semantics. This is consensus/script behavior, not formatting. Qaspa must validate script-version/activation semantics and differential vectors before treating it as a safe generic port.
+- Merge `f4042568` imports upstream GetBlocks duplicate-hash fix #779 (2 upstream commits / 1 changed path), preserving 78 Qaspa-side commits/253 paths.
+- Merge `12987688` imports upstream VCCv2 aggregation (#740), with 2 upstream-side commits/69 paths and 85 Qaspa-side commits. GitHub Compare caps the Qaspa-side path list at 300; exact count is not asserted. Keep as existing RPC/consensus ancestry and verify proto, accepted transaction ordering, IBD/reorg behavior.
+- A temporary gRPC panic for unsupported MasterDelegationExpiringSoon scope introduced in `ca2954c8` is not the current behavior. Current code exposes a fallible conversion returning UnsupportedFeature and uses the fallible client path; do not reintroduce panic behavior.
+- The test refactor `b667ce3d` temporarily unregisters delegation_unit tests, but current master re-enables the module and contains the tests. Preserve this as an explicit test registration invariant.
+- The pre-commit hook files are not active merely because they exist; require explicit hooksPath setup before treating them as enforced gates.
+
+This batch reduces the remaining unreviewed Qaspa-history rows from 52 to 37. The next batch should cover the remaining Qaspa source changes and merge ancestry, especially Flutter wallet import, later stealth scan fixes, network parameter/activation changes and remaining RPC/consensus interactions.
