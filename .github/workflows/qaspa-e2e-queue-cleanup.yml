@@ -1,0 +1,204 @@
+name: Qaspa superseded E2E queue cleanup
+on:
+  push:
+    branches: [ci/qaspa-e2e-queue-cleanup]
+permissions: {}
+concurrency:
+  group: qaspa-e2e-queue-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    if: github.repository == 'qaspa-org/qaspa' && github.event_name == 'push' && github.ref == 'refs/heads/ci/qaspa-e2e-queue-cleanup'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Cancel only snapshotted superseded runs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONUTF8: '1'
+        run: |
+          @'
+          import json, os, re, sys, time
+          import urllib.error, urllib.parse, urllib.request
+          from collections import Counter
+          from datetime import datetime, timezone
+          from pathlib import Path
+          REPO, RID = 'qaspa-org/qaspa', 1102491242
+          CLEANUP = 'ci/qaspa-e2e-queue-cleanup'
+          ROOT, PREFIX = 'https://api.github.com', '/repos/qaspa-org/qaspa'
+          TARGETS = {
+              'docs/rusty-kaspa-full-sync-plan': ('637ac1dc971b67a5d8cc6205c9a091fc3aa175f2', {209690947, 442117135}),
+              'sync/upstream-spin-0.9.9-masm-package': ('cfd8be6690ba37cdf9ecb4caf14e8ee9ba2655cc', {209690947, 442098803}),
+          }
+          EVENTS = ('push', 'pull_request')
+          MAX_PAGES, MAX_RUNS, MAX_REQUESTS, RESERVE = 10, 750, 900, 50
+          class Stop(Exception): pass
+          class Http(Stop):
+              def __init__(self, code):
+                  self.code = code
+                  super().__init__(f'GitHub API HTTP {code}; no automatic retry')
+          class NoRedirects(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl): return None
+          def date(value):
+              if not isinstance(value, str): raise ValueError('missing date')
+              parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+              if parsed.tzinfo is None: raise ValueError('timezone required')
+              return parsed.astimezone(timezone.utc)
+          def owned(repo):
+              return isinstance(repo, dict) and repo.get('id') == RID and repo.get('full_name') == REPO
+          def eligible(run, cutoff, own_id):
+              if not isinstance(run, dict) or type(run.get('id')) is not int or run['id'] <= 0 or run['id'] == own_id: return False
+              if not owned(run.get('repository')) or not owned(run.get('head_repository')): return False
+              target = TARGETS.get(run.get('head_branch'))
+              if target is None or run.get('workflow_id') not in target[1] or run.get('event') not in EVENTS: return False
+              head = run.get('head_sha')
+              if not isinstance(head, str) or not re.fullmatch('[0-9a-f]{40}', head) or head in {v[0] for v in TARGETS.values()}: return False
+              if run.get('status') != 'queued' or run.get('conclusion') is not None: return False
+              if type(run.get('run_attempt')) is not int or run['run_attempt'] < 1: return False
+              try: return date(run.get('created_at')) < cutoff
+              except (ValueError, OverflowError): return False
+          class API:
+              def __init__(self):
+                  self.token = os.environ.get('GH_TOKEN')
+                  if not self.token: raise Stop('GITHUB_TOKEN unavailable')
+                  self.opener = urllib.request.build_opener(NoRedirects())
+                  self.requests, self.remaining, self.last_post = 0, None, 0.0
+              def request(self, method, url):
+                  parsed = urllib.parse.urlsplit(url)
+                  if parsed.scheme != 'https' or parsed.netloc != 'api.github.com' or parsed.fragment or not parsed.path.startswith(PREFIX + '/'):
+                      raise Stop('Refusing URL outside fixed GitHub API repository')
+                  if method not in {'GET', 'POST'}: raise Stop('Refusing HTTP method')
+                  if method == 'POST' and not re.fullmatch(re.escape(PREFIX) + r'/actions/runs/[1-9][0-9]*/cancel', parsed.path):
+                      raise Stop('Only standard cancellation is permitted')
+                  if self.requests >= MAX_REQUESTS or (self.remaining is not None and self.remaining <= RESERVE):
+                      raise Stop('API budget reserve reached; partial results retained')
+                  if method == 'POST':
+                      time.sleep(max(0.0, 1.1 - (time.monotonic() - self.last_post)))
+                      self.last_post = time.monotonic()
+                  req = urllib.request.Request(url, method=method, data=b'' if method == 'POST' else None, headers={
+                      'Authorization': 'Bearer ' + self.token, 'Accept': 'application/vnd.github+json',
+                      'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'qaspa-pinned-queue-cleanup',
+                  })
+                  self.requests += 1
+                  try:
+                      with self.opener.open(req, timeout=30) as response:
+                          code, headers, body = response.status, response.headers, response.read()
+                  except urllib.error.HTTPError as error:
+                      if error.headers.get('X-RateLimit-Remaining') == '0' or error.headers.get('Retry-After'):
+                          raise Stop('GitHub rate limit encountered; stopped without retry') from None
+                      raise Http(error.code) from None
+                  except (urllib.error.URLError, TimeoutError): raise Stop('API transport failure; stopped without retry') from None
+                  if headers.get('X-RateLimit-Remaining') is not None: self.remaining = int(headers['X-RateLimit-Remaining'])
+                  if code != (200 if method == 'GET' else 202): raise Http(code)
+                  if method == 'POST': return None, headers
+                  payload = json.loads(body)
+                  if not isinstance(payload, dict): raise Stop('Unexpected API response shape')
+                  return payload, headers
+              def get(self, path): return self.request('GET', ROOT + path)[0]
+              def cancel(self, run_id): self.request('POST', f'{ROOT}{PREFIX}/actions/runs/{run_id}/cancel')
+          def verify_heads(api):
+              for branch, (expected, _) in TARGETS.items():
+                  ref = api.get(f"{PREFIX}/git/ref/heads/{urllib.parse.quote(branch, safe='')}")
+                  obj = ref.get('object', {})
+                  if ref.get('ref') != 'refs/heads/' + branch or obj.get('type') != 'commit' or obj.get('sha') != expected:
+                      raise Stop(f'Branch head drift: {branch}; no further cancellations')
+          def snapshot(api, cutoff, own_id):
+              selected, listed = {}, set()
+              for branch, (_, workflows) in TARGETS.items():
+                  for workflow in sorted(workflows):
+                      for event in EVENTS:
+                          path = f'{PREFIX}/actions/workflows/{workflow}/runs'
+                          filters = {'branch': branch, 'event': event, 'status': 'queued', 'per_page': '100', 'created': '<' + cutoff.isoformat().replace('+00:00', 'Z')}
+                          url = ROOT + path + '?' + urllib.parse.urlencode({**filters, 'page': '1'})
+                          for page in range(1, MAX_PAGES + 1):
+                              payload, headers = api.request('GET', url)
+                              total, runs = payload.get('total_count'), payload.get('workflow_runs')
+                              if type(total) is not int or not 0 <= total <= 1000: raise Stop('Listing exceeds API search limit')
+                              if not isinstance(runs, list) or len(runs) > 100: raise Stop('Malformed run listing')
+                              for run in runs:
+                                  if not isinstance(run, dict) or type(run.get('id')) is not int: raise Stop('Malformed run entry')
+                                  listed.add(run['id'])
+                                  if len(listed) > 1000: raise Stop('Combined listing exceeds safe bound')
+                                  if eligible(run, cutoff, own_id): selected[run['id']] = run
+                              links = re.findall(r'<([^>]+)>;\s*rel="next"', headers.get('Link', ''))
+                              if not links: break
+                              if len(links) != 1 or page == MAX_PAGES: raise Stop('Incomplete pagination within safe bound')
+                              parsed = urllib.parse.urlsplit(links[0])
+                              expected = {k: [v] for k, v in {**filters, 'page': str(page + 1)}.items()}
+                              if parsed.scheme != 'https' or parsed.netloc != 'api.github.com' or parsed.path != path or parsed.fragment or urllib.parse.parse_qs(parsed.query) != expected:
+                                  raise Stop('Pagination changed permitted scope')
+                              url = links[0]
+              if len(selected) > MAX_RUNS: raise Stop('More than 750 eligible runs; no cancellations begun')
+              return sorted(selected.values(), key=lambda r: r['id'])
+          def same(left, right):
+              fields = ('id', 'workflow_id', 'head_branch', 'head_sha', 'event', 'run_attempt', 'created_at')
+              return owned(right.get('repository')) and owned(right.get('head_repository')) and all(left.get(k) == right.get(k) for k in fields)
+          def execute(report):
+              if os.environ.get('GITHUB_REPOSITORY') != REPO or os.environ.get('GITHUB_EVENT_NAME') != 'push' or os.environ.get('GITHUB_REF') != 'refs/heads/' + CLEANUP:
+                  raise Stop('Unexpected execution repository, event, or branch')
+              if os.environ.get('GITHUB_RUN_ATTEMPT') != '1': raise Stop('One-off cleanup refuses reruns')
+              value = os.environ.get('GITHUB_RUN_ID', '')
+              if not re.fullmatch('[1-9][0-9]*', value): raise Stop('Invalid cleanup run ID')
+              own_id, api = int(value), API()
+              report['api'] = api
+              own = api.get(f'{PREFIX}/actions/runs/{own_id}')
+              if own.get('id') != own_id or not owned(own.get('repository')) or not owned(own.get('head_repository')) or own.get('head_branch') != CLEANUP or own.get('event') != 'push' or own.get('status') != 'in_progress' or own.get('run_attempt') != 1:
+                  raise Stop('Cleanup run metadata mismatch')
+              cutoff = date(own.get('run_started_at'))
+              report['cutoff'] = cutoff.isoformat()
+              verify_heads(api)
+              runs = snapshot(api, cutoff, own_id)
+              # Complete every paginated scope before the first cancellation.
+              report['runs'] = {r['id']: {'run': r, 'outcome': 'not attempted'} for r in runs}
+              print(f"SNAPSHOT {len(runs)} candidates; cutoff {report['cutoff']}")
+              for run in runs:
+                  print(f"CANDIDATE id={run['id']} branch={run['head_branch']} workflow={run['workflow_id']} event={run['event']} sha={run['head_sha']}")
+              for index, run in enumerate(runs):
+                  if index % 25 == 0: verify_heads(api)
+                  entry = report['runs'][run['id']]
+                  try: api.cancel(run['id'])
+                  except Http as error:
+                      if error.code not in {409, 422}: raise
+                      latest = api.get(f"{PREFIX}/actions/runs/{run['id']}")
+                      if not same(run, latest) or latest.get('status') != 'completed':
+                          raise Stop(f"HTTP {error.code} for run {run['id']} was not an already-completed race") from None
+                      entry['outcome'] = 'skipped: already completed'
+                  else: entry['outcome'] = 'cancellation accepted (202)'
+                  print(f"OUTCOME id={run['id']}: {entry['outcome']}")
+              if runs: time.sleep(2)
+              verify_heads(api)
+              report['remaining'] = [r['id'] for r in snapshot(api, cutoff, own_id)]
+              if report['remaining']: raise Stop('Postcheck still sees superseded queued runs; no additional mutations attempted')
+              report['result'] = 'PASS: eligible obsolete queue empty; protected branch heads unchanged'
+          def summary(report):
+              entries = report.get('runs', {})
+              counts = Counter(e['outcome'] for e in entries.values())
+              lines = ['# Qaspa superseded E2E queue cleanup', '', report['result'], '',
+                  f"Cutoff: {report.get('cutoff', 'unavailable')}", f'Candidates: {len(entries)}',
+                  f"API requests: {report['api'].requests if 'api' in report else 0}", '', '## Protected heads', '']
+              lines += [f'- {branch}: `{head}`' for branch, (head, _) in TARGETS.items()]
+              lines += ['', '## Outcomes', ''] + [f'- {outcome}: {count}' for outcome, count in sorted(counts.items())]
+              lines += ['', '202 means cancellation accepted, not confirmed terminal cancellation.',
+                  'Eligibility is snapshotted: a superseded run may start before its cancellation request.',
+                  'No checkout, force-cancel, deletion, rerun, merge, or protection changes.', '',
+                  '| Run ID | Workflow ID | Head SHA | Outcome |', '| --- | --- | --- | --- |']
+              lines += [f"| {run_id} | {e['run']['workflow_id']} | {e['run']['head_sha']} | {e['outcome']} |" for run_id, e in entries.items()]
+              if 'remaining' in report: lines += ['', 'Remaining queued IDs: ' + (', '.join(map(str, report['remaining'])) or 'none')]
+              rendered = '\n'.join(lines) + '\n'
+              print(rendered)
+              if os.environ.get('GITHUB_STEP_SUMMARY'):
+                  with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as handle: handle.write(rendered)
+          def main():
+              report, result = {'result': 'FAIL: cleanup incomplete'}, 0
+              try: execute(report)
+              except Stop as error: report['result'], result = 'FAIL: ' + str(error), 1
+              except Exception as error: report['result'], result = 'FAIL: unexpected ' + type(error).__name__, 1
+              finally: summary(report)
+              return result
+          if __name__ == '__main__': sys.exit(main())
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
