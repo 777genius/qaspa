@@ -647,7 +647,7 @@ mod tests {
             tx,
             vec![Some(UtxoEntry::new(2 * SOMPI_PER_KASPA, mldsa_spk, 0, false))],
         );
-        mtx.calculated_non_contextual_masses = Some(NonContextualMasses::new(5000, 5000));
+        mtx.calculated_non_contextual_masses = Some(NonContextualMasses::new(30_000, 30_000));
         mtx.calculated_fee = Some(SOMPI_PER_KASPA);
 
         let params: Params = NetworkType::Testnet.into();
