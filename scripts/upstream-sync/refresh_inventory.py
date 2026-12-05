@@ -191,6 +191,69 @@ def compare_sets(label: str, expected: set[str], actual: set[str]) -> list[str]:
     return messages
 
 
+
+def validate_non_overlap_review(
+    rows: list[dict[str, str]],
+    upstream_paths: list[dict[str, str]],
+    qaspa_paths: list[dict[str, str]],
+    base_tree: dict[str, str],
+    upstream_tree: dict[str, str],
+    qaspa_tree: dict[str, str],
+) -> list[str]:
+    """Validate that reviewed sidecar rows are truly one-sided and match pinned blobs."""
+    problems: list[str] = []
+    seen: set[str] = set()
+    upstream_set = {row["path"] for row in upstream_paths}
+    qaspa_set = {row["path"] for row in qaspa_paths}
+
+    for row in rows:
+        path = row.get("path", "")
+        if not path:
+            problems.append("non-overlap review contains an empty path")
+            continue
+        if path in seen:
+            problems.append(f"non-overlap review contains duplicate path: {path}")
+            continue
+        seen.add(path)
+
+        in_upstream = path in upstream_set
+        in_qaspa = path in qaspa_set
+        if in_upstream and in_qaspa:
+            problems.append(f"non-overlap review path is actually an overlap: {path}")
+            continue
+        if not in_upstream and not in_qaspa:
+            problems.append(f"non-overlap review path is absent from both path deltas: {path}")
+            continue
+
+        expected_class = "UPSTREAM_ONLY_DELTA" if in_upstream else "QASPA_ONLY_DELTA"
+        if row.get("classification") != expected_class:
+            problems.append(
+                f"non-overlap review classification mismatch for {path}: "
+                f"expected {expected_class}, got {row.get('classification', '')}"
+            )
+
+        for field, tree in (
+            ("common_base_sha", base_tree),
+            ("upstream_head_sha", upstream_tree),
+            ("qaspa_head_sha", qaspa_tree),
+        ):
+            expected_blob = tree.get(path, "ABSENT")
+            if row.get(field) != expected_blob:
+                problems.append(
+                    f"non-overlap review {field} mismatch for {path}: "
+                    f"expected {expected_blob}, got {row.get(field, '')}"
+                )
+
+        if not row.get("review_status", "").startswith("REVIEWED"):
+            problems.append(f"non-overlap review path is not reviewed: {path}")
+        if not row.get("disposition"):
+            problems.append(f"non-overlap review path has no disposition: {path}")
+        if not row.get("evidence"):
+            problems.append(f"non-overlap review path has no evidence: {path}")
+
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=".", help="Git working tree (default: current directory)")
@@ -199,6 +262,7 @@ def main() -> int:
     parser.add_argument("--qaspa", required=True, help="Pinned Qaspa commit/ref")
     parser.add_argument("--ledger", default="docs/plans/sync-inventory/commit-review-ledger.tsv")
     parser.add_argument("--overlap-ledger", default="docs/plans/sync-inventory/overlap-paths.tsv")
+    parser.add_argument("--non-overlap-ledger", default="docs/plans/sync-inventory/non-overlap-source-review.tsv")
     parser.add_argument("--out-dir", default=".sync-work/inventory")
     parser.add_argument("--check", action="store_true", help="Fail on missing/stale/unreviewed ledger entries")
     parser.add_argument("--verify-path-manifests", action="store_true",
@@ -212,6 +276,7 @@ def main() -> int:
 
     ledger_path = (repo / args.ledger).resolve()
     overlap_path = (repo / args.overlap_ledger).resolve()
+    non_overlap_path = (repo / args.non_overlap_ledger).resolve()
     out_dir = (repo / args.out_dir).resolve()
 
     ledger_fields, ledger_rows = read_tsv(ledger_path)
@@ -236,6 +301,11 @@ def main() -> int:
     qaspa_tree = tree_map(repo, qaspa)
     up_paths = path_delta(base_tree, upstream_tree)
     qa_paths = path_delta(base_tree, qaspa_tree)
+
+    non_overlap_fields, non_overlap_rows = read_tsv(non_overlap_path)
+    required_non_overlap = {"path", "classification", "common_base_sha", "qaspa_head_sha", "upstream_head_sha", "review_status", "disposition", "evidence"}
+    if not required_non_overlap.issubset(set(non_overlap_fields)):
+        raise RuntimeError(f"non-overlap ledger is missing required columns: {sorted(required_non_overlap - set(non_overlap_fields))}")
 
     _, prior_overlap_rows = read_tsv(overlap_path)
     prior_overlap = {r["path"]: r for r in prior_overlap_rows}
@@ -285,6 +355,9 @@ def main() -> int:
 
     problems: list[str] = []
     if args.check:
+        problems.extend(validate_non_overlap_review(
+            non_overlap_rows, up_paths, qa_paths, base_tree, upstream_tree, qaspa_tree
+        ))
         problems.extend(compare_sets("UPSTREAM", set(upstream_commits),
                                      {r["sha"] for r in ledger_rows if r["side"] == "UPSTREAM"}))
         problems.extend(compare_sets("QASPA", set(qaspa_side_commits),
