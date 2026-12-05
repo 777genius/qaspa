@@ -142,6 +142,47 @@ class InventoryTests(unittest.TestCase):
         )
         self.assertTrue(any("actually an overlap" in problem for problem in problems))
 
+        one_sided = [{
+            "path": "upstream-only.txt",
+            "classification": "UPSTREAM_ONLY_DELTA",
+            "common_base_sha": "stale-base",
+            "upstream_head_sha": "upstream-blob",
+            "qaspa_head_sha": "stale-base",
+            "review_status": "REVIEWED_SOURCE",
+            "disposition": "ADAPT",
+            "evidence": "source reviewed",
+        }]
+        stale_problems = module.validate_non_overlap_review(
+            one_sided,
+            [{"path": "upstream-only.txt"}],
+            [],
+            {"upstream-only.txt": "actual-base"},
+            {"upstream-only.txt": "upstream-blob"},
+            {"upstream-only.txt": "actual-base"},
+        )
+        self.assertTrue(any("common_base_sha mismatch" in problem for problem in stale_problems))
+
+    def test_non_overlap_review_supports_explicit_absent_blobs(self):
+        rows = [{
+            "path": "qaspa-added.txt",
+            "classification": "QASPA_ONLY_DELTA",
+            "common_base_sha": "ABSENT",
+            "upstream_head_sha": "ABSENT",
+            "qaspa_head_sha": "qaspa-blob",
+            "review_status": "REVIEWED_SOURCE",
+            "disposition": "KEEP_QASPA",
+            "evidence": "source reviewed",
+        }]
+        problems = module.validate_non_overlap_review(
+            rows,
+            [],
+            [{"path": "qaspa-added.txt"}],
+            {},
+            {},
+            {"qaspa-added.txt": "qaspa-blob"},
+        )
+        self.assertEqual(problems, [])
+
 
 if __name__ == "__main__":
     unittest.main()
