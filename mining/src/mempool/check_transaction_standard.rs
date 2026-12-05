@@ -84,13 +84,6 @@ impl Mempool {
                 }
             }
 
-            if self.config.stealth_only_outputs {
-                match ScriptClass::from_script(&output.script_public_key) {
-                    ScriptClass::Stealth => {}
-                    _ => return Err(NonStandardError::RejectNonStealthOutput(transaction_id, i)),
-                }
-            }
-
             if ScriptClass::from_script(&output.script_public_key) == ScriptClass::NonStandard {
                 return Err(NonStandardError::RejectOutputScriptClass(transaction_id, i));
             }
