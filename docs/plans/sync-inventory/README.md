@@ -61,3 +61,6 @@ Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and 
 - Reviewed path overlaps: 141.
 - First implementation trial: PR #23, Draft, exact-HEAD CI pending.
 - Repeatable refresh: scripts/upstream-sync/refresh_inventory.py; CI must pass before this snapshot is considered mechanically verified.
+
+
+**Review independence:** the reviewer marker records the source-review pass performed while preparing this ledger. It is not an independent human APPROVED review and does not satisfy branch protection or authorize merge. The PR remains Draft until exact-HEAD CI and the required independent review are complete.
