@@ -2262,3 +2262,32 @@ The first Windows trial attempt exposed two separate issues:
 The workflow has been rewritten and its trigger now includes the dedicated integration branch so that the package gate executes on pushes as well as PR synchronization. The package include list now contains both `src/**/*.asm` and the narrower `src/asm/*.asm` pattern. The Windows PowerShell step prints the full package file list and checks the exact archive-relative path. The archive step now runs `cargo package -p kaspa-hashes --locked` with Cargo's package verification enabled, followed by the crate test suite.
 
 The corrected workflow is queued on PR #23's current exact HEAD. The initial failed attempt remains in the history and is not counted as a passing result. The trial remains Draft until the corrected Linux and Windows package jobs and the root Rust checks pass on the final head.
+
+
+## 26. Cross-package dependency graph and Qaspa feature-preservation contract
+
+The reviewed merge ancestry shows why a file-by-file cherry-pick is unsafe. The following dependency packages must be integrated and qualified as connected units:
+
+| Package | Dependency order | Required compatibility evidence |
+|---|---|---|
+| Consensus / DAA / mass | Network BPS and activation params → difficulty/PMT windows → transient/standard mass → mempool and coinbase admission → GhostDAG/pruning | Differential old/new vectors at activation boundaries; block-vs-mempool coinbase tests; Qaspa emission/reward/DAA invariants; mass/sigop limits |
+| Database / IBD | StoreResult API → RocksDB presets/WAL → relation stores and DB version migration → pruning-proof reachability → IBD/resync | Open old DB, migrate, restart, WAL recovery, reindex, pruning proof validation, crash/reopen and DB version tests |
+| P2P / headers | CompressedParents encoding/decoding → protocol version and message schemas → header/block relay → IBD/pruning proof | Cross-version peer vectors; malformed cumulative-level/count tests; compressed-header round trip; mixed-version peer and disconnect/reconnect tests |
+| RPC / wRPC / gRPC | Consensus/UTXO inquirer and acceptance data → VCCv2 models → protobuf/wRPC field allocation → client serialization and notification mapping | Stable field numbers; generated client parity; unsupported notification returns typed error, never panic or fake data; old/new message version round trips |
+| Mining / Stratum | P2P block inventory and node notifications → coinbase/UTXO/DB resync → Stratum job/share/block submission → Prometheus and container lifecycle | Multi-node share/block propagation, bounded input/connections/labels, reorg and stale job handling, clean shutdown, real pool payout accounting |
+| Wallet / ML-DSA / stealth | Address/script versions → signer and sighash domain → mempool standardness/mass/fee selection → encrypted key persistence and restore → scan/reorg/spend | Native/WASM/CLI signature vectors, no classical downgrade, wrong-key/corrupt-signature rejection, encrypted backup/restore, coinbase maturity and peer spend E2E |
+| Testnet / restored services | Network identity and node API → Testnet Controller → miner agent/Stratum → indexer/PostgreSQL → REST/Socket.IO → admin UI/browser | Correct chain/network identity, real miner lifecycle, indexed block/coinbase consistency, socket events, browser rendering and safe cleanup |
+
+### Qaspa feature-preservation contract
+
+The first synchronization trial PR #23 touches only Cargo.lock, workspace package inclusion and its focused CI workflow. It does not change any of the following Qaspa-owned feature families. Future sync packages must preserve them and prove the listed acceptance criteria:
+
+- **ML-DSA primitives and script support:** retain the Qaspa opcode, parameter-set validation, signature failure behavior and no-fallback semantics; test VM, consensus and real node relay separately.
+- **PQ wallet/master account and offline delegation:** retain key derivation, encrypted persistence, air-gap request/response and explicit chain/network binding; require backup/restore and real spend E2E.
+- **Stealth and one-time outputs:** retain ECDH/view-tag scanning, ephemeral-key lifecycle, orphan/reorg recovery and stealth change creation; do not claim that classical secp256k1/Schnorr spend is PQ-safe.
+- **Qaspa network identity and economics:** retain genesis, network/address prefixes, DAA/BPS, emission, coinbase and activation parameters; upstream defaults are not substitutes.
+- **Random priority fees and wallet privacy behavior:** retain as Qaspa-only optional behavior, with bounded ranges, overflow checks and native/WASM/CLI parity.
+- **Testnet Controller, miner agent and admin UI:** retain as Qaspa-only operator tooling; validate with the real devnet stack, not synthetic readiness.
+- **Restored API/Explorer/indexer/socket/pool/faucet services:** keep their ownership and API contracts separate from consensus sync; do not let a core merge silently remove service source or weaken service E2E.
+
+The package graph is a review/dependency contract, not an authorization to activate every upstream consensus feature. Activation, chain identity and PQ protocol choices remain separate owner decisions where the source does not make them unambiguous.
