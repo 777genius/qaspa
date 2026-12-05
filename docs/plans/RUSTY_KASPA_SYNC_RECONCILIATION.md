@@ -1958,3 +1958,17 @@ Six additional upstream commits are now dispositioned:
 - `a6668552` replaces manual Cargo caches with `rust-cache` and adds dev-profile optimization overrides for consensus/crypto crates. No consensus source change; defer until CI compile-time, test-time, memory and debug/release parity are measured.
 
 The machine ledger now records **272/369 reviewed** (183 source/patch, 89 scope) and **97 NOT_REVIEWED** (30 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. These dispositions explicitly separate protocol compatibility risks from CI-only optimizations; none of the CI-only changes is required for the current product E2E.
+
+
+## 86. Consensus, Stratum and notification merge-bundle dispositions (2026-12-05)
+
+Six further upstream merge commits have been scope-reviewed against their exact first-parent diffs and current Qaspa source:
+
+- `84ef5d27`: Windows static-CRT, WASM32 integration CI, toolchain pinning, RPC/rothschild and package-version changes. Defer as a platform/release bundle; require Windows MSVC, WASM32 and reproducible artifact qualification.
+- `9a3af4e3`: large Stratum Bridge/config/client/share/metrics/dashboard refactor, address/Bech32/WASM changes and a musl linker workaround. Defer as one operator/API/wallet/build package; require Qaspa-specific worker authorization, payout, metric-cardinality, address-vector and musl tests.
+- `3f0ab552`: txscript data-stack serialization, opcode macros/table, builder, ScriptClass and standardness changes. Defer as a protocol-sensitive Toccata script bundle; preserve Qaspa opcode/discriminant assignments and require legacy/PQ vectors before any adoption.
+- `9b185f80`: musl toolchain workflow/build changes. The script sets `RUSTFLAGS=-Wl,--allow-multiple-definition` before a single build command for kaspad, rothschild, wallet and Stratum Bridge, although comments say the workaround is bridge-only. Do not port as written; isolate the flag to the bridge build and inspect all artifacts.
+- `8c8d0366`: Qaspa already has the underflow-safe `UTXOS_CHANGED_SUBSCRIPTIONS.fetch_update(checked_sub)` in `notify/src/subscription/single.rs`; `utils/src/sync/rwlock.rs` and `utils/src/fd_budget.rs` match upstream, while Qaspa's Gen1 wallet decryptor is more defensive (cipher-length guard and mapped Argon2 parameter errors). The upstream daemon test changes are older than Qaspa's WRPC-aware harness. No port needed; preserve Qaspa's richer implementation.
+- `d3bf1778`: upstream lowers standard transaction mass to 500,000, while Qaspa currently uses 100,000 and already has the notification counter fix. Reject the upstream mass policy for Qaspa; keep the stricter limit until Qaspa-specific PQ cost/mass evidence and a separate policy decision support a change.
+
+The machine ledger now records **278/369 reviewed** (183 source/patch, 95 scope) and **91 NOT_REVIEWED** (24 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. These six reviews resulted in no runtime code port: two changes are already present in Qaspa, while the remaining changes are coupled protocol/build bundles or incompatible policy choices.
