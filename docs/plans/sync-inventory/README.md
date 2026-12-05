@@ -23,7 +23,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
-- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Thirty-nine high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage/Kaspad/WASM paths have source-level dispositions; the remaining 102 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
+- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Forty-three high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage/Kaspad/WASM paths have source-level dispositions; the remaining 98 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
 - `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 76 high-impact upstream commits and 13 Qaspa PQ/privacy/E2E/FFI/service-restoration history commits now have explicit review status/disposition/evidence notes; 89 of 369 rows are reviewed and 280 remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 - `non-overlap-source-review.tsv`: a separate source-review sidecar for high-risk paths that changed on only one side and therefore do not appear in the 141-path overlap ledger. Six non-overlap paths are reviewed (wallet mass estimator, PSKT conversion, Qaspa's generic signer, test-only stealth notification helper, Qaspa ML-DSA master wallet/delegation and ML-DSA BIP39 entropy provenance); these do not inflate overlap or commit review counts.
 
@@ -105,3 +105,5 @@ The twelfth upstream review batch covers KIP-17 covenant script/API changes, KIP
 The main plan's DEC-01/02/03 decision briefs now include preliminary LOC, complexity, expected reliability and current-confidence scores for the leading alternatives. They are explicitly estimates (±50% before full patch review), not owner approvals or benchmark results.
 
 Current implementation follow-through is tracked in PR #20: 70 changed files, including the Chi v5.5.0 rate-limit fix, RPC cursor pre-allocation bounds, BIP32 equality fix, ML-DSA zeroization changes, API/Testcontainers E2E and the full-stack devnet→indexer→API→Socket.IO→Explorer workflow. Five exact-head workflows are currently queued; see reconciliation addendum §31.
+
+The ninth overlap batch reviews the RPC trait, generated gRPC client routes, WASM conversion surface and wallet derivation guards; see reconciliation addendum §45.
