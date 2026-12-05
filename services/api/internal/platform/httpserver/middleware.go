@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"sort"
 	"sync"
 	"time"
 
@@ -61,7 +60,8 @@ type RateLimiter struct {
 	b        int
 	stopCh   chan struct{}
 	stopOnce sync.Once
-	maxSize  int
+	maxSize         int
+	overflowLimiter *rate.Limiter
 }
 
 type visitor struct {
@@ -77,7 +77,8 @@ func NewRateLimiter(rps int, burst int) *RateLimiter {
 		r:        rate.Limit(rps),
 		b:        burst,
 		stopCh:   make(chan struct{}),
-		maxSize:  defaultMaxVisitors,
+		maxSize:         defaultMaxVisitors,
+		overflowLimiter: rate.NewLimiter(rate.Limit(rps), burst),
 	}
 
 	// Start cleanup goroutine
@@ -97,14 +98,11 @@ func (rl *RateLimiter) getVisitor(ip string) *rate.Limiter {
 
 	v, exists := rl.visitors[ip]
 	if !exists {
-		// Check if we've reached max size to prevent unbounded growth
+		// Never evict an active visitor's limiter: an attacker able to churn
+		// source IPs could otherwise evict a victim and reset its rate budget.
+		// Unknown IPs share a bounded overflow limiter until entries expire.
 		if len(rl.visitors) >= rl.maxSize {
-			// Evict batch of oldest entries (10% of max) to prevent frequent eviction
-			evictCount := rl.maxSize / 10
-			if evictCount < 1 {
-				evictCount = 1
-			}
-			rl.evictOldest(evictCount)
+			return rl.overflowLimiter
 		}
 		limiter := rate.NewLimiter(rl.r, rl.b)
 		rl.visitors[ip] = &visitor{limiter, time.Now()}
@@ -114,24 +112,6 @@ func (rl *RateLimiter) getVisitor(ip string) *rate.Limiter {
 	// Update lastSeen directly in the map to avoid updating a copy
 	rl.visitors[ip].lastSeen = time.Now()
 	return v.limiter
-}
-
-// evictOldest removes the n oldest visitors. Caller must hold the write lock.
-func (rl *RateLimiter) evictOldest(n int) {
-	type ipTime struct {
-		ip   string
-		time time.Time
-	}
-	candidates := make([]ipTime, 0, len(rl.visitors))
-	for ip, vis := range rl.visitors {
-		candidates = append(candidates, ipTime{ip, vis.lastSeen})
-	}
-	sort.Slice(candidates, func(i, j int) bool {
-		return candidates[i].time.Before(candidates[j].time)
-	})
-	for i := 0; i < n && i < len(candidates); i++ {
-		delete(rl.visitors, candidates[i].ip)
-	}
 }
 
 func (rl *RateLimiter) cleanup() {
