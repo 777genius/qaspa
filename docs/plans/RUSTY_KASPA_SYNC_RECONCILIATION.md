@@ -1631,7 +1631,7 @@ The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has
 
 - **141/141 same-path overlaps** have non-empty source review status, disposition, evidence and review timestamp. No overlap row remains `NOT_REVIEWED`.
 - **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
-- **146/369 commit rows** have explicit patch/scope review status (96 upstream and 50 Qaspa); **223 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions.
+- **162/369 commit rows** have explicit patch/scope review status (112 upstream and 50 Qaspa); **207 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions.
 - All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
 - PR #18's latest exact-head root CI run `47519090799` is queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
 - PR #20's latest exact HEAD is `475b3d89dda49e336021dbdff96542af284fc216`; its five workflows are queued and no independent review is present.
@@ -1685,3 +1685,27 @@ Eight upstream commits were inspected at patch level and dispositioned in commit
 - WASM sighash mapping fix (3563f06): found a real Qaspa bug: AllAnyOneCanPay mapped to ANY_ONE_CAN_PAY without the ALL bit. PR #20 now fixes it to ALL | ANY_ONE_CAN_PAY and adds a regression test covering all six consensus sighash values.
 
 Commit-history progress is now 146/369 reviewed (99 source/patch reviews and 47 scope dispositions); 223 rows remain. The remaining ledger includes merge-ancestry/conflict-resolution commits and additional docs, CI, wallet and consensus patches. The 141/141 overlap path review is complete, but full history review remains ongoing.
+
+
+## 67. Ninth bounded upstream review batch: Toccata cleanup, wallet covenant and SDK migration
+
+Sixteen additional upstream commit rows have explicit patch/scope dispositions in the commit ledger:
+
+- The two-parent `Toccata (#1000)` merge is reviewed as a 300-file integration checkpoint, not a standalone cherry-pick. Its covenant/SeqCommit/SMT, tx-v1, mass/script-unit, ZK, RPC, wallet, index and P2P constituents remain one controlled protocol campaign.
+- Wallet covenant binding (#896) must preserve covenant metadata through PaymentOutput → TransactionOutput → PSKT; defer with tx-v1/PSKT/RPC and mass changes.
+- The consensus-client CovenantBinding change (#935) introduces shared mutable `Arc<Mutex>` state and custom Borsh serialization with lock unwraps; defer with the WASM client API and test lock-poison, concurrency and serialization behavior.
+- Toccata cleanup parts 1–6 remove activation gates, pre-Toccata validation, script limits/sigop counting, standard mass/fee transitions, protocol-version negotiation and forked parameters. They assume Toccata has already activated. Do not port them before Qaspa's own activation and legacy replay/peer compatibility are proven.
+- The P2P v10 follow-up makes body-only IBD unconditional and removes header-format versioning; defer until Qaspa protocol negotiation, interrupted IBD, reorg and old/new peer tests pass.
+- The Windows RISC0 syscall export change is not applicable to the current Qaspa baseline without the optional ZK dependency; retain as a conditional requirement if that package is approved.
+- The ZK SDK/KIP-21 commit adds Groth16/RISC0 precompiles, script-unit pricing, SeqCommit activity roots, SMT metadata and streaming import. This is a consensus+cryptographic feature requiring independent review, activation, DB/IBD migration and DoS pricing; it is not routine synchronization.
+- workflow-rs 0.19 / wasm-bindgen 0.2.126 / getrandom 0.3 / rustls TLS provider changes form a dedicated dependency/ABI migration. Qaspa baseline remains workflow-serializer 0.18 and wasm-bindgen 0.2.100; do not copy the lockfile without native/WASM/Node/browser/Windows matrix validation.
+- The cursor-comment-only protobuf change and Toccata documentation guide do not require code ports.
+
+### Bounded independent correctness fix identified
+
+Upstream commit `ecb9b1f5` corrects Qaspa's exact bug in `OpTxOutputAmount` and `OpTxOutputSpk`: the error reported `tx.inputs().len()` when validating an output index. The fix uses `tx.outputs().len()`. A regression test with 3 inputs and 2 outputs was added to PR #20 for both opcodes. This is a diagnostic correctness change, not a consensus rule change; root CI is still required before it is counted as verified.
+
+### Updated commit review progress
+
+- 162 of 369 commit rows now have explicit patch/scope review status (112 upstream, 50 Qaspa).
+- 207 commit rows remain unreviewed, including merge-parent topology and lower-priority docs/build/maintenance history.
