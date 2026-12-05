@@ -1,0 +1,45 @@
+# Repeatable upstream synchronization inventory
+
+scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-path evidence from Git. It does not make migration decisions. Existing human dispositions are preserved by commit SHA and path; every newly discovered commit or overlap defaults to REVIEW_REQUIRED.
+
+## Requirements
+
+- Git with full history for the selected refs
+- Python 3.10+
+- A working tree containing Qaspa and a fetched Rusty Kaspa remote
+
+## Example
+
+    git remote add upstream https://github.com/kaspanet/rusty-kaspa.git
+    git fetch --no-tags origin master
+    git fetch --no-tags upstream master
+
+    python3 scripts/upstream-sync/refresh_inventory.py \
+      --base 3be6630fea6eccc87f9bd3341f498c777317cc72 \
+      --upstream 68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1 \
+      --qaspa 66aef64f3830a4b5bdc5431bdf27c54f59c43fca \
+      --ledger docs/plans/sync-inventory/commit-review-ledger.tsv \
+      --overlap-ledger docs/plans/sync-inventory/overlap-paths.tsv \
+      --out-dir .sync-work/inventory \
+      --check \
+      --verify-path-manifests
+
+## Outputs
+
+- snapshot.json: exact refs and counts
+- upstream-commits.tsv / qaspa-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and preserved human disposition
+- upstream-changed-paths.tsv / qaspa-changed-paths.tsv: base/head blob inventory
+- overlap-paths.tsv: both-side path overlap plus prior human review decision
+- unreviewed-commits.tsv: new/missing decisions
+
+## Safety rules
+
+1. The common base must be an ancestor of both refs; otherwise the command fails.
+2. The upstream ledger is base..upstream.
+3. The Qaspa-only ledger is qaspa --not base --not upstream, so already-imported upstream commits are not counted twice as Qaspa changes.
+4. Merge commits remain explicit entries with every parent recorded; they are never flattened into an ambiguous patch list.
+5. New commits and new overlap paths are never auto-approved. They default to REVIEW_REQUIRED and make --check fail.
+6. The script never cherry-picks, merges, pushes, edits the tracked ledger, or changes a branch.
+7. Use pinned refs for reproducible reviews. Move refs only when deliberately refreshing the baseline and re-review the resulting delta.
+
+The script uses only the Python standard library. The PR #18 CI workflow validates the pinned 372-row ledger and uploads the generated inventory as an artifact.
