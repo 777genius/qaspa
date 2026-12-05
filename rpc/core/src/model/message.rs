@@ -4330,6 +4330,23 @@ mod rpc_script_version_cursor_tests {
     }
 
     #[test]
+    fn rejects_untrusted_cursor_length_through_utxo_rpc_request_decoder() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&1u16.to_le_bytes()); // request version
+        bytes.extend_from_slice(&0u16.to_le_bytes()); // script version
+        bytes.push(1); // cursor present
+        bytes.extend_from_slice(&1u16.to_le_bytes()); // cursor version
+        bytes.extend_from_slice(&[0u8; kaspa_hashes::HASH_SIZE]); // transaction id
+        bytes.extend_from_slice(&0u32.to_le_bytes()); // output index
+        bytes.extend_from_slice(&u32::MAX.to_le_bytes()); // untrusted cursor-key length
+
+        let mut reader = bytes.as_slice();
+        let error = <GetUtxosByScriptVersionRequest as Deserializer>::deserialize(&mut reader)
+            .expect_err("the public RPC request decoder must reject an unbounded cursor");
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    }
+
+    #[test]
     fn rejects_untrusted_u32_max_cursor_length_before_allocation() {
         let bytes = cursor_wire_bytes(u32::MAX, &[]);
         let error = decode(&bytes).expect_err("unbounded cursor length must be rejected");
