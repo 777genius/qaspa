@@ -48,16 +48,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "cargo package --list failed" }
           Write-Output "Package file list:"
           $files | Write-Output
-          if (-not ($files | Where-Object { $_ -match 'src/asm/keccakf1600_x86-64-msvc\.asm
-            throw "MASM source is missing from the kaspa-hashes package archive"
-          }
-
-      - name: Build package archive
-        run: cargo package -p kaspa-hashes --no-verify --locked
-
-      - name: Compile and test hashes crate
-        run: cargo test -p kaspa-hashes --locked
- })) {
+          if ($files -notcontains "src/asm/keccakf1600_x86-64-msvc.asm") {
             throw "MASM source is missing from the kaspa-hashes package archive"
           }
 
