@@ -53,7 +53,7 @@ jobs:
           }
 
       - name: Build package archive
-        run: cargo package -p kaspa-hashes --no-verify --locked
+        run: cargo package -p kaspa-hashes --locked
 
       - name: Compile and test hashes crate
         run: cargo test -p kaspa-hashes --locked
