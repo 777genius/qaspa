@@ -23,34 +23,36 @@ PR #20 is a separate paused Qaspa implementation/change source, not an upstream 
 - `qaspa-changed-paths.tsv`: prior complete Qaspa delta with post-snapshot Qaspa blob SHAs refreshed.
 - `overlap-paths.tsv`: prior overlap review with post-snapshot Qaspa blob SHAs refreshed.
 - `commit-review-ledger.tsv`: 372 historical commits (172 upstream-side, 200 Qaspa-side); 372 have explicit review status/disposition/evidence, 0 remain unreviewed.
-- `non-overlap-source-review.tsv`: separate source review of high-risk paths changed on only one side.
+- `non-overlap-source-review.tsv`: eight high-risk one-sided paths with source review; CI verifies side membership, classification and all pinned blob IDs.
+- `dependency-refresh-review.tsv`: crate-by-crate decisions for the upstream HEAD dependency refresh (12 package rows; ADAPT/KEEP/SKIP/DEFER).
 
-Method: current upstream and Qaspa recursive Git Trees API responses were non-truncated. The historical common-base tree object is no longer retrievable through the current GitHub API endpoint. Therefore the previous complete path deltas are retained, and the three verified Qaspa post-snapshot commits are applied to the Qaspa/overlap manifests using the previous Qaspa snapshot and current tree. This is explicitly not a fresh common-base tree rebuild.
+Method: the common-base commit SHA is resolvable and is verified as an ancestor of both pinned refs. The reviewed path manifests retain the previously audited 669/2,475-path deltas and the three verified Qaspa post-snapshot updates. The new full-history Git workflow regenerates path deltas from the pinned common base and both pinned heads, compares them with the tracked manifests, validates the 141 overlap rows and the eight one-sided sidecar rows against exact tree blobs, and uploads a reproducible artifact. The manifests are no longer accepted solely as retained snapshots; CI must prove they match the pinned Git trees.
 
 Limitations:
 - Blob SHA changes do not prove textual conflicts.
 - Same-path overlap does not prove semantic incompatibility.
 - Different-path changes can interact through APIs, types, serialization and consensus.
-- Rebuild all manifests from a recovered common-base Git bundle/full clone before implementation freeze.
+- The full-history workflow must pass on the exact PR head and its uploaded artifact must match the tracked manifests before the inventory is mechanically qualified.
 
 ## Semantic review progress
 
 All 172 upstream-side ledger rows at the pinned upstream ref now have explicit dispositions. Qaspa-side commit-level review is complete for the pinned 200 Qaspa-side rows. This does not mean every cross-path dependency or runtime behavior is integration-qualified; those remain covered by the package/dependency plan and staged E2E gates. The overlap ledger retains 141 previously reviewed paths.
 
-The final six upstream reviews:
+Additional source-review decisions recorded after the initial ledger refresh:
 - pre-Toccata standard-mass activation window: defer as a coherent activation bundle;
 - TN10 daemon guard removal: skip as upstream-specific network policy;
 - upstream package version bump: skip;
 - spin 0.9.8→0.9.9: adapt dependency fix;
 - MASM `.asm` package include: adapt and verify package archives;
-- SECURITY.md: adapt Qaspa private reporting guidance without upstream reward promises.
+- SECURITY.md: adapt Qaspa private reporting guidance without upstream reward promises;
+- upstream HEAD dependency refresh (#1182): review 12 package changes independently; adapt URL/HTTP2/TLS patches with subsystem tests, keep the already-matching percent-encoding version, skip packages absent from Qaspa's graph, and defer native compression/concurrency updates until platform/storage tests.
 
 This is not yet a completed migration. First implementation trial: a bounded non-consensus package slice (spin dependency + MASM package include), with workspace checks, package archive verification and Windows MSVC build.
 
 
 ## Repeatable refresh tool
 
-Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and path manifests from pinned Git refs. It preserves human decisions by SHA/path and marks newly discovered changes REVIEW_REQUIRED. The `Upstream Sync Inventory` workflow runs the tool with `--check --verify-path-manifests` and uploads a reproducible artifact. See [tool usage](../../../scripts/upstream-sync/README.md).
+Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and path manifests from pinned Git refs. It preserves human decisions by SHA/path and marks newly discovered changes REVIEW_REQUIRED. The `Upstream Sync Inventory` workflow runs the tool with `--check --verify-path-manifests --non-overlap-ledger` and uploads a reproducible artifact. See [tool usage](../../../scripts/upstream-sync/README.md).
 
 
 ## Final review status
