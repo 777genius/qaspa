@@ -1722,3 +1722,23 @@ PR #20 has advanced beyond the §64 snapshot:
 - No independent review or inline review threads are present.
 
 **Disposition:** the output-index change is a bounded diagnostic correctness fix, not a consensus rule change. It is implemented but unverified until root Tests pass. The broader PR remains unmerged and not production-qualified.
+
+
+## 65. Eleventh commit-history review batch: stealth wallet lifecycle, address scans and DB resource handling
+
+Twelve additional Qaspa commits were reviewed at patch level:
+
+- d2225fbe: replaces an unsafe cast-based test mutation of StealthAccount creation DAA with an AtomicU64 override and returns the matched DelegationId with the delegation record. This removes a real aliasing/UB hazard. The same commit included Flutter build/test-cache artifacts; later cleanup and the current master tree show no tracked Flutter build/test_cache/.dart_tool artifacts.
+- 61f637ca: changes ML-DSA master signing to fallible try_sign and schedules best-effort TTL only when ephemeral outputs are marked removed/orphaned, not for live UTXOs. Preserve this distinction so active but old outputs do not lose keys.
+- 9cd3600a: adds a wallet/daemon test that revoking a delegation marks its funded stealth UTXO Orphaned(DelegationRevoked), and a sweep test that verifies precomputed stealth change keys are stored before mining/scanning. These are meaningful wallet lifecycle regressions, not network-peer propagation proof.
+- c50d7fb4: adds address-index maps to derivation scans and skips missing/unknown-address UTXOs rather than panicking. Keep fail-closed filtering and ensure skipped entries are surfaced as incomplete scans, not silently treated as a complete balance.
+- 1a70d617: prevents AddressTracker refcount underflow panic. Its gRPC fallback maps unsupported stealth/master-delegation events to an empty UtxosChanged notification; that avoids panic but can mislead gRPC consumers. Prefer explicit filtering or a fallible unsupported-event conversion.
+- d14f1ec3: marks Flutter ValidateAddressUseCase injectable; keep only with generated module-registration coverage and shared Rust/WASM address validation parity.
+- f8d17c35: hardens legacy wallet decryption parsing and master-key derivation, but silently maps every explicit unsupported testnet suffix to testnet-10. PR #20 fixes this: absent suffix or explicit 10 may use Qaspa testnet-10 parameters; explicit unsupported suffixes now fail fast, with regression tests.
+- d808060e: hashes DB paths into unique WAL subdirectories, uses saturating block-level arithmetic and maps empty optional-header parents to None. The pruning-point accessor still unwraps store reads and needs a fallible API or corruption tests.
+- f47a36ad / f9ae6c3a / 8d99e780: the initial DB file-descriptor fallback used a minimum of 128 and could exceed the remaining budget; follow-ups correctly cap retry budgets to remaining descriptors for consensus and UTXO index DBs. Preserve bounded retries and stress-test concurrent DB opens under low RLIMIT_NOFILE.
+- 0ec18371: replaces hand-written JSON Simnet overrides with typed Params/OverrideParams and explicit ForkActivation::never(); keep temp override filenames unique under parallel tests.
+
+The explicit testnet suffix correction is an important chain-identity invariant: a Testnet-12 identity must never silently resolve to Testnet-10 parameters. Qaspa currently only defines Testnet-10 parameters, so unknown explicit suffixes should fail until their own parameter set is implemented.
+
+Commit-history progress is now 158/369 reviewed (111 source/patch reviews and 47 scope dispositions); 211 rows remain. Source-path overlap remains complete at 141/141.
