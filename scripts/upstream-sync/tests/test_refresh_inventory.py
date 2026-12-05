@@ -184,5 +184,39 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(problems, [])
 
 
+    def test_dependency_review_accepts_complete_upstream_decision(self):
+        rows = [{
+            "upstream_commit": "upstream-sha",
+            "crate": "h2",
+            "upstream_before": "0.4.6",
+            "upstream_after": "0.4.21",
+            "qaspa_current": "0.4.13",
+            "decision": "ADAPT_HTTP2",
+            "reason": "reviewed",
+            "required_validation": "gRPC tests",
+        }]
+        self.assertEqual(
+            module.validate_dependency_review(rows, {"upstream-sha"}),
+            [],
+        )
+
+    def test_dependency_review_rejects_missing_fields_and_unknown_commit(self):
+        rows = [{
+            "upstream_commit": "not-upstream",
+            "crate": "h2",
+            "upstream_before": "0.4.6",
+            "upstream_after": "0.4.21",
+            "qaspa_current": "0.4.13",
+            "decision": "ADAPT_HTTP2",
+            "reason": "reviewed",
+            "required_validation": "gRPC tests",
+        }]
+        problems = module.validate_dependency_review(rows, {"upstream-sha"})
+        self.assertTrue(any("non-inventoried upstream commit" in p for p in problems))
+        rows[0]["required_validation"] = ""
+        missing = module.validate_dependency_review(rows, {"upstream-sha"})
+        self.assertTrue(any("missing fields" in p for p in missing))
+
+
 if __name__ == "__main__":
     unittest.main()
