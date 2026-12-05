@@ -2,6 +2,7 @@ package kaspad
 
 import (
 	"context"
+	"errors"
 	"net"
 	"testing"
 	"time"
@@ -12,6 +13,40 @@ import (
 
 	"github.com/qaspa-org/qaspa/services/api/internal/platform/kaspad/protowire"
 )
+
+
+func TestSendReturnsWhenRequestContextIsCancelledWhileWaitingForCallSlot(t *testing.T) {
+	client := &Client{
+		ctx:     context.Background(),
+		callSem: make(chan struct{}, 1),
+	}
+	client.callSem <- struct{}{} // Simulate another RPC holding the serialized call slot.
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := client.send(ctx, &protowire.KaspadMessage{})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("send() error = %v, want context.Canceled", err)
+	}
+}
+
+func TestSendRejectsAlreadyCancelledRequestContext(t *testing.T) {
+	client := &Client{
+		ctx:     context.Background(),
+		callSem: make(chan struct{}, 1),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := client.send(ctx, &protowire.KaspadMessage{})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("send() error = %v, want context.Canceled", err)
+	}
+	if len(client.callSem) != 0 {
+		t.Fatal("send() retained the serialized call slot after cancellation")
+	}
+}
 
 func TestWaitForReadyAcceptsEstablishedTransport(t *testing.T) {
 	listener := bufconn.Listen(1024 * 1024)
