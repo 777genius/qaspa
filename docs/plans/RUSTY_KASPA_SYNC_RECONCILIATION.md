@@ -2346,4 +2346,6 @@ The final pinned upstream commit `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1` is a
 - **SKIP** `pulldown-cmark` and `ruint` because they are absent from Qaspa's pinned dependency graph and have no Qaspa consumer in this sync scope.
 - **DEFER** `crossbeam-epoch`, `libz-sys` and `zstd-sys` until storage/concurrency, native platform and persisted compression fixtures are qualified.
 
+A separate upstream `chacha20` update (#1169) changes the 0.10.0 line to 0.10.2 while retaining 0.9.1. Qaspa's pinned lockfile contains only 0.9.1 and no 0.10.x consumer, so the ledger now records `KEEP_QASPA_NO_AFFECTED_0_10_CONSUMER` rather than importing an unused second version. Reassess if Qaspa adopts the upstream 0.10.x consumer.
+
 The main commit ledger row is upgraded to `REVIEWED_SOURCE_PATCH` with `ADAPT_DEPENDENCY_REFRESH_SELECTIVELY` and points to the crate table. The inventory script now validates dependency-table required fields, unique (upstream commit, crate) rows, allowed decision prefixes and that each referenced commit belongs to the pinned upstream ancestry. This records explicit decisions without blindly importing the upstream lockfile.
