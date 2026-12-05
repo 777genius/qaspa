@@ -2235,3 +2235,19 @@ Other Qaspa-specific findings:
 - `32f913a7` removes temporary `.tmp/upstream` files; keep source/recovery bundles outside the tracked source tree.
 
 The 22 rows complete the Qaspa-side commit disposition pass. The combined ledger now has 372 reviewed rows and 0 remaining. The remaining work is no longer commit-ledger triage; it is cross-package validation and implementation: reconcile imported merge ancestry with upstream commit membership, refresh exact baseline manifests from a recoverable common-base Git bundle, qualify the trial PR #23, and run one consensus-sensitive integration slice with differential tests.
+
+
+## 25. Repeatable synchronization mechanism and current ledger status
+
+The current commit ledger contains 375 rows: 172 upstream-side and 203 Qaspa-only. 375 rows have explicit status, disposition, evidence and reviewer marker. The final Qaspa history batch completed the per-commit classification pass; this is a review inventory, not proof that all imported code paths are integration-qualified.
+
+A repeatable refresh tool is now implemented in `scripts/upstream-sync/refresh_inventory.py`, with tests and an `Upstream Sync Inventory` GitHub Actions workflow. It:
+- checks common-base ancestry for both pinned refs;
+- calculates upstream commits separately from Qaspa-only commits, excluding upstream commits already present in Qaspa ancestry;
+- retains merge parents and per-commit changed-path counts;
+- rebuilds base/head blob inventories and the overlap set;
+- preserves prior human dispositions by SHA/path and makes new changes REVIEW_REQUIRED;
+- fails on missing/stale commit rows, missing evidence, unreviewed overlaps or stale tracked path manifests;
+- does not mutate branches, merge or cherry-pick.
+
+The pinned CI workflow is expected to validate the exact 372-row baseline and upload the generated inventory artifact. Its result must be checked before declaring the refresh mechanism qualified. Future syncs must update the pinned refs and re-run the review workflow; no decision is inferred from commit message or path similarity.
