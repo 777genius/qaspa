@@ -1331,3 +1331,24 @@ The Qaspa service's in-memory ML-DSA anchor map has an explicit 10,000-entry cap
 
 - 81 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 60 overlap paths remain `NOT_REVIEWED`.
+
+
+## 55. Nineteenth source-level overlap batch: RPC operation mapping, model fixtures and resolver contracts
+
+Six additional RPC paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `rpc/grpc/core/src/ops.rs` | Qaspa registers script-version/view-tag/ML-DSA operations; upstream registers block reward, address-v2 and covenant UTXO operations | Keep both operation maps synchronized with messages.proto and request factory; resolve the upstream reward tags 1116/1117 collision before code generation |
+| `rpc/core/src/model/tests.rs` | Qaspa fixtures cover ML-DSA/stealth and legacy mass; upstream adds compute_budget, covenant, storage_mass and covenant cursor fixtures | Retain both suites and add cross-version JSON/Borsh/protobuf vectors proving v0 mass cannot be silently interpreted as v1 storage mass |
+| `rpc/grpc/client/src/resolver/queue.rs` | No semantic delta in request ordering, timeout expiry or response matching | No functional port; retain timeout/cancel tests when client methods are regenerated |
+| `rpc/wrpc/client/src/resolver.rs` | No semantic delta in TOML config parsing, disabled resolver filtering, wildcard expansion or failover | No functional port; preserve multi-resolver error aggregation and TLS/network descriptor tests |
+| `rpc/service/Cargo.toml` | Qaspa adds `kaspa-stealth` as a direct RPC service dependency | Preserve explicit stealth dependency while adapting upstream service methods; verify feature gating for strict PQ-only service profiles |
+| `rpc/wrpc/server/src/router.rs` | No semantic delta in router dispatch/handler target mapping | No functional port; revalidate generated route names after RPC operation additions |
+
+This batch completes the transport-layer trace for the RPC changes already reviewed: core operation enum → gRPC oneof and protobuf tags → gRPC client route → server request factory → service method → WRPC router/client → model fixtures. The concrete field-number and tag-10 mass collisions remain hard gates even when individual code files are mechanically easy to merge.
+
+### Updated overlap progress
+
+- 87 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 54 overlap paths remain `NOT_REVIEWED`.
