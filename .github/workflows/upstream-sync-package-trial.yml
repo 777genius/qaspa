@@ -45,10 +45,14 @@ jobs:
         shell: pwsh
         run: |
           $files = cargo package --list -p kaspa-hashes --locked
-          if ($LASTEXITCODE -ne 0) { throw "cargo package --list failed" }
+          $packageExitCode = $LASTEXITCODE
+          if ($packageExitCode -ne 0) { throw "cargo package --list failed" }
           Write-Output "Package file list:"
           $files | Write-Output
-          if ($files -notcontains "src/asm/keccakf1600_x86-64-msvc.asm") {
+          # Cargo prints Windows paths with backslashes; normalize before comparing
+          # against the portable archive path recorded by the package manifest.
+          $normalizedFiles = @($files | ForEach-Object { $_.Replace('\', '/') })
+          if ($normalizedFiles -notcontains "src/asm/keccakf1600_x86-64-msvc.asm") {
             throw "MASM source is missing from the kaspa-hashes package archive"
           }
 
