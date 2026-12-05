@@ -1847,7 +1847,7 @@ The implementation remains classical secp256k1 ECDH/Schnorr and is **not post-qu
 
 ## 78. Exact ledger recount and current integration state (2026-12-05)
 
-The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **255/369 reviewed**: 181 source/patch reviews and 74 scope dispositions; **114/369 remain NOT_REVIEWED**. By source, upstream has 125 reviewed (78 source/patch, 47 scope) and 47 unreviewed; Qaspa has 130 reviewed (103 source/patch, 27 scope) and 67 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
+The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **261/369 reviewed**: 181 source/patch reviews and 80 scope dispositions; **108/369 remain NOT_REVIEWED**. By source, upstream has 131 reviewed (78 source/patch, 53 scope) and 41 unreviewed; Qaspa has 130 reviewed (103 source/patch, 27 scope) and 67 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
 
 Current PR #20 advanced to HEAD `3f6a7721836c567317109b460c3cf603650d4562` (82 changed files). A concrete Services API test inconsistency was found and corrected on that branch: `Config.Validate` uses `netip.ParsePrefix`, but its test had treated an IPv4 host string without a prefix length as valid. The test now explicitly expects that malformed CIDR to be rejected. Exact-HEAD workflows were triggered for this commit; at the time of this update all 13 check runs were queued/pending, so no PASS is claimed.
 
@@ -1893,4 +1893,22 @@ Four additional upstream merge commits are now source-reviewed:
 - `6de9b799` adds `BitOr` for `SigHashType` plus an integration test for signature-hash commitment. It does not change the allowed serialized sighash values; keep `from_u8` validation.
 - `399ebb57` introduces P2P protocol v9 compressed parent runs, version-aware legacy/v9 converters, and canonical run checks. Review found a malformed-input invariant hole: the first `cumulativeLevel=0` run passed validation, but `get(0)` returned that run while `expanded_iter` omitted its zero-length range. That could make direct-parent semantics diverge from the header-hash representation. PR #20 now rejects a zero first cumulative count and adds a regression test. The fix is pushed but not yet CI-qualified.
 
-The ledger now records **255/369 reviewed** (181 source/patch, 74 scope), with **114 NOT_REVIEWED** (47 upstream, 67 Qaspa). The 141/141 overlap paths remain reviewed. DB migration E2E and exact-HEAD CI remain explicit acceptance gates; no consensus or database migration is considered qualified merely because the code compiles.
+The ledger now records **261/369 reviewed** (181 source/patch, 80 scope), with **108 NOT_REVIEWED** (41 upstream, 67 Qaspa). The 141/141 overlap paths remain reviewed. DB migration E2E and exact-HEAD CI remain explicit acceptance gates; no consensus or database migration is considered qualified merely because the code compiles.
+
+
+## 82. Stratum bridge resource audit and pruning-package dispositions (2026-12-05)
+
+The Stratum bridge merge `e7d8e588` is now scope-reviewed against its current implementation. The original listener accumulated newline-delimited JSON-RPC input in an unbounded `String`, accepted unlimited sockets/tasks, and retained one Prometheus time series for every mined block (labels included nonce, timestamp and hash). PR #20 now contains:
+- a 64 KiB per-line limit that checks both complete and partial frames while allowing batches of short lines;
+- a process-wide 4,096 active-connection semaphore shared across multi-instance listeners;
+- a 256-series recent block gauge with oldest-series eviction and recent-hash deduplication, while lifetime block totals come from the counter.
+
+Regression tests cover exact/over-limit lines, unterminated frames, multiple short lines, semaphore release, gauge eviction and duplicate hashes. These changes are not yet CI-qualified. A residual remains: per-worker Prometheus counters/gauges use worker, wallet and IP labels and their series are not removed after disconnect; a churn/load test and bounded lifecycle policy are still required before claiming full cardinality safety.
+
+The next upstream merge dispositions are deliberately package-level:
+- `a552e408` and `668d44a9`: pruning-proof rebuild/compare, selected-parent ordering, shutdown cancellation and network-specific PoW policy. The first merge's set-based equality could ignore ordering; the follow-up uses ordered hash iteration. Preserve the latter behavior and test interruption plus mainnet PoW policy.
+- `c28f0424`: non-root Docker runtime direction is useful, but its getrandom/wasm-bindgen downgrade conflicts with Qaspa's later getrandom 0.3 wasm backend fix. Do not import those dependency downgrades. Test mounted-volume ownership before adopting non-root images.
+- `258d344e`: pruning-proof descriptor plus future-intersect relation storage changes DB representation and proof semantics; requires one migration package and v5/v6 fixture/restart/reindex tests.
+- `14a62cca`: the ~300-file Toccata/covenant/SeqCommit/multidimensional-mass merge remains a single hard-fork migration package. Do not cherry-pick its opcode or activation pieces independently.
+
+Current machine ledger: **261/369 reviewed** (181 source/patch, 80 scope), **108 NOT_REVIEWED** (41 upstream, 67 Qaspa), with 141/141 overlap paths reviewed. Scope dispositions are not source qualification; the remaining rows and exact-HEAD CI are still required.
