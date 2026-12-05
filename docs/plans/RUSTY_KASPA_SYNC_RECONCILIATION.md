@@ -2315,3 +2315,12 @@ This section supersedes earlier progress snapshots in this addendum where their 
 The dependency graph and Qaspa feature-preservation contract in §26 remain the required integration order: consensus/DAA/mass; database/IBD; P2P/headers; RPC/wRPC/gRPC; mining/Stratum; wallet/ML-DSA/stealth; then testnet/restored services. The bounded package trial does not qualify any of these runtime packages. Qaspa's ML-DSA, wallet/master/delegation, stealth, network identity/economics, random priority fees, testnet tooling and restored services remain explicit preservation obligations.
 
 **Remaining acceptance gates:** (1) exact-HEAD inventory CI passes and its artifact matches the pinned 372-row ledger and manifests; (2) root Tests passes on PR #18; (3) PR #23 package trial passes on Ubuntu and Windows plus root Rust checks; (4) PR #20 receives a separate exact commit/path intake ledger and remains paused until scope splitting; (5) the successful package trial is reviewed against exact upstream patches and Qaspa lockfile behavior. Do not mark PR #18 ready or merge it until its CI and independent review gates are satisfied.
+
+
+## 29. Windows package-trial failure diagnosis and correction (2026-12-05)
+
+The corrected PR #23 Windows run exposed a real assertion portability bug, not a missing MASM source. The `cargo package --list -p kaspa-hashes --locked` output contained `src\\asm\\keccakf1600_x86-64-msvc.asm` on Windows, while the PowerShell assertion compared it against a slash-separated path. The file was present in the package archive list; only the string comparison failed, so package build and crate tests were skipped by the failed step.
+
+PR #23 now normalizes each emitted path with PowerShell `String.Replace('\\', '/')` before comparing the exact portable archive path. The command exit code is captured before normalization so a failed Cargo invocation cannot be hidden by a later pipeline. The corrected workflow is on PR #23 HEAD `06687e50ab7a1ff0987ba0b1af20c432f6ecc5a0`; its new Ubuntu/Windows package trial and root Tests runs are queued. This failure is not a PASS, and the earlier failed run remains part of the audit trail.
+
+Acceptance remains: package listing contains the normalized MASM path; `cargo package -p kaspa-hashes --locked` verifies the package build; hashes tests pass on both platforms; root Rust CI passes on the same exact head. If Windows then fails during the actual MASM build, inspect the compiler invocation/toolchain rather than weakening the archive assertion.
