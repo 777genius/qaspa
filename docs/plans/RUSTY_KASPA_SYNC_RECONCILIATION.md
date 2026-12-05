@@ -1423,14 +1423,14 @@ This is a wallet UX/policy choice, not a consensus activation. Do not infer a ma
 The latest live refresh supersedes the earlier PR #20 snapshots in §§20 and 31:
 
 - PR #20 remains open, non-Draft and mergeable, based on Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`.
-- Current HEAD: `834bfb245e0946438691d81afd08a0b86119c7e5`.
-- 71 changed files; 315 commits in the PR.
+- Current HEAD: `475b3d89dda49e336021dbdff96542af284fc216`.
+- 71 changed files; 318 commits in the PR.
 - Five exact-head workflows are queued, with no PASS/FAIL yet:
-  - Services explorer: `47517357872`
-  - Services API: `47517357856`
-  - Services Python: `47517357944`
-  - Services Explorer Full-Stack E2E: `47517357939`
-  - root Tests: `47517357971`
+  - Services explorer: `47518390546`
+  - Services API: `47518390548`
+  - Services Python: `47518390557`
+  - Services Explorer Full-Stack E2E: `47518390550`
+  - root Tests: `47518390636`
 - No independent review or inline review threads are present.
 
 ### New wallet lifecycle fixes in this HEAD
@@ -1525,3 +1525,41 @@ Ten additional paths were inspected at both pinned refs:
 
 - 115 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 26 overlap paths remain `NOT_REVIEWED`.
+
+
+## 60. Seventh source-level overlap batch: staging consensus, UTXO index migration, PSKB and address manager
+
+Five additional same-path files were inspected at both exact baseline refs and assigned explicit dispositions:
+
+| Overlap path | Source-confirmed difference | Safe disposition |
+|---|---|---|
+| `consensus/src/consensus/factory.rs` | Qaspa clears only the pruning UTXO-stable flag for staging consensus; upstream also clears the pruning SMT-stable flag | Defer the additional persistent flag with the KIP-21/SeqCommit SMT store package; include versioned DB upgrade, staging/archive defaults, crash recovery and the invariant UTXO stability implies SMT stability |
+| `indexes/utxoindex/src/core/api/mod.rs` | Qaspa exposes script-version UTXO lookup with a raw full-key cursor; upstream deletes this module path and moves to ordered DAA-score pagination plus covenant-ID pagination | Preserve Qaspa script-version scans for stealth/PQ wallet discovery; add DAA/covenant page APIs as versioned extensions after protobuf tag allocation is resolved |
+| `indexes/utxoindex/src/stores/indexed_utxos.rs` | Qaspa stores keys as 2-byte script version + 8-byte script length + script + 36-byte outpoint; upstream removes this file and moves the shared model to `indexes/core/src/indexed_utxos.rs`, adds DAA score to ordered key suffixes and optional covenant ID to compact entries | Treat as a storage-layout migration, not a file move. Preserve script-version access and legacy DB decoding; require old-DB backfill, restart/crash/reorg and cursor-version tests |
+| `wallet/core/src/account/pskb.rs` | Qaspa maps address extraction to `Option<Address>` with `.ok()`, preserving stealth/custom-script UTXOs; upstream uses `.unwrap()` and adds covenant ID | Merge covenant ID but retain optional/fallible address handling; test regular, stealth, unknown-script and covenant UTXOs |
+| `components/addressmanager/src/lib.rs` | Qaspa subtracts persisted ban timestamps directly; upstream uses `saturating_sub`. Qaspa also filters iterator errors in banned-address enumeration, while upstream unwraps | Port saturating time subtraction with future-timestamp/clock-regression tests; preserve non-panicking iterator handling. Audit existing ignored DB write errors separately rather than copying panic-on-error behavior |
+
+### Shared index-core path outside the overlap manifest
+
+Upstream introduces `indexes/core/src/indexed_utxos.rs` as a new shared data model; Qaspa has no corresponding path at the pinned baseline. It defines DAA-ordered script-key groups, DAA/covenant page cursors and a `CompactUtxoEntry` with optional covenant ID. Its custom Borsh deserializer explicitly supports the pre-Toccata entry shape as well as post-Toccata None/Some covenant IDs. This is recorded in `non-overlap-source-review.tsv`, not counted as an additional same-path overlap.
+
+**Migration consequence:** before moving Qaspa's UTXO index to the shared model, freeze the database schema version, define whether to dual-read/write or perform a controlled rebuild, and test old database open, interrupted backfill, restart, reorg, cursor continuation and script-version stealth scan parity. A compile-clean crate move is not storage compatibility proof.
+
+### Updated review progress
+
+- 102 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 39 overlap paths remain `NOT_REVIEWED`.
+- The separate non-overlap sidecar now has 7 reviewed paths; it does not inflate the overlap count.
+
+## 61. Latest PR #20 refresh: active-stream cancellation test (2026-12-05)
+
+The latest live refresh supersedes §58's earlier HEAD snapshot:
+
+- PR #20 remains open, non-Draft and mergeable, based on Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`.
+- Current HEAD: `475b3d89dda49e336021dbdff96542af284fc216`; 71 changed files and 318 commits.
+- The only change since §58's `f93c4d93` HEAD is a new integration-style gRPC test in `services/api/internal/platform/kaspad/client_test.go`.
+- The test creates a real bufconn RPC server, sends a request through the active stream, cancels the request context, and asserts: `send()` returns `context.Canceled`; the client marks the stream disconnected; the active response channel and cancel function are cleared; and the server observes stream cancellation.
+- Exact-head workflow runs are all queued: Services explorer `47518390546`, Services API `47518390548`, Services Python `47518390557`, Full-Stack E2E `47518390550`, root Tests `47518390636`. No PASS/FAIL is claimed.
+- No independent review or inline review threads are present.
+
+**Disposition:** this closes an important test gap in the cancellation path at source level, but the implementation is still not CI-qualified or independently reviewed. The full-stack devnet workflow remains development E2E, not PQ monetary E2E or mainnet readiness.
