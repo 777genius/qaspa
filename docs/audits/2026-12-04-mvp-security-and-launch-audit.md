@@ -873,3 +873,7 @@ A deeper trace of the full-stack harness found two test-fixture contract mismatc
 Added isolated HTTP contract tests for miner creation, node-ID resolution and the controller health endpoint. The full-stack workflow runs these tests before building/starting the devnet, so failures are reported without waiting for Docker image builds.
 
 **Verification state:** changes are committed; the latest Rust, Python, Explorer, API and full-stack E2E workflows must complete on the final HEAD. No PASS is claimed yet.
+
+### Go API startup race: node-backed routes were conditionally omitted
+
+`kaspad.NewClient` deliberately returns immediately and establishes its gRPC transport asynchronously in `receiveLoop`; `/health` reports 503 until `IsConnected()` becomes true. `registerRoutes` previously used `kaspadClient != nil && kaspadClient.IsConnected()` at startup to decide whether to register mempool and hashrate routes. A slow but healthy node therefore caused those routes to be omitted permanently for the lifetime of the API process, even after the client reconnected. The route-registration gates now check only whether the optional client was successfully constructed (`kaspadClient != nil`). Requests may correctly report a temporary node-unavailable error while readiness is false, and begin working once the same client connects. `/health` continues to use `IsConnected()` as the readiness signal.
