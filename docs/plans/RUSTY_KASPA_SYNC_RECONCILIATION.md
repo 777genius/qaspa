@@ -1972,3 +1972,20 @@ Six further upstream merge commits have been scope-reviewed against their exact 
 - `d3bf1778`: upstream lowers standard transaction mass to 500,000, while Qaspa currently uses 100,000 and already has the notification counter fix. Reject the upstream mass policy for Qaspa; keep the stricter limit until Qaspa-specific PQ cost/mass evidence and a separate policy decision support a change.
 
 The machine ledger now records **278/369 reviewed** (183 source/patch, 95 scope) and **91 NOT_REVIEWED** (24 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. These six reviews resulted in no runtime code port: two changes are already present in Qaspa, while the remaining changes are coupled protocol/build bundles or incompatible policy choices.
+
+
+## 87. Covenant DB compatibility, SeqCommit, ZK and network-identity review (2026-12-05)
+
+Nine more upstream commits were reviewed and dispositioned:
+
+- `337df1c7` adds covenant-gated Blake3 opcodes and a keyed Blake2b key-length guard. Qaspa currently has only unkeyed Blake2b and no corresponding covenant opcode package; defer until opcode allocation and covenant activation are designed.
+- `acdd9b9a` adds a Risc0 receipt control-ID check. Qaspa has no Risc0 verifier dependency/source tree; this fix is not applicable until Risc0 is intentionally adopted.
+- `e17d2a6e` fixes a SeqCommit SMT promotion/tombstone bug that could resurrect stale leaves after promote/resplit. Qaspa has no SeqCommit/SMT-store modules; migrate that subsystem as a coherent package, not a cherry-pick.
+- `477027df` exposes a critical Toccata database migration constraint. Adding `covenant_id` to `UtxoEntry` breaks persisted bincode. EOF-based optional trailing-field decoding fails when nested inside a `HashMap`; upstream therefore adds a pre-Toccata shadow type and version-suffixed DB keys with dual-layout reads/deletes. Qaspa's current `UtxoEntry` remains four fields and `DbUtxoDiffsStore` uses plain `CachedDbAccess` without version suffixing. Any future covenant/UTXO schema migration must include a versioned DB layout and planted legacy RocksDB E2E fixtures before source changes are accepted.
+- `85e3eb6f` changes the upstream TN12 genesis hash, merkle root and launch payload. Never copy this into Qaspa; generate and verify Qaspa's own immutable genesis/chain identity.
+- `1cad10c6` is an upstream release-version bump and testnet seeder typo/constant fix; not portable to Qaspa's release/network configuration.
+- `b97d1089` upgrades Arkworks 0.5→0.6 across the ZK proof stack. Defer until Qaspa's actual proof paths, proof serialization, trusted setup, native/WASM compatibility and malformed-proof tests are qualified.
+- `42b734f1` changes upstream Kaspa testnet/TN12 DNS seeders. Qaspa needs independently controlled seeders that advertise its own chain identity.
+- `7b1e18cc` adds optional P2P user-agent admission rules using regex/semver and bounded/truncated peer strings. This is operator policy, not consensus; defer until Qaspa explicitly needs peer admission rules and can bound regex/input cost.
+
+The machine ledger now records **287/369 reviewed** (183 source/patch, 104 scope) and **82 NOT_REVIEWED** (15 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. The newly identified UTXO DB compatibility requirement is a hard gate for any future Toccata covenant-field migration; it is not solved by the current PR #20 security/E2E work.
