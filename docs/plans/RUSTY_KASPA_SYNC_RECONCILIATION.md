@@ -1228,3 +1228,37 @@ The Qaspa optional-header converter's `u32 as u16` truncates high bits. Upstream
 
 - 72 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 69 overlap paths remain `NOT_REVIEWED`.
+
+
+## 51. Fifteenth bounded upstream review batch: unknown scripts, SMT progress and transaction-v1 migration
+
+Eight additional upstream commits were inspected and assigned ledger dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `4e8f3135` — unknown script versions | Makes unknown script versions explicitly accepted without executing the script or applying the final stack condition | Port the explicit AcceptedUnknownVersion result; Qaspa currently returns early from inner execution but still applies final stack validation. Add regression test with unknown-version OP_FALSE/empty stack |
+| `895766fd` — SMT sync event | Adds SMT import start/progress parsing and CLI/WASM sync event | Adapt to Qaspa node log contract and test start/progress/malformed counts/old-node behavior |
+| `9fdbaf1b` — covenant field in optional output | Fixes RPC conversion dropping the optional covenant binding | Add when Qaspa adopts covenant RPC model; test both conversion directions and all transports |
+| `a9451167` — rename tx.mass to storage_mass | Renames consensus/client mass field and updates hashing, serialization, wallet and fee surfaces | Preserve Qaspa v0 mass semantics; introduce storage_mass only with versioned tx-v1/compute-budget activation and complete vectors |
+| `c26d517a` — rename input.mass to ComputeCommit | Renames input mass type and changes consensus/client/wallet/PSKT/sighash paths | Defer with tx-v1 protocol package; preserve v0 sigop wire layout and add v1 compute-budget vectors |
+| `9bd6581b` — require storage_mass in RPC JSON | Requires storage_mass, keeps deprecated mass alias and rejects conflicting values | Adapt Qaspa decoder version-aware; missing storage commitment must not silently become zero for v1, while v0 legacy clients remain compatible |
+| `b8deb638` — mainnet Toccata activation | Sets upstream mainnet activation value | Skip upstream network-specific value; Qaspa activation must be independently owner-approved |
+| `4e9252fb` — SMT prune scanner | Adds an offline RocksDB pruning diagnostic with archival/stability checks | Optional offline tool only; run after clean shutdown for authoritative results because live concurrent read-only RocksDB opens are documented as undefined and custom WAL paths are unsupported |
+
+### Unknown script-version acceptance is a consensus rule
+
+At the Qaspa baseline, `execute_inner` returns success immediately when the UTXO script version exceeds the known maximum, but `execute()` then still calls `check_error_condition(true)`. The upstream patch distinguishes `Executed` from `AcceptedUnknownVersion` and skips final stack validation for the latter. This matters because the script body is intentionally not executed; requiring its stack to evaluate true can reject an otherwise forward-compatible unknown script version. Port the semantic distinction without changing the maximum version or activation schedule, and test unknown-version OP_FALSE, empty and arbitrary scripts against the expected acceptance behavior.
+
+### Transaction mass rename must be versioned end-to-end
+
+The upstream rename touches consensus transaction fields, txid hashing, JSON/Serde, protobuf conversion, wallet mass/fee calculation and PSKT. It is not a field-name cleanup. Qaspa must keep:
+- v0 legacy `mass` semantics and historical transaction hash vectors;
+- v1 `storage_mass` commitment semantics;
+- input `ComputeCommit` variant and sighash binding;
+- required v1 storage commitment validation, while retaining a deprecated v0 JSON alias only where explicitly supported.
+
+### Updated commit ledger progress
+
+- 97 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 272 rows remain unreviewed.
+- The 72/141 overlap count is unchanged; this batch adds commit-patch review and two clarifications to already reviewed overlap paths.
