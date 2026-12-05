@@ -15,7 +15,7 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
     git fetch --no-tags upstream master
 
     python3 scripts/upstream-sync/refresh_inventory.py \
-      --base 3be6630fea6eccc87f9bd3341f498c777317cc72 \
+      --base 3be6630fea6eccc87c906b632f3cd1ec2152907a \
       --upstream 68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1 \
       --qaspa 66aef64f3830a4b5bdc5431bdf27c54f59c43fca \
       --ledger docs/plans/sync-inventory/commit-review-ledger.tsv \
