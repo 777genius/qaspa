@@ -6595,7 +6595,7 @@ The first implementation trial is [PR #23 — spin 0.9.9 + hashes package archiv
 - `91888a4a25ddeb941124ceaa05d7357fe72fe3d5`: spin 0.9.8 → 0.9.9;
 - `24854ef83998a6da29f4012fb6d2a8e225685702`: include `src/**/*.asm` so the Windows MSVC Keccak assembly source is present in the published `kaspa-hashes` crate.
 
-The slice deliberately excludes upstream release version metadata, Toccata activation/mempool mass policy, and unrelated packaging changes. It is isolated from consensus/network identity and does not alter ML-DSA or wallet behavior. Acceptance requires exact-HEAD Linux and Windows package checks plus the root Rust workflow; queued checks are not PASS. PR #23 remains Draft until those checks complete and the package contents/build are verified.
+The slice deliberately excludes upstream release version metadata, Toccata activation/mempool mass policy, and unrelated packaging changes. It is isolated from consensus/network identity and does not alter ML-DSA or wallet behavior. Acceptance requires exact-HEAD Linux and Windows package checks plus the root Rust workflow; queued checks are not PASS. PR #23 remains Draft until the corrected Linux and Windows package checks, Cargo archive verification, and root Rust checks complete on the final exact HEAD. The initial Windows package-list failure and workflow assertion correction are recorded in reconciliation addendum §26.
 
 
 ### Repeatable inventory refresh and review preservation
