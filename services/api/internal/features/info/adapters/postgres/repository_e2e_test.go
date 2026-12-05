@@ -9,6 +9,10 @@ import (
 )
 
 func TestNetworkInfo_E2E(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires Docker/Testcontainers; run with make test-e2e")
+	}
+
 	testDB := testutil.NewTestDB(t)
 	repository := NewRepository(sqlcdb.New(testDB.Pool), "qaspa-devnet")
 
