@@ -290,7 +290,7 @@ The following subjective ranges cover incremental service/release work, handwrit
 | Product fixtures, release/recovery harness and manifests | 400–900 | 7 | 9 | 5 |
 | **Phase-specific envelope** | **1,450–3,250** | **8** | **9** | **5** |
 
-The service owner closes P3-01–P3-05; the release/operator owner assembles P3-06–P3-08; the service owner drives P3-09 with wallet support, consuming P4-07's evidence. These are responsibility labels, not new teams/services. Exact infrastructure cost, initial physical device, deployment date and security-review capacity are not derived from this LOC estimate.
+The service owner closes P3-01–P3-05; the release/operator owner assembles P3-06–P3-08; the service owner drives P3-09 with wallet support and contributes its service-side evidence to P4-07's compatibility result. These are responsibility labels, not new teams/services. Exact infrastructure cost, initial physical device, deployment date and security-review capacity are not derived from this LOC estimate.
 
 This review deepens existing correctness/recovery work inside the same estimate; it does not add separately billable implementations of shared fixtures, API contracts or PR #20 code. Re-estimate after the first live backfill/reorg slice shows the actual reuse and missing data. Source rechecks, documents and more precise acceptance steps are not runtime-completion credit.
 

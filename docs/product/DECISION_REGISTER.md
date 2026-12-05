@@ -18,7 +18,7 @@ Do not send the same alternatives back to the owner as unresolved. Engineers res
 
 ## 1a. Decision-to-package map
 
-Phase files and task briefs cite packages, not D-items. Use this map to find which D-items a package must close. Owner lanes follow [Team execution](TEAM_EXECUTION.md); "needed by" is the latest point before dependent work is blocked.
+Phase files and task briefs cite packages, not D-items. Use this map to find which D-items a package defines or qualifies. Owner lanes follow [Team execution](TEAM_EXECUTION.md). Candidate definitions unblock implementation; runtime/review evidence closes qualification at the applicable release, as specified below. A package does not wait for its own implementation evidence before starting. P4 extensions are later A work and do not gate B.
 
 | D-item | Closing packages | Owner lane | Needed by |
 |---|---|---|---|
@@ -30,17 +30,17 @@ Phase files and task briefs cite packages, not D-items. Use this map to find whi
 | D06 | P0-10, P1-03, P2-04, P0-15 | C formulas, N measurements | Formulas at E0; values at final G0 |
 | D07 | P0-03, P2-02, P2-03, P2-07 | N with product owner | Parameters before G1 genesis |
 | D08 | P0-11, P1-04, P1-05 | W | Before P1-04 implementation |
-| D09 | P0-11, P1-04, P1-06, P4-02, P4-05 | W | Before any receive/change/reward key is exposed |
-| D10 | P1-06, P2-08, P3-02, P4-04 | W, N, S | Before G4/G7 |
+| D09 | B: P0-11, P1-04, P1-06; later A: P4-02, P4-05 | W | B coverage/allocation contract before receive/change/reward-key exposure; B restore qualification at G4. A extensions before G6 |
+| D10 | B: P1-06, P2-08, P3-02; later A: P4-04 | W, N, S | B recovery contract before G4/G7; A receipt-history extension before G6 |
 | D11 | P0-12, P3-01, P3-03 | S | Before P3-01 freeze |
 | D12 | P3-02, P3-04 | S | Before G8 |
-| D13 | P0-02, P3-06, P3-07, P3-08 | S (release) with product owner | Before G9 |
+| D13 | P0-02, P3-06, P3-07, P3-08 | S (release) with product owner | Candidate profile/targets at E0; final release qualification and public-launch decision before G9 |
 | D14 | P4-01, P4-03 | W | Before P4 implementation |
 | D15 | P4-02, P4-04, P4-05, P4-06 | W with privacy reviewer | Before G6 |
-| D16 | P2-09, P4-07 | Integration | After B release; closes G6 |
-| D17 | P1-05, P3-01, P3-08 | N with product owner | Before final G0 |
-| D18 | P0-10, P1-03, P1-05, P2-04 | C formulas, N measurements, product owner target | Target before E0; values at final G0 |
-| D19 | P0-07, P0-14 | C | Identifiers at E0; procedure at final G0 |
+| D16 | P2-09 preserves B artifacts; P4-07 proves later A compatibility | Integration | Preserve the qualified B fixture before publication; actual released-B compatibility proof after B release closes G6 |
+| D17 | P1-05, P3-01, P3-08 | N with product owner | Policy before final G0; display/publication at B11/B16 |
+| D18 | P0-10, P1-03, P1-05, P2-04 | C formulas, N measurements, product owner target | Target before E0; measured release values at final G0 |
+| D19 | P0-07, P0-14 | C | Allocation rules at E0; future-upgrade procedure at final G0 |
 
 ## 2. What closes a decision
 
@@ -161,7 +161,7 @@ Wallet preflight, node admission and miner selection must agree. Explain an over
 
 **Responsible:** Product owner decides the values; N lane implements and simulates them. **Timing:** Before G1 genesis construction (P2-02). Until then G1, G5 supply recomputation and G9 supply audit cannot close.
 
-**Current code is inherited, not chosen.** On pinned master, `MAINNET_PARAMS` in `consensus/core/src/config/params.rs` still carries Kaspa's DNS seeders, 10 BPS and Kaspa's subsidy schedule; its `deflationary_phase_daa_score` comment subtracts the three days Kaspa's own network was down after its launch. Every value must be replaced by a recorded decision, not carried over.
+**Inherited defaults are a source snapshot, not a launch choice.** The [pinned mainnet parameters](https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/config/params.rs) name Kaspa's DNS seeders and retain its subsidy-transition calculation, including its historical three-day outage adjustment. They contain a post-Crescendo 10 BPS setting, a pre-Crescendo 1,000 ms target and an inherited activation score; the 10 BPS field alone does not define a fresh chain's rate from genesis. Explicitly adopt or replace the seeders, block-rate/activation history and monetary parameters for Qaspa's independent genesis. A value may be retained after recorded review; copying it without that decision is not closure.
 
 **Direction:** Fresh independent genesis, published emission/DAA parameters and open participation, using the existing PoW direction.
 
@@ -297,39 +297,48 @@ Only an actual schema change triggers a safe local migration. Original backups/d
 
 ### D17 — PoW security and confirmation policy
 
-**Problem:** Qaspa reuses kHeavyHash. A small share of the existing Kaspa ASIC fleet can exceed the whole early Qaspa hashrate and reorganize its history or double-spend. Post-quantum spending authorization does not protect against that. OPEN_DECISIONS §17 treats this only as a fair-launch question, and no package sets a confirmation depth.
+**Problem:** Qaspa's accepted kHeavyHash direction permits compatible external ASIC miners to participate. If early Qaspa hashrate is small relative to that available fleet, an external participant could dominate it and reorganize accepted history. This is a conditional threat model, not a measured hashrate forecast. Post-quantum spending authorization does not protect against reorganization.
 
-**Owner decision needed:** accept the risk with a published confirmation policy (the default under §17 option A), or approve work on a mitigation such as a different PoW, merge-mining or checkpointing. Each mitigation changes consensus and needs its own scope.
+**Direction and owner boundary:** keep the accepted open-participation/PoW direction. Before launch the product owner and N lane record the honest/attacker hashrate assumptions, their uncertainty and the resulting confirmation guidance. A confirmation count cannot guarantee safety while an adversary can sustain dominant effective hashrate; the policy must state this limit rather than label a finite depth safe under every assumption. A different PoW, merge-mining or checkpointing would require a separately approved consensus/trust-model change and is not added to B by this decision.
 
-**Responsible:** Product owner with N lane. **Timing:** Before final G0.
+**Responsible:** Product owner with N lane. **Timing:** Policy assumptions and presentation contract before final G0; implemented display and publication qualify with B11/B16 before B release.
 
-**Closure:** a published confirmation depth (or time) for wallets, explorer and exchanges, derived from a stated attacker-hashrate assumption; the explorer and wallet show confirmation state against it (P3-01, P1-05); the G9 publication of PoW concentration risk includes the assumption and its consequence. R19.
+**Closure:** a published confirmation depth or time together with its assumptions and limits; the existing wallet/explorer transaction state shows confirmations without promising deterministic finality (P1-05, P3-01); reorganization handling preserves honest pending/accepted/reversed state. G9 publishes external-hashrate concentration risk and an explicit boundary for withholding payment acceptance/credit or requiring a new risk decision when the stated assumptions are no longer credible. This is an operating policy, not a claim that software can observe every hidden miner or prevent dominant-hashrate reorganization. R19.
 
 ### D18 — PQ throughput, bandwidth and reward consolidation budget
 
-**Problem:** one ML-DSA-44 input costs about 3.7 KB, roughly 55 times a Schnorr input. Measured on pinned master, before the selected baseline is applied:
+**Problem:** the historical [compact ML-DSA-44 candidate](https://github.com/qaspa-org/qaspa/blob/3696ea1683149d370ec1a84a90e84235a77f0592/docs/plans/PQ_STEALTH_RECEIVE_V1.md) has about 3,739 authorization bytes per spent input, including the public key, signature and framing. This is not the entire transaction or a measured CPU cost. The compact output and final signing format still require D01–D06 qualification.
 
-- standard transaction transient mass is `size × 4` against a 100,000 limit, so a standard transaction is at most about 25 KB, which fits about 6 PQ inputs with change;
-- `max_block_mass` is already raised to 2,000,000, so a block carries about 500 KB of transactions, roughly 125–130 one-input payments;
-- at the inherited 10 BPS, full blocks are about 5 MB/s, about 430 GB/day before pruning.
+**Source-derived illustration, not a benchmark or current relay result.** For an empty-payload native transaction with the historical 3,739-byte unlocking-script candidate and two 37-byte outputs, the [pinned deterministic size meter](https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/mass/mod.rs) gives `S(n, 2) = 94 + n × (52 + 3,739) + 2 × (18 + 37)`. That meter explicitly need not equal serialized transport bytes.
 
-Miners receive many small reward outputs in a BlockDAG, and each costs about 3.7 KB to spend. With about 6 inputs per transaction and no supported multi-step flow (P1-05), a miner cannot consolidate many rewards in one send.
+| Conditional calculation using the pinned constants | What it establishes |
+|---|---|
+| One input and two outputs: `S = 3,995`; transient mass `4 × S = 15,980` | A modeled resource charge for this exact candidate shape |
+| Six inputs/two outputs: transient mass 91,800; seven: 106,964, against the 100,000 standard-transaction limit | Six inputs fit this dimension alone; other admission/resource rules still apply |
+| A 2,000,000 block-mass budget divided by 4 gives 500,000 size-meter units; `floor(2,000,000 / 15,980) = 125` | A transient-only upper bound for identical one-input payments before reserving other block work; not measured block capacity |
+| Sustaining that modeled budget at an assumed 10 BPS gives 5,000,000 size-meter units/s, or 432 billion/day | A workload assumption for measurement; not 5 MB/s of actual network traffic or 432 GB/day of retained disk |
 
-**Owner decision needed:** target sustained throughput and the node hardware/bandwidth profile it implies; whether the 10 BPS block rate stays (D07).
+The inputs come from the [transient factor](https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/constants.rs), [parameter snapshot](https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/consensus/core/src/config/params.rs) and [standardness checks](https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/mining/src/mempool/check_transaction_standard.rs). That source also applies separate compute/storage conditions, script-class checks and a per-input signature-script bound that the proposed compact witness does not yet satisfy. Therefore it does not currently qualify this candidate as an ordinary relayed payment. Actual wire framing, peer propagation, verification work, reward transactions, database/index overhead and retention must be measured separately under the selected profile. Do not infer a TPS or verification-time ratio from signature length.
 
-**Responsible:** C lane formulas, N lane measurements, product owner for the target. **Timing:** Target before the E0 candidate; values at final G0.
+**Reward-spending scope:** P1-05 already includes ordinary multiple-input payments; excluding an automatic intermediate-transaction flow does not exclude combining a bounded set of mature rewards in one ordinary spend. First qualify that existing path, including explicit self-payments to covered destinations where supported. A sequence of separately authorized spends using confirmed outputs may meet the agreed operating profile without a new automatic engine. Requests beyond the supported shape must fail before the first broadcast with a useful limit/cost explanation. An explicitly included existing multi-step flow, or a changed reward granularity, is a separately justified choice under P1-05/D07, not an automatic prerequisite created here.
 
-**Closure:** recomputed on the selected baseline (PR #18 may change mass rules); a published capacity figure; a supported consolidation path for reward outputs (an explicitly included multi-step flow under the P1-05 rules, or a larger reward granularity decided in D07); the orphan/unconfirmed-chain admission order checked so a 3.7 KB witness is not rejected by a generic size bound before its class is known (OPEN_DECISIONS §14). R05, R20.
+**Owner decision needed:** target sustained workload and node hardware/bandwidth profile, plus the block-rate/activation choice in D07. The target guides measurement; it does not turn the illustrative limits into frozen parameters.
+
+**Responsible:** C lane formulas, N lane measurements, product owner for the target. **Timing:** Target before the E0 candidate; candidate implementation is measured and release values close at final G0.
+
+**Closure:** recompute the supported shapes on D01's exact source/fork/activation configuration; PR #18 is an intake plan, not itself an activated mass-rule change. Publish measured capacity and resource use for the declared workload, including actual transport bytes and retained-disk assumptions. Demonstrate bounded multi-input reward spends and reject unsupported oversized requests before submission (B05/B06/B09/B15). Check the orphan/unconfirmed admission order so an approved witness reaches the applicable class-aware limits; do not globally relax bounds to obtain a green result. If ordinary B spending cannot meet the agreed reward workload, resolve that concrete gap before qualification instead of silently adding automatic consolidation or changing rewards. R05, R20.
 
 ### D19 — PQ suite versioning and future migration path
 
-**Problem:** G0 and OPEN_DECISIONS §19 item 7 require an upgrade/activation rule, but Phase 0 §8.3 excludes an activation framework and unknown script versions are rejected at consensus. A later move to ML-DSA-65 or a response to a break of ML-DSA-44 or the commitment hash would then be an unplanned hard fork. Reused payout addresses expose public keys and cannot migrate ahead of a break.
+**Problem:** B freezes one reviewed authorization/commitment suite and rejects unsupported semantics. A later suite change consequently needs a separately designed protocol upgrade. This is compatible with Phase 0's exclusion of a generic activation framework and with first A remaining a wallet/service update over the exact released B contract.
 
-**Decision:** do not build an activation framework in B. Do reserve the next suite/version identifiers in P0-07, write the migration procedure (new output version activated by a future consensus upgrade, user funds moved by ordinary spends) in the protocol specification, and state the reused-address exposure in the claim boundaries.
+**Decision:** do not build an activation framework in B. P0-07 records the identifier allocation/reservation rules and preserves rejection of unsupported or reserved encodings; it does not prematurely assign a particular future algorithm or promise that a new ScriptPublicKey version is the required mechanism. P0-14 records the future change procedure: independent review, explicit activation/compatibility rules, preserved public-chain identity/history and a wallet recovery/migration plan. The exact new suite, address/opcode/output representation and activation are selected in that future scope.
 
-**Responsible:** C lane. **Timing:** E0 candidate (identifier reservation); final G0 (written procedure).
+Migration by ordinary spends to a newly supported destination is possible while the old authorization remains trustworthy and the owner retains its keys. Repeated receipts alone do not expose a compact key-hash destination's public key; spending reveals it, and reuse then associates that exposed key with remaining or later payments. Exposure does not prevent a planned migration before a break. After the old authorization or commitment security is compromised, this plan cannot promise exclusive owner-controlled migration or protection of every old output.
 
-**Closure:** reserved identifiers in the corpus; a short migration section in `PQ_PAYMENT_V1.md`; claim text reviewed.
+**Responsible:** C lane. **Timing:** Allocation/reserved-value behavior at the E0 candidate; written future-upgrade boundary at final G0.
+
+**Closure:** unsupported/reserved-encoding rejection fixtures in the existing corpus; a short migration section in `PQ_PAYMENT_V1.md`; reviewed claims distinguishing pre-compromise migration from recovery after a break. First A does not depend on implementing or activating a second suite.
 
 ## 5. Items explicitly outside this freeze
 

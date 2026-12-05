@@ -105,6 +105,8 @@ The B release runs the B-relevant portions; invoice-only variations remain A req
 4. Reconcile the original transaction/outpoints under the current trusted view. If rebroadcast is appropriate, send the original bytes only; evaluate current eligibility again.
 5. Assert no automatic new payment, fee bump, input set or change key. Display unknown/conflicted/pending state until available evidence supports another state.
 
+Retry/reconfirm the retained request and require its original operation/bytes. Separately confirm a genuinely new intent using other eligible unreserved inputs; the pending original must not globally disable independent payments, and its uncertainty remains visible. No on-chain abandon or replacement mechanism is required by this case. Reorgs reopen the affected current-view reconciliation.
+
 If the selected profile supports generator intermediate transactions, repeat the cut at an individual step with an earlier step already accepted. Persist and reconcile the original bytes/identity and input/change associations per step; preserve accepted dependencies and report partial completion/fees. Do not restart the whole operation as a fresh sequence. An excluded intermediate flow instead proves refusal before its first broadcast; this case does not add that feature to B.
 
 **Oracle:** one stored logical operation with exact original bytes for every included transaction step; canonical accounting at each view; retained ownership and reservations under their documented release rules. A remote not-found response alone does not establish nonpropagation. No claim of irreversible finality follows from one acknowledgement or a temporary accepted state.
@@ -133,7 +135,7 @@ If the selected profile supports generator intermediate transactions, repeat the
 ### CF-06 — Concurrent request, changed terms and uncertain publication
 
 1. Use a durably allocated current-scope request handle retained by the client through its existing flow. Submit two identical issuance calls with it while a third call reuses it with changed terms. Losing the handle itself is a separate recovery case; automatic repetition of a new-operation call cannot substitute for retry.
-2. Interrupt after the durable key/request/canonical-byte commit but before a confirmed outward return. Reopen with the intact journal.
+2. Interrupt after the durable key/request/canonical-byte commit but before a confirmed outward return. Reopen with the intact journal and preserved durable retry scope, while the in-memory open-session fence is renewed.
 3. Identical retries read the same committed result; changed terms conflict. No caller allocates another destination simply because its response was lost.
 4. Cancel/archive the committed request, then deliver a real late payment to its destination. Retain the key, original bytes and accounting; administrative status does not invalidate chain funds.
 5. Repeat from a stale backup that lacks the journal. The old handle returns unavailable/superseded and allocates nothing. A deliberately new request uses a new current scope and fresh covered destination.
@@ -230,8 +232,10 @@ If the selected profile supports generator intermediate transactions, repeat the
 1. Export a verified encrypted backup, then change the live wallet password and interrupt a replacement export.
 2. Prove the live committed wallet reopens under its supported current credentials without changing key identities. An interrupted transition preserves the documented recovery path.
 3. Restore the older artifact using the credentials that actually encrypted it. A password change to the live file does not re-encrypt remote copies or revoke private keys contained in them.
-4. Verify a replacement export and its actual key/journal coverage before describing that artifact as updated. Preserve appropriate recoverability while identifying obsolete sensitive copies to the user.
+4. Verify a replacement export and its actual key/journal coverage before describing that artifact as updated. Interrupt before the required independent-copy acknowledgement and durable coverage receipt; the old qualified covering copy must remain usable. Retire it only after the replacement satisfies the declared custody and coverage policy.
 5. Never claim all old copies have been erased or invalidated. Key-compromise response/coin movement is a distinct explicit operation, not an automatic consequence of password change or A enablement.
+6. Include one test key in both an older artifact and a verified new-credential artifact, then mark the older artifact potentially compromised. The same key remains retired from new allocation despite its new coverage; preserve existing keys/funds and use only independently generated unaffected keys with verified coverage for new destinations.
+7. Restore a cumulative artifact and compare its exact captured key set. A later key or operation absent from that generation remains outside its recovery claim; unavailable required credentials are reported without a successful-recovery claim.
 
 **Oracle:** artifact-specific encryption/coverage and unchanged key ownership. Backup availability, encryption-key knowledge and absence of unauthorized copies are separate assumptions; no new cloud revocation service is part of this plan.
 
@@ -298,4 +302,4 @@ Map each case to its listed B/A IDs and changed code boundary. Record the exact 
 
 Run a focused case after its owning boundary changes, then the affected integrated join. Reuse the same public fixture ledger across wallet/node/services. Repeated green runs without a changed input or diagnosed intermittent condition add no new scope evidence. A deliberate outage test passing its safe-state assertions does not authorize omitting ordinary healthy-path qualification.
 
-Required closure is bounded: these are assertions inside the existing B07/B08/B11/B14 and A02–A10 cases, not separate release gates. A release-applicable case without real evidence leaves its owning B/A case incomplete. A reviewer can request another composed case for a concrete uncovered interaction, but no exhaustive Cartesian product of every failure/platform/configuration is required.
+Required closure is bounded: these are assertions inside the existing B/A cases mapped in the case index above, not separate release gates. A release-applicable case without real evidence leaves its mapped owning B/A cases incomplete. A reviewer can request another composed case for a concrete uncovered interaction, but no exhaustive Cartesian product of every failure/platform/configuration is required.

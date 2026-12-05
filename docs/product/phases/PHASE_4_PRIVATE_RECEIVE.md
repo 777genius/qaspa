@@ -66,8 +66,8 @@ The parser consumes untrusted local text and produces a validated request with e
 
 **Deliver:** one committed mapping from a local retry handle and canonical issuance intent to a covered key and immutable invoice bytes. The journal uses P1's wallet writer and commit, not a separate service or reservation database.
 
-1. Validate the issuance intent first: selected chain/contract, requested amount, expiry and selected metadata. Bind a stable local retry handle to that canonical intent. An existing handle with different terms returns a conflict; it cannot overwrite a customer's invoice or silently generate a replacement.
-2. Under the shared P1 writer, check for a prior result, reserve one available covered key, construct the complete canonical invoice, and commit the reservation, intent, exact bytes and watched-key association together. Only a successful durable commit permits returning text, displaying a QR code, copying to the clipboard or an API response. Retries return the same committed bytes for that handle without reallocating a key.
+1. Validate the issuance intent first: selected chain/contract, requested amount, expiry and selected metadata. Only the explicit new-request path durably allocates a wallet-issued current-scope handle and its canonical intent record under [the shared retry contract](../details/WALLET_RECOVERY.md#52-scoped-handles-without-eternal-retry-logs). An existing handle with different terms conflicts; an unknown, retired or unavailable old-scope handle fails without creating an operation.
+2. Under the shared P1 writer, load that known operation and return any prior committed result. Otherwise complete its existing draft once: reserve one available covered key, construct the complete canonical invoice, and commit the reservation, intent, exact bytes and watched-key association together. Only a successful durable commit permits returning text, displaying a QR code, copying to the clipboard or an API response. Retries return the same committed bytes for that handle without reallocating a key.
 3. Treat every committed invoice as possibly disclosed, including a crash before the caller saw its result. No delivery-acknowledgement protocol is needed to make this safe. Retain its destination permanently for that request; cancellation, expiry, failed export and absence of chain activity cannot return it to fresh inventory.
 4. Keep issuance state separate from observed payments. A single invoice can receive multiple valid UTXOs; expiry and “used” labels cannot delete keys or prevent discovery. Re-exporting an existing invoice returns its original bytes and current local status, not a silently extended expiry or changed amount.
 5. Store invoice-to-key ownership, retry intent and sensitive labels inside authenticated encryption. The public destination is allowed to leave the wallet; secrets and internal owner identifiers are not. Editing the business request after commitment creates a separately confirmed new request with a new destination; retain and watch the old one.
@@ -79,7 +79,7 @@ Use the smallest local journal scope needed for safe retries. A restored/stale j
 
 | Ordered transition | Input and durable result | Outward behavior |
 |---|---|---|
-| Draft → validated intent | Canonical terms and current local retry handle; no allocation yet | Validation failure reveals no new destination. |
+| Draft → validated intent | Canonical terms and durably allocated current-scope operation handle; no key allocation yet | Validation failure reveals no new destination. |
 | Validated → committed | One P1 wallet commit binds covered key, request/intent, immutable invoice bytes and retained watch association | Only now may the invoice leave the wallet. Concurrent same-handle calls resolve to this one result. |
 | Committed → returned or return uncertain | The same committed bytes remain authoritative regardless of whether the caller received them | Retry/re-export reads the original result. Do not infer non-disclosure from a lost acknowledgement. |
 | Committed → locally cancelled/expired/archived | Status metadata changes; key/request association and original bytes remain | Report status before re-export. Never auto-renew, auto-publish a cancelled invoice or recycle its destination. |
@@ -87,7 +87,7 @@ Use the smallest local journal scope needed for safe retries. A restored/stale j
 
 | Failure, cancellation or retry | Required result |
 |---|---|
-| Crash before the atomic invoice commit | No invoice bytes have been returned. Retry may commit the request once; any already committed shared reservation remains bound to that operation. |
+| Crash before the atomic invoice commit | No invoice bytes have been returned. Retry of a known durable draft may complete that operation once; an unknown handle allocates nothing. Any already committed shared reservation remains bound to its operation. |
 | Crash after commit but before/during return | Original bytes and key survive; same-handle retry returns them with current status, not a new invoice. |
 | Same handle and same intent arrive concurrently | One durable invoice and one destination; both responses refer to the same result. |
 | Same handle has changed amount, expiry, label or chain | Explicit conflict; caller must deliberately create a new request. No overwrite or silent reuse. |
@@ -122,7 +122,7 @@ Use the smallest local journal scope needed for safe retries. A restored/stale j
 **Deliver:** an outpoint-based payment view with explicit scan completeness and invoice status derived from observations, not an irreversible `paid` flag.
 
 1. Match outputs against all retained invoice destinations using the existing B class. No ML-KEM payload, ECDH scan key, view tag or new on-chain invoice field is needed. The durable key/watch association precedes export; online subscription and subsequent snapshot/reconciliation must cover any interval before notifications are ready. Offline issuance does not imply immediate online payment detection.
-2. Track actual payments by outpoint and node acceptance state. One invoice may be unpaid, partially paid, overpaid or reused; all owned outputs remain discoverable and spendable under normal B eligibility rules. Deduplicate notifications about one outpoint, but count two distinct payment outpoints even when their amounts match.
+2. Track actual payments by outpoint and node acceptance state. One invoice may be unpaid, partially paid, overpaid or reused; all owned outputs remain discoverable and spendable under normal B eligibility rules. Deduplicate notifications about one outpoint, but count two distinct payment outpoints even when their amounts match. If surviving invoice records assign one destination to distinct requests, report that association conflict: wallet funds still count each accepted outpoint once, while business attribution remains unresolved instead of automatically satisfying both requests. Missing earlier records cannot be detected from chain data alone.
 3. Mark reuse as a privacy downgrade, retain history and issue a new destination for a new request. Do not enforce a global spent-key registry or refuse valid late/repeated funds.
 4. Treat expiry as an annotation. An expired unpaid invoice remains watched because someone can still pay it.
 5. Reorg/reconnect reverses payment observations as needed, without recycling a possibly disclosed destination or deleting its key.
@@ -181,7 +181,7 @@ Perform recovery in this order: validate the backup and chain interpretation →
 
 **Acceptance:** transaction bytes and public chain/RPC/explorer requests contain no new persistent owner/invoice field; legitimate private wallet metadata stays inside its authenticated local boundary. Tests cover fresh change, multi-input linkage disclosure and RPC behavior. Independent review evaluates the actual claim rather than inferring privacy from random-looking destinations.
 
-**Remote-scanning disclosure (P4-06):** discovery queries the full watch set, which never shrinks. Disclose before enabling invoices that a remote RPC operator can link every invoice of the wallet. Measure the scan cost of a large retained watch set (R07).
+**Remote-scanning disclosure (P4-06):** recovery/discovery retains covered keys, including unpaid or retired invoice keys. Disclose before enabling invoices that an RPC operator can associate destinations observed in the same watch-set query or correlated wallet session; this includes retained invoice destinations but need not reveal which keys are invoices, their private contents or real-world ownership. A trusted own node changes that operator assumption, not the public graph or network-privacy limits. Measure scanning cost for a large retained watch set without dropping keys to improve the result (R07).
 
 ### P4-07 — Prove A against unchanged B binaries
 
@@ -197,7 +197,7 @@ Perform recovery in this order: validate the backup and chain interpretation →
 4. Spend old B UTXOs, issue/pay/discover an A invoice and spend its output through the same B nodes and core services. Verify identical consensus/relay policy, script class, fees and accepted-state indexing; matching database schemas alone are not binary compatibility evidence.
 5. Restore a B backup with A software and spend B funds; restore an updated A backup and spend A funds. Include the stale-batch restore test from P4-05.
 6. Repeat restart, reconnect, controlled reorg, duplicate/late payments, backup failure, issuance retry and migration interruption. Include lost issuance response, changed-intent retry, publication followed by cancellation, background allocation races and a send timeout whose retry preserves P1's original bytes.
-7. Requalify affected G2–G4/G7–G9 plus G6, preserving B reward maturity and ordinary payments. G5 (physical ASIC) is requalified only if a mining/bridge component changed, which a wallet-only first A must not require.
+7. Requalify affected G2–G5/G7–G9 plus G6, including B reward maturity and spending through the updated wallet. Reuse the physical-ASIC work-production evidence when its mining/bridge binaries, interfaces and configuration are unchanged; repeat the affected reward-spend assertions when wallet/signing inputs change. A wallet-only first A must not require a mining/bridge update.
 8. If released B nodes reject intended A transactions or require policy exceptions, this phase fails compatibility. Fix wallet behavior or re-plan a separate future protocol change; do not quietly update test nodes to obtain PASS.
 
 **Acceptance:** exact-SHA evidence proves old/new flows with unchanged B node/core-service binaries and normal policy. A new-genesis demo, VM result or run with every component updated is insufficient.

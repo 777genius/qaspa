@@ -198,7 +198,7 @@ Retaining a historical legacy bound does not enable that monetary class in publi
 | B — Slow-start emission / difficulty schedule | Use a consensus-reviewed ramp while preserving open participation | 8 | 7 | 8 | 250–700 |
 | C — Permissioned/whitelisted initial miners | Restrict initial block production to a known set of operators | 6 | 7 | 8 | 300–900 plus governance |
 
-**Security consequence (added by the planning review):** with the existing kHeavyHash fleet, an external miner can also reorganize early history, not only take a large issuance share. Option A therefore needs a published confirmation policy; see [D17](DECISION_REGISTER.md#d17--pow-security-and-confirmation-policy) and R19.
+**Security consequence (added by the planning review):** compatible external kHeavyHash miners can reorganize early history if their effective hashrate dominates the young network. The accepted option A therefore needs a published confirmation policy with explicit hashrate assumptions and limits; no finite depth is a guarantee against sustained dominant hashrate. This records the risk of the accepted PoW direction and does not add a consensus mitigation to B. See [D17](DECISION_REGISTER.md#d17--pow-security-and-confirmation-policy) and R19.
 
 **Recommendation: A as the default product principle, with B considered only if a quantitative simulation shows a clear benefit and the owner approves a consensus change.** A public fair launch does not guarantee decentralized hashrate or prevent a large external miner from participating. Do not claim that a slow start can reliably exclude large miners; it changes issuance/difficulty incentives, not identity. C changes the trust model and should not be smuggled into a PoW launch.
 
@@ -235,7 +235,7 @@ The owner has accepted the engineering direction; the remaining work is to speci
 **Owner decisions still open before genesis** (engineering cannot close these alone):
 
 - [D07](DECISION_REGISTER.md#d07--monetary-parameters-and-all-reward-paths): supply, emission schedule, block rate, maturity and launch difficulty. Current code carries Kaspa's values.
-- [D17](DECISION_REGISTER.md#d17--pow-security-and-confirmation-policy): accept kHeavyHash reorg risk with a published confirmation policy, or scope a mitigation.
+- [D17](DECISION_REGISTER.md#d17--pow-security-and-confirmation-policy): record the accepted kHeavyHash direction's launch-risk assumptions, confirmation guidance and limits; any change of PoW/trust model needs separate approval.
 - [D18](DECISION_REGISTER.md#d18--pq-throughput-bandwidth-and-reward-consolidation-budget): target throughput and node hardware/bandwidth profile for ~3.7 KB PQ inputs.
 
 ### Before Stage A enablement

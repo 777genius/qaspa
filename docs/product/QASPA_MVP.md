@@ -124,8 +124,8 @@ Required claim boundaries:
 - A 37-byte proposed output and a roughly 3,739-byte unlocking script are design-specific measurements, not proof that current policy accepts the transaction.
 - A chain label, HRP or `NETWORK_NAME` string alone is not cryptographic network identity.
 - PQ spending authorization does not protect against reorganization by external kHeavyHash hashrate. Confirmation guidance follows D17.
-- A reused address (for example a static miner payout address) exposes its public key after the first spend. Moving to a future suite requires spending to a new-suite output (D19).
-- A Stage A invoice output is on-chain identical to a fresh B address. A's gain is in private delivery and wallet scanning. A wallet scanning through someone else's node reveals its whole watch set, so all its invoices are linkable by that operator. The claim holds against chain observers only, or for users scanning through their own node.
+- A compact key-hash destination's public key is revealed when an output is spent, not merely when payments are received. Reusing that destination links its remaining and later payments to the exposed key. A planned move to a future supported suite can use ordinary spends while the old authorization is still trustworthy; migration after a cryptographic break is not guaranteed (D19).
+- Stage A uses the same ordinary on-chain output class as fresh B destinations. Its additional discipline is one-time invoice issuance, private delivery and avoiding public owner/invoice metadata; scanning does not itself create privacy. A remote RPC operator can associate the destinations actually queried together or correlated within a wallet session, including retained invoice keys. This does not automatically identify which queried keys are invoices or reveal invoice contents or real-world identity. Using one's own trusted node removes that particular operator exposure but does not hide amounts, spend-time graph links, timing or network metadata.
 
 ## 4. Dependency order and delivery gates
 
