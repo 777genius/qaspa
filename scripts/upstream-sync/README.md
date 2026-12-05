@@ -58,7 +58,7 @@ the migration decision changes.
 - snapshot.json: exact refs and counts
 - upstream-commits.tsv / qaspa-side-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and JSON path list, plus preserved decision, disposition and source evidence
 - upstream-changed-paths.tsv / qaspa-changed-paths.tsv: base/head blob inventory
-- overlap-paths.tsv: both-side path overlap plus prior human review decision
+- overlap-paths.tsv: both-side path overlap plus prior recorded review decision
 - unreviewed-commits.tsv: new/missing decisions
 
 ## Safety rules

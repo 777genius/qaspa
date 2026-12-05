@@ -1,5 +1,7 @@
 # Qaspa / Rusty Kaspa tree inventory
 
+**For implementers and agents:** begin with [START_HERE.md](./START_HERE.md). It explains the decisions, reading order, first packages, preservation requirements and verification rules.
+
 This is a source-tree snapshot manifest for migration planning. It inventories tracked Git blobs, not directories. It does not by itself prove semantic compatibility or safe porting.
 
 - Historical common-base anchor: `3be6630fea6eccc87c906b632f3cd1ec2152907a`

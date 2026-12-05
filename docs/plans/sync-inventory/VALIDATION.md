@@ -1,5 +1,7 @@
 # Migration ledger and bounded synchronization qualification
 
+**Starting implementation:** read [START_HERE.md](./START_HERE.md) for the entry point, decision meanings, package order and execution rules. This qualification record remains the source for audit status and executed evidence.
+
 This record defines the completed audit boundary and the evidence for the first
 implementation trial. The per-revision inventory CI result, tested commit and
 artifact digest are recorded in [PR #18](https://github.com/qaspa-org/qaspa/pull/18).
