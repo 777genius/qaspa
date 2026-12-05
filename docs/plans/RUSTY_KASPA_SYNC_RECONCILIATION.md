@@ -1352,3 +1352,28 @@ This batch completes the transport-layer trace for the RPC changes already revie
 
 - 87 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 54 overlap paths remain `NOT_REVIEWED`.
+
+
+## 56. Fourth Qaspa-history review batch: original ML-DSA integration and stealth hardening
+
+Eight Qaspa-side commits were inspected at patch level and assigned explicit dispositions:
+
+| Qaspa commit | Patch finding | Safe disposition |
+|---|---|---|
+| `b4ab6673` — initial ML-DSA crypto crate | Introduces first `kaspa-mldsa` wrapper using `pqcrypto-dilithium 0.5` and Level2/3/5 API | Preserve history/vectors, not the original dependency as production API; later work moved to RustCrypto `ml-dsa` and added Qaspa signing-domain/zeroization requirements |
+| `a7d4db51` — txscript ML-DSA support | Adds direct ML-DSA address and signature opcode with an early `0xc5` assignment | Historical opcode only; final Qaspa map uses `0xa7`, while upstream Toccata claims `0xc0/0xc4`. Freeze one collision-free versioned opcode map and retain legacy replay vectors |
+| `59dd2db2` — ML-DSA integration tests/element bound | Raises pushed script element bound to 2,500 for ML-DSA public key/signature and adds VM tests | Preserve the per-element 2,500 limit separately from complete 10,000 script limit and legacy stealth scriptSig bound; add exact boundary and DoS tests |
+| `7e95b780` — mass optimization | Changes script-pubkey byte mass 10→2, sigop mass 1,000→800 and max block mass 500,000→2,000,000 | Treat as consensus/economic parameter change; require independent CPU/size benchmarks, min-hardware DoS analysis, fee/dust parity and activation approval |
+| `ae5afa37` — wallet ML-DSA keypair | Adds a manual `Clone` that copies the secret-key byte vector | Do not reintroduce secret-key cloning. PR #20 removes Clone and adds zeroize handling; test no accidental key copies |
+| `aa115cd7` — comprehensive ML-DSA E2E checklist | Adds `crypto/txscript/tests/e2e_comprehensive.rs` and claims ready for deployment | This invokes TxScriptEngine directly; it does not exercise normal wallet signer, mempool, P2P, coinbase maturity, CLI or clean restore. Keep as VM-level coverage, not monetary E2E or release evidence |
+| `8feed036` — stealth coinbase flag | Adds `is_coinbase` to RpcStealthOutputInfo and bumps custom serializer v1→v2; legacy v1 decode defaults false | Preserve versioned decode and propagate coinbase status through RPC/GRPC/WASM/wallet maturity; test v1/v2 round-trip and coinbase maturity |
+| `94e6443a` — stealth UTXO handling | Adds duplicate-outpoint suppression, creation-DAA lower bound and explicit header-only/pruned-history fallback handling | Preserve idempotent UTXO handling; never treat header-only or pruned history as fully scanned; test duplicate/reorg and partial-history cases |
+
+### Historical E2E claim correction
+
+The old checklist's “ready for deployment” label is not evidence of a production payment path. The comprehensive test creates synthetic transactions and executes scripts in the VM; it does not call the production wallet signer or submit through mempool/network. The current PR #20 devnet full-stack E2E is a stronger service/indexing/browser gate, but still does not prove an ML-DSA coinbase receive → maturity → spend → peer confirmation → backup/restore → second spend flow. That remains a separate P0 Genesis/payment qualification gate.
+
+### Updated ledger progress
+
+- 109 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 260 rows remain unreviewed.
