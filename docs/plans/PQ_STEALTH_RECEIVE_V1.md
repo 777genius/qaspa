@@ -1100,20 +1100,17 @@ My current recommendation, subject to owner approval and independent cryptograph
 The largest unresolved protocol risk is not the 37-byte output script; it is coordinating the new signing domain/opcode with address, consensus policy, wallet signing, mempool standardness, fees/mass, coinbase reward and all services. Do not begin a broad production implementation until the owner decisions and the independent review scope are clear.
 
 
-### 7.9 gRPC / wRPC notification parity — required transport decision
+### 7.9 gRPC / wRPC notification parity — required transport verification
 
-Current source review found that `rpc/grpc/server/src/connection.rs` intentionally drops `StealthUtxosChanged` and `MasterDelegationExpiringSoon` notifications by emitting an empty payload, because the current gRPC protobuf schema has no matching message. This means a gRPC wallet client does not receive event-driven stealth UTXO changes or delegation-expiry warnings. A wRPC-only E2E does not prove native gRPC wallet parity.
-
-Before enabling stealth accounts on every client, freeze one transport policy and test it explicitly:
+Current source review found that `rpc/grpc/server/src/connection.rs` intentionally drops the dedicated `StealthUtxosChanged` and `MasterDelegationExpiringSoon` notifications because the current gRPC protobuf schema has no matching payload. This is a transport difference, but it is **not yet proven to be a stealth-scanning failure**: `wallet/core/src/utxo/processor.rs` explicitly subscribes to both the dedicated stealth scope (wRPC) and wildcard `UtxosChangedScope` (gRPC fallback), then filters the wildcard changes for stealth script version. The same processor calls `on_daa_score_changed` on registered handlers, and the stealth account handles delegation expiry there. These fallback paths must be demonstrated end-to-end rather than inferred from comments.
 
 | Option | Complexity / LOC | Reliability | Confidence | Trade-off |
 |---|---:|---:|---:|---|
-| A. Restrict stealth-wallet sessions to wRPC; fail clearly if a gRPC client is selected | 3/10 · 100–220 LOC | 8/10 | 7/10 | Smallest Genesis cut, but native clients must use wRPC and the UI must not imply gRPC parity |
-| **B. Extend gRPC protobuf + server/client decoders for both notifications** | 6/10 · 350–700 LOC | 9/10 | 8/10 | Recommended if gRPC remains a supported wallet transport; version the schema and preserve old clients' behavior |
-| C. Poll stealth UTXO/delegation state over existing RPC methods | 5/10 · 220–450 LOC | 6/10 | 6/10 | Avoids protobuf changes but adds latency, load and reorg complexity; not recommended as the primary path |
+| **A. Keep current gRPC wildcard UtxosChanged + DAA fallback, add explicit transport E2E** | 3/10 · 100–220 LOC | 8/10 if proven | 7/10 | Recommended smallest path; requires proof that gRPC wildcard events include stealth outputs and reorg removals |
+| B. Extend gRPC protobuf + server/client decoders for both dedicated notifications | 6/10 · 350–700 LOC | 9/10 | 8/10 | Strongest explicit parity; adds protocol messages and version compatibility work |
+| C. Restrict stealth-wallet sessions to wRPC; fail clearly if gRPC is selected | 3/10 · 100–220 LOC | 8/10 | 7/10 | Smallest transport surface, but excludes gRPC native clients and must be enforced at connection setup |
 
-**Recommended default:** B if gRPC is part of the supported native-wallet contract; otherwise A, explicitly enforced at connection setup. Do not silently drop notifications while claiming transport parity. Required E2E: connect over each supported transport, receive a stealth output, confirm it, process a reorg, observe expiry warning, and recover after reconnect. The test must assert both notification payload and wallet state transition.
-
+**Recommended default:** A, provided E2E proves the existing fallback. Required test: connect using gRPC, subscribe through the wildcard scope, create a stealth output, confirm it, process a spend/reorg removal, and assert the wallet's stealth UTXO state and ephemeral-key store update correctly. Also advance DAA through a delegation's `valid_until_daa` boundary and assert expiry/orphan state. If the wildcard notification does not carry stealth outputs/removals, choose B; do not silently rely on a comment. The dedicated `MasterDelegationExpiringSoon` warning is not currently transported over gRPC, so any user-facing warning requirement must be separately implemented or explicitly marked wRPC-only.
 
 ### 7.10 RPC cursor bounds must cover every untrusted transport
 
