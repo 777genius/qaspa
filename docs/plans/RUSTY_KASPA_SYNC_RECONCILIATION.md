@@ -1912,3 +1912,12 @@ The next upstream merge dispositions are deliberately package-level:
 - `14a62cca`: the ~300-file Toccata/covenant/SeqCommit/multidimensional-mass merge remains a single hard-fork migration package. Do not cherry-pick its opcode or activation pieces independently.
 
 Current machine ledger: **261/369 reviewed** (181 source/patch, 80 scope), **108 NOT_REVIEWED** (41 upstream, 67 Qaspa), with 141/141 overlap paths reviewed. Scope dispositions are not source qualification; the remaining rows and exact-HEAD CI are still required.
+
+
+## 83. Corrected ML-DSA P2PK mempool assessment (2026-12-05)
+
+A previous audit note overstated the mempool limitation by treating the P2PKH-style signature-plus-public-key script as the only ML-DSA spend path. The current source has an explicit `ScriptClass::PubKeyMLDSA` branch in standard-input policy and a `MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE` of 2,500 bytes. ML-DSA-44 signatures are 2,420 bytes; a single PUSHDATA2 push is 2,423 bytes, so a P2PK ML-DSA input fits the current standard relay size. The code also estimates the PubKeyMLDSA input size for dust policy.
+
+The remaining limitation is narrower: the ML-DSA key-hash template is not represented as a standard script class, so do not infer standard P2PKH support from P2PK support. PR #20 adds a regression test that builds a PubKeyMLDSA locking script and checks both standardness and contextual mempool relay policy at the 2,423-byte signature-script size. The test uses a placeholder signature and therefore proves policy/size only, not cryptographic validity.
+
+Full PQ payment E2E is still outstanding: generate a real ML-DSA-44 keypair, fund a P2PK output, sign the exact consensus sighash, execute the script, admit the spend to mempool, relay it between two independent nodes, mine/mature the coinbase funding path where applicable, and verify reorg/restart recovery. Do not claim the earlier 3,739-byte estimate as a P2PK blocker; it applies to a script that places both signature and public key in the unlocking script, not the P2PK path already recognized by this implementation.
