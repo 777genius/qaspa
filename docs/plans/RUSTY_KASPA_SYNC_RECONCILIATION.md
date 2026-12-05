@@ -2153,7 +2153,7 @@ The first sync trial should be the smallest complete non-consensus package: adap
 
 It adapts two upstream commits:
 - `91888a4a25ddeb941124ceaa05d7357fe72fe3d5`: lockfile-only spin 0.9.8→0.9.9, retaining Qaspa's `lock_api` edge because it is in Qaspa's resolved dependency graph;
-- `24854ef83998a6da29f4012fb6d2a8e225685702`: add `src/**/*.asm` and the explicit `src/asm/*.asm` package patterns; Qaspa has the MASM file and its hashes build script selects it on x86_64-pc-windows-msvc.
+- `24854ef83998a6da29f4012fb6d2a8e225685702`: add the upstream recursive `src/**/*.asm` package pattern only; the redundant explicit `src/asm/*.asm` pattern was removed and the exact package-list check now validates the recursive pattern alone; Qaspa has the MASM file and its hashes build script selects it on x86_64-pc-windows-msvc.
 
 The branch adds a focused workflow on Ubuntu and Windows to check the spin dependency tree, assert the MASM source appears in the `kaspa-hashes` package file list, build and verify the package archive with `cargo package -p kaspa-hashes --locked`, and compile/test `kaspa-hashes`. It also runs the repository root Rust CI. The first Windows run failed because the package file-list assertion did not find the MASM file; follow-up review found the workflow assertion had also been malformed during an automated edit. The workflow was rewritten as valid YAML/PowerShell, the include patterns were made explicit, and package verification now uses Cargo's default package-build verification rather than `--no-verify`. The corrected exact-HEAD Linux/Windows package jobs and root Rust checks are currently queued; no PASS is claimed.
 
