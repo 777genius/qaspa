@@ -7,11 +7,18 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::io::AsyncReadExt;
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch, Semaphore};
 use tracing::{debug, error, info, warn};
 
 const MAX_STRATUM_LINE_BYTES: usize = 64 * 1024;
+const MAX_ACTIVE_STRATUM_CONNECTIONS: usize = 4096;
+static ACTIVE_STRATUM_CONNECTION_SLOTS: std::sync::OnceLock<Arc<Semaphore>> = std::sync::OnceLock::new();
+
+fn active_stratum_connection_slots() -> Arc<Semaphore> {
+    ACTIVE_STRATUM_CONNECTION_SLOTS
+        .get_or_init(|| Arc::new(Semaphore::new(MAX_ACTIVE_STRATUM_CONNECTIONS)))
+        .clone()
+}
 
 /// Return true when any complete or partial Stratum line exceeds the byte limit.
 /// Splitting on newlines keeps batches of many small messages valid while
@@ -101,6 +108,8 @@ impl StratumListener {
         let disconnect_tx_clone = disconnect_tx.clone();
         let on_disconnect = Arc::clone(&self.config.on_disconnect);
         let stats = self.stats.clone();
+        // One process-wide limit bounds concurrent sockets across multi-instance listeners.
+        let connection_slots = active_stratum_connection_slots();
 
         let mut disconnect_shutdown_rx = shutdown_rx.clone();
         tokio::spawn(async move {
@@ -146,6 +155,17 @@ impl StratumListener {
                     result = listener.accept() => {
                         match result {
                             Ok((stream, addr)) => {
+                            let connection_permit = match Arc::clone(&connection_slots).try_acquire_owned() {
+                                Ok(permit) => permit,
+                                Err(_) => {
+                                    warn!(
+                                        "[SECURITY] Rejecting Stratum connection: process limit of {} active clients reached",
+                                        MAX_ACTIVE_STRATUM_CONNECTIONS
+                                    );
+                                    drop(stream);
+                                    continue;
+                                }
+                            };
                             let remote_addr = addr.ip().to_string();
                             let remote_port = addr.port();
 
@@ -183,6 +203,7 @@ impl StratumListener {
                             let ctx_clone = ctx.clone();
                             let handler_map = self.config.handler_map.clone();
                             tokio::spawn(async move {
+                                let _connection_permit = connection_permit;
                                 debug!("[CONNECTION] Client listener task started for {}:{}", ctx_clone.remote_addr, ctx_clone.remote_port);
                                 Self::spawn_client_listener(ctx_clone, &handler_map).await;
                                 debug!("[CONNECTION] Client listener task ended");
@@ -205,6 +226,17 @@ impl StratumListener {
             } else {
                 match listener.accept().await {
                     Ok((stream, addr)) => {
+                        let connection_permit = match Arc::clone(&connection_slots).try_acquire_owned() {
+                            Ok(permit) => permit,
+                            Err(_) => {
+                                warn!(
+                                    "[SECURITY] Rejecting Stratum connection: process limit of {} active clients reached",
+                                    MAX_ACTIVE_STRATUM_CONNECTIONS
+                                );
+                                drop(stream);
+                                continue;
+                            }
+                        };
                         let remote_addr = addr.ip().to_string();
                         let remote_port = addr.port();
 
@@ -232,6 +264,7 @@ impl StratumListener {
                         let ctx_clone = ctx.clone();
                         let handler_map = self.config.handler_map.clone();
                         tokio::spawn(async move {
+                            let _connection_permit = connection_permit;
                             debug!(
                                 "[CONNECTION] Client listener task started for {}:{}",
                                 ctx_clone.remote_addr, ctx_clone.remote_port
@@ -924,6 +957,15 @@ impl StratumListener {
 #[cfg(test)]
 mod line_buffer_tests {
     use super::*;
+
+    #[test]
+    fn active_connection_slots_are_bounded_and_released() {
+        let slots = Arc::new(Semaphore::new(1));
+        let permit = Arc::clone(&slots).try_acquire_owned().unwrap();
+        assert!(Arc::clone(&slots).try_acquire_owned().is_err());
+        drop(permit);
+        assert!(Arc::clone(&slots).try_acquire_owned().is_ok());
+    }
 
     #[test]
     fn accepts_maximum_complete_line() {
