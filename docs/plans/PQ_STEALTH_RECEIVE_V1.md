@@ -1098,3 +1098,18 @@ My current recommendation, subject to owner approval and independent cryptograph
 7. Pre-generated invoice batches for Pool, with unique reservation and idempotent payout accounting.
 
 The largest unresolved protocol risk is not the 37-byte output script; it is coordinating the new signing domain/opcode with address, consensus policy, wallet signing, mempool standardness, fees/mass, coinbase reward and all services. Do not begin a broad production implementation until the owner decisions and the independent review scope are clear.
+
+
+### 7.9 gRPC / wRPC notification parity — required transport decision
+
+Current source review found that `rpc/grpc/server/src/connection.rs` intentionally drops `StealthUtxosChanged` and `MasterDelegationExpiringSoon` notifications by emitting an empty payload, because the current gRPC protobuf schema has no matching message. This means a gRPC wallet client does not receive event-driven stealth UTXO changes or delegation-expiry warnings. A wRPC-only E2E does not prove native gRPC wallet parity.
+
+Before enabling stealth accounts on every client, freeze one transport policy and test it explicitly:
+
+| Option | Complexity / LOC | Reliability | Confidence | Trade-off |
+|---|---:|---:|---:|---|
+| A. Restrict stealth-wallet sessions to wRPC; fail clearly if a gRPC client is selected | 3/10 · 100–220 LOC | 8/10 | 7/10 | Smallest Genesis cut, but native clients must use wRPC and the UI must not imply gRPC parity |
+| **B. Extend gRPC protobuf + server/client decoders for both notifications** | 6/10 · 350–700 LOC | 9/10 | 8/10 | Recommended if gRPC remains a supported wallet transport; version the schema and preserve old clients' behavior |
+| C. Poll stealth UTXO/delegation state over existing RPC methods | 5/10 · 220–450 LOC | 6/10 | 6/10 | Avoids protobuf changes but adds latency, load and reorg complexity; not recommended as the primary path |
+
+**Recommended default:** B if gRPC is part of the supported native-wallet contract; otherwise A, explicitly enforced at connection setup. Do not silently drop notifications while claiming transport parity. Required E2E: connect over each supported transport, receive a stealth output, confirm it, process a reorg, observe expiry warning, and recover after reconnect. The test must assert both notification payload and wallet state transition.
