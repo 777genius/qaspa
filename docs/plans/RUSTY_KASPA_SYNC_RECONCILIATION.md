@@ -1847,7 +1847,7 @@ The implementation remains classical secp256k1 ECDH/Schnorr and is **not post-qu
 
 ## 78. Exact ledger recount and current integration state (2026-12-05)
 
-The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **245/369 reviewed**: 175 source/patch reviews and 70 scope dispositions; **124/369 remain NOT_REVIEWED**. By source, upstream has 115 reviewed (71 source/patch, 44 scope) and 57 unreviewed; Qaspa has 130 reviewed (104 source/patch, 26 scope) and 67 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
+The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **251/369 reviewed**: 177 source/patch reviews and 74 scope dispositions; **118/369 remain NOT_REVIEWED**. By source, upstream has 121 reviewed (74 source/patch, 47 scope) and 48 unreviewed; Qaspa has 130 reviewed (104 source/patch, 26 scope) and 67 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
 
 Current PR #20 advanced to HEAD `3f6a7721836c567317109b460c3cf603650d4562` (82 changed files). A concrete Services API test inconsistency was found and corrected on that branch: `Config.Validate` uses `netip.ParsePrefix`, but its test had treated an IPv4 host string without a prefix length as valid. The test now explicitly expects that malformed CIDR to be rejected. Exact-HEAD workflows were triggered for this commit; at the time of this update all 13 check runs were queued/pending, so no PASS is claimed.
 
@@ -1870,4 +1870,15 @@ A further patch-level pass closed seven Qaspa ledger rows without broadening imp
 - `ba914431`: removes only an unused logging-macro import.
 - `a1702cfc`: service restoration adds CI entry points and ignore rules; Pool/Faucet workflows are manual development checks, not payout/production qualification. Later PR #20 expands the API and Explorer E2E gates.
 
-The ledger now records **245/369 reviewed** (175 source/patch, 70 scope) and **124 NOT_REVIEWED** (57 upstream, 67 Qaspa); 141/141 overlap paths remain reviewed. These are source/patch dispositions, not a substitute for exact-HEAD CI. PR #20's current HEAD `3f6a7721` has queued/pending exact-HEAD checks, and the stale-base/PR #22 reconciliation described in §78 remains open.
+The ledger now records **251/369 reviewed** (177 source/patch, 74 scope) and **118 NOT_REVIEWED** (48 upstream, 67 Qaspa); 141/141 overlap paths remain reviewed. These are source/patch dispositions, not a substitute for exact-HEAD CI. PR #20's current HEAD `3f6a7721` has queued/pending exact-HEAD checks, and the stale-base/PR #22 reconciliation described in §78 remains open.
+
+
+## 80. Upstream Testnet 12 and KIP-16 disposition (2026-12-05)
+
+Six additional upstream commits are now dispositioned in the ledger:
+
+- The Testnet 12 genesis commit creates a distinct genesis/hash/coinbase identity, a suffix-12 parameter set with covenants active from genesis, a dedicated P2P port and a network-specific DNS seeder. This is not a generic Testnet 10 update. Qaspa must not inherit its genesis, port or activation; unsupported network suffixes must fail closed rather than silently mapping to a different chain.
+- The follow-up Testnet 12 commits alter only upstream operator documentation (sample TPS and source branch/miner instructions) or add a Testnet-12-only DNS seeder. They are not Qaspa operational instructions.
+- KIP-16 is a coupled 52-file consensus/resource package: ZK precompile opcodes and verifiers, script/element limits, standard transaction mass, sigop accounting, txscript/WASM APIs, tests, benchmarks and dependency changes. Its pieces cannot be cherry-picked independently. It also adds JS example scripts containing a fixed devnet private key; those are disposable local-devnet examples and must be sanitized or clearly constrained before any product-facing reuse. No KIP-16 code is imported into Qaspa by this audit.
+
+The current ledger count is **251/369 reviewed** (177 source/patch, 74 scope), with **118 remaining** (48 upstream, 67 Qaspa; one row count reconciled by the separate side totals?); the 141/141 overlap paths remain reviewed. Exact-HEAD CI and integration reconciliation remain separate gates.
