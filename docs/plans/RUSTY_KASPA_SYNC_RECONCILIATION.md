@@ -1083,3 +1083,23 @@ The separate current-master implementation/security PR has advanced beyond the e
 - The new full-stack workflow is development-network E2E only. It does not prove immutable Qaspa chain identity, mainnet economics, coinbase maturity/spend with ML-DSA, pool payout, or Genesis v1 readiness.
 
 **Disposition:** PR #20 now contains concrete fixes for the earlier P1 API spoofing and RPC allocation findings plus the BIP32 equality defect and stronger development E2E. None is considered merged or verified until current-head CI passes and independent review is completed. The Qaspa/Rusty full synchronization itself remains a separate, much larger migration campaign.
+
+
+## 45. Ninth source-level overlap batch: RPC trait/client/WASM and wallet derivation guards
+
+Four more overlap paths were inspected at both exact baseline refs and assigned dispositions:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `rpc/core/src/api/rpc.rs` | Qaspa adds ML-DSA anchor/delegation and script-version UTXO methods; upstream adds address-v2/covenant UTXO pagination and SeqCommit lane proof | Preserve Qaspa PQ/privacy calls and adapt upstream methods only after protobuf tags, activation and client parity are resolved |
+| `rpc/grpc/client/src/lib.rs` | Qaspa routes script-version UTXO and ML-DSA calls; upstream routes address-v2/covenant UTXO and SeqCommit proof | Merge both generated client method sets only after wire-field collision resolution and compatibility vectors |
+| `rpc/core/src/wasm/message.rs` | Qaspa exposes stealth view-tag and ML-DSA master/network metadata; upstream adds UTXO-by-address-v2 and covenant query bindings | Preserve Qaspa privacy/PQ metadata; add upstream APIs with JSON/binary version compatibility and generated WASM SDK tests |
+| `wallet/core/src/derivation.rs` | Qaspa adds explicit checked key-range/derivation-state errors and boundary tests; upstream keeps the main flow but omits some explicit Qaspa guards | Preserve the defensive Qaspa bounds/error paths and add overflow, empty-manager and multisig-threshold regression vectors across gen0/gen1 |
+
+The RPC additions must be treated as a full stack: core trait → protobuf message/service definitions → generated gRPC client → WASM request/response conversion → server handler/converter. A method appearing in only one layer is not an implemented API. Existing protobuf field-number collisions remain a hard prerequisite.
+
+### Updated overlap progress
+
+- 43 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 98 overlap paths remain `NOT_REVIEWED`.
+- The six one-sided high-risk paths in `non-overlap-source-review.tsv` remain separate and do not inflate this count.
