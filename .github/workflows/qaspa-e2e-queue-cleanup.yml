@@ -127,11 +127,9 @@ jobs:
                               links = re.findall(r'<([^>]+)>;\s*rel="next"', headers.get('Link', ''))
                               if not links: break
                               if len(links) != 1 or page == MAX_PAGES: raise Stop('Incomplete pagination within safe bound')
-                              parsed = urllib.parse.urlsplit(links[0])
-                              expected = {k: [v] for k, v in {**filters, 'page': str(page + 1)}.items()}
-                              if parsed.scheme != 'https' or parsed.netloc != 'api.github.com' or parsed.path != path or parsed.fragment or urllib.parse.parse_qs(parsed.query) != expected:
-                                  raise Stop('Pagination changed permitted scope')
-                              url = links[0]
+                              # Link may use GitHub's canonical /repositories/{id} path.
+                              # Never navigate its URL: construct the next fixed-scope page ourselves.
+                              url = ROOT + path + '?' + urllib.parse.urlencode({**filters, 'page': str(page + 1)})
               if len(selected) > MAX_RUNS: raise Stop('More than 750 eligible runs; no cancellations begun')
               return sorted(selected.values(), key=lambda r: r['id'])
           def same(left, right):
