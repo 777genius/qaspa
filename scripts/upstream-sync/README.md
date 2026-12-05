@@ -21,6 +21,7 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
       --ledger docs/plans/sync-inventory/commit-review-ledger.tsv \
       --overlap-ledger docs/plans/sync-inventory/overlap-paths.tsv \
       --non-overlap-ledger docs/plans/sync-inventory/non-overlap-source-review.tsv \
+      --dependency-review docs/plans/sync-inventory/dependency-refresh-review.tsv \
       --out-dir .sync-work/inventory \
       --check \
       --verify-path-manifests
