@@ -906,3 +906,10 @@ A further source-level reliability issue was found in the address-based UTXO and
 Review of the delegation/stealth wallet history found a data-loss edge in `EphemeralKeyStore::load_from_storage`: it zeroized and cleared the in-memory key map before attempting file read, Borsh decode and authenticated decryption. The unlock path also discarded the returned error, so a transient storage failure could silently leave the wallet unlocked without the in-memory ephemeral keys needed to recognize/spend stealth outputs. This is not a consensus issue, but it is a wallet recovery/correctness risk.
 
 PR #20 fixes this in commits `144af8ba6c1350bf78e139a5d122156e0727cb4d` and `7a300b93b3db3afce5beabdc83c881b6ae81d0bc`: disk bytes are read, decoded and authenticated before the current in-memory snapshot is replaced; missing files still intentionally clear stale entries; failed reads/decryption preserve the prior in-memory snapshot and its modified flag; unlock now logs the failure instead of silently discarding it. A regression test asserts corrupt storage does not erase an existing in-memory entry. Exact-head Rust tests are pending; do not count the fix as qualified until they pass.
+
+
+### P1 Address constructor invariants in release builds (2026-12-05)
+
+The stealth/address refactor downgraded two `Address::new` runtime assertions to `debug_assert!`. In optimized builds, mismatched stealth prefix/version pairs and invalid ML-DSA payload lengths could therefore construct malformed `Address` values instead of preserving the previous fail-fast invariant. Parser/Borsh validation protects external decoding paths, but the public constructor is used throughout Rust and wallet code, so release behavior must not depend on debug assertions.
+
+PR #20 restores the original all-build assertions and adds regression tests for mismatched stealth prefix/version and invalid ML-DSA payload length in commit `c464920f6801e400d605ed63d978682075dcd9a9`. This preserves the previous constructor contract; untrusted strings should continue to enter through fallible parsing APIs. Exact-head Rust tests are pending.
