@@ -35,7 +35,7 @@ Limitations:
 
 ## Semantic review progress
 
-All 172 upstream-side ledger rows at the pinned upstream ref now have explicit dispositions. Qaspa-side commit-level review is complete for the pinned 200 Qaspa-only rows. This does not mean every cross-path dependency or runtime behavior is integration-qualified; those remain covered by the package/dependency plan and staged E2E gates. The overlap ledger retains 141 previously reviewed paths.
+All 172 upstream-side ledger rows at the pinned upstream ref now have explicit dispositions. Qaspa-side commit-level review is complete for the pinned 200 Qaspa-side rows. This does not mean every cross-path dependency or runtime behavior is integration-qualified; those remain covered by the package/dependency plan and staged E2E gates. The overlap ledger retains 141 previously reviewed paths.
 
 The final six upstream reviews:
 - pre-Toccata standard-mass activation window: defer as a coherent activation bundle;
@@ -55,7 +55,7 @@ Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and 
 
 ## Final review status
 
-- Unique commit rows: 372 (172 upstream-side + 200 Qaspa-only).
+- Unique commit rows: 372 (172 upstream-side + 200 Qaspa-side).
 - Reviewed with explicit status/disposition/evidence/reviewer marker: 372/372.
 - Unreviewed commit rows: 0.
 - Reviewed path overlaps: 141.
