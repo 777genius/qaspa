@@ -25,7 +25,7 @@ PR #20 is a separate paused Qaspa implementation/change source, not an upstream 
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to the historical common base; upstream master remains the same pinned ref.
 - `qaspa-changed-paths.tsv`: prior complete Qaspa delta with current blob SHAs refreshed for the 3 commits after the old Qaspa snapshot.
 - `overlap-paths.tsv`: prior overlap review with current Qaspa blob SHAs refreshed where those three commits touched reviewed paths.
-- `commit-review-ledger.tsv`: 372 historical commits: 172 upstream-side and 200 Qaspa-side. 350 have explicit review status/disposition/evidence; 22 remain unreviewed.
+- `commit-review-ledger.tsv`: 372 historical commits: 172 upstream-side and 200 Qaspa-side. 372 have explicit review status/disposition/evidence; 0 remain unreviewed.
 - `non-overlap-source-review.tsv`: separate source-review sidecar for high-risk paths changed on only one side.
 
 Method: recursive Git Trees API snapshots, with `truncated=false` for the fetched current upstream and Qaspa trees. The historical common-base tree object is no longer retrievable through the current API endpoint, so the previously generated complete path deltas are retained and the three verified post-snapshot Qaspa changes are applied using the old Qaspa snapshot and current tree. This limitation is explicit; do not claim a freshly regenerated common-base tree comparison.
