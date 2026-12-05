@@ -4839,7 +4839,7 @@ Qaspa-side 197 commits — это достижимая история Qaspa от
 | `887fd5f6206db5602fdb8fb0db7fbbb2353ed3bf` | Toccata Cleanup - Part 2 (#1083) |
 | `bbf12cd67e12bfb8319d6e6a80cd081a0b5da70e` | Toccata Cleanup - Part 3 (#1084) |
 | `02dcf442e6a33e275760af02c025addb027bf18b` | Toccata Cleanup - Part 4 (#1086) |
-| `059d61ec093d2696232d12e4375ec33e21f896f6` | Toccata Cleanup - Part 5 (#1087) |
+| `059d61ec093d2696232d12e4372ec33e21f896f6` | Toccata Cleanup - Part 5 (#1087) |
 | `593399eb0187764c11f7f5c3729ae63d4c8e6505` | Toccata Cleanup - Part 6 (#1089) |
 | `c338d495bec29e4dc8b5149f99e8db6fa916ed4a` | Toccata cleanup - P2P follow-ups (#1101) |
 | `eb0a856d4e1ef9d884c5997bc43408091f5a5632` | Explicitly reject coinbase transactions from mempool (#1137) |
@@ -4924,11 +4924,11 @@ Qaspa-side 197 commits — это достижимая история Qaspa от
 |---|---|
 | `b4ab667372f743df3c424b7a066d0a16a9380d19` | feat(crypto): Add ML-DSA post-quantum signatures (Phase 1 complete) |
 | `7f0265e4c52515bce123c140b2ed24abe095b5b3` | docs: Add migration strategy for legacy address support |
-| `ae5afa375f34ac3926221887d3da4d5b67d82c29` | feat(wallet): Add ML-DSA keypair support to wallet/keys module |
+| `ae5afa372f34ac3926221887d3da4d5b67d82c29` | feat(wallet): Add ML-DSA keypair support to wallet/keys module |
 | `94c33ad8c7d8a1b8bb42cf07ae947dda521b7f0b` | fix: Address code review feedback (comments 1-3) |
-| `ee87d8cab662a98e6d3eb6375d5bbfd9acea3a9f` | fix: Address CI/CD lint failures (dead_code, large_enum_variant) |
+| `ee87d8cab662a98e6d3eb6372d5bbfd9acea3a9f` | fix: Address CI/CD lint failures (dead_code, large_enum_variant) |
 | `abd8b6817c48785ac5f4982ce426815b8bddae0e` | enhancement: add OpCheckSigMLDSA to signature operation count |
-| `0f37a8159085fcb2d13d4375c780e008b56ee2f4` | feat(wallet): flutter wallet |
+| `0f37a8159085fcb2d13d4372c780e008b56ee2f4` | feat(wallet): flutter wallet |
 | `b96a40eea1faf8ec719b7fb4d7cc82051ff93ee7` | fix(mldsa): improve error handling for receive_address and delegation nonce checks |
 | `86bfd540733c29bdd1cb2b8a7f2025158b7da7ac` | refactor(mldsa): enhance keypair and signing functions with error handling |
 | `87d9c72a11f1ab7ec90d77d866adba05d8851645` | fix: use repeat_n instead of repeat().take() in wallet-core test |
@@ -6608,4 +6608,4 @@ The repository now includes `scripts/upstream-sync/refresh_inventory.py` and the
 - carries human decisions forward by commit SHA/path and marks every new commit/overlap as `REVIEW_REQUIRED`;
 - fails CI if commit rows are missing/stale, any decision lacks evidence, or the tracked path manifests differ from Git trees.
 
-It never merges, cherry-picks, pushes, or changes the ledger. The inventory output is uploaded as a CI artifact. The pinned CI snapshot currently validates 375 commit rows (172 upstream, 203 Qaspa-only). Any future upstream update must refresh refs deliberately and review all new rows before implementation.
+It never merges, cherry-picks, pushes, or changes the ledger. The inventory output is uploaded as a CI artifact. The pinned CI snapshot currently validates 372 commit rows (172 upstream, 203 Qaspa-only). Any future upstream update must refresh refs deliberately and review all new rows before implementation.
