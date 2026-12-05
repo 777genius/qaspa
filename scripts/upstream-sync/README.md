@@ -20,6 +20,7 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
       --qaspa 66aef64f3830a4b5bdc5431bdf27c54f59c43fca \
       --ledger docs/plans/sync-inventory/commit-review-ledger.tsv \
       --overlap-ledger docs/plans/sync-inventory/overlap-paths.tsv \
+      --non-overlap-ledger docs/plans/sync-inventory/non-overlap-source-review.tsv \
       --out-dir .sync-work/inventory \
       --check \
       --verify-path-manifests
