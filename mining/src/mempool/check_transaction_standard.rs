@@ -259,7 +259,7 @@ mod tests {
         tx::{ScriptPublicKey, ScriptVec, Transaction, TransactionInput, TransactionOutpoint, TransactionOutput, UtxoEntry},
     };
     use kaspa_txscript::{
-        opcodes::codes::{OpReturn, OpTrue},
+        opcodes::codes::{OpCheckSigMLDSA, OpReturn, OpTrue},
         pay_to_address_script,
         script_builder::ScriptBuilder,
     };
@@ -601,6 +601,64 @@ mod tests {
                 assert_eq!(res.is_ok(), test.is_standard, "ensuring transaction standard-ness is as expected");
             }
         }
+    }
+
+    #[test]
+    fn test_mldsa_p2pk_input_fits_standard_relay_limits() {
+        // This verifies mempool standardness/relay policy only. Signature validity is
+        // exercised by txscript tests and must also be covered by full devnet E2E.
+        let public_key = vec![0x42; 1312];
+        let mldsa_spk = ScriptPublicKey::new(
+            0,
+            ScriptBuilder::new()
+                .add_data(&public_key)
+                .unwrap()
+                .add_op(OpCheckSigMLDSA)
+                .unwrap()
+                .script()
+                .into(),
+        );
+        assert_eq!(ScriptClass::from_script(&mldsa_spk), ScriptClass::PubKeyMLDSA);
+
+        let signature = vec![0u8; 2420];
+        let signature_script: ScriptVec = ScriptBuilder::new().add_data(&signature).unwrap().script().into();
+        assert_eq!(signature_script.len(), 2423);
+        assert!(signature_script.len() as u64 <= MAXIMUM_STANDARD_SIGNATURE_SCRIPT_SIZE);
+
+        let input = TransactionInput::new(
+            TransactionOutpoint::new(kaspa_hashes::Hash::from_u64_word(7), 0),
+            signature_script,
+            MAX_TX_IN_SEQUENCE_NUM,
+            1,
+        );
+        let destination_hash = vec![0x11; 32];
+        let destination = Address::new(Prefix::Testnet, Version::PubKey, &destination_hash);
+        let destination_spk = pay_to_address_script(&destination).expect("destination script");
+        let tx = Arc::new(Transaction::new(
+            TX_VERSION,
+            vec![input],
+            vec![TransactionOutput::new(SOMPI_PER_KASPA, destination_spk)],
+            0,
+            SUBNETWORK_ID_NATIVE,
+            0,
+            vec![],
+        ));
+        let mut mtx = MutableTransaction::with_entries(
+            tx,
+            vec![UtxoEntry::new(2 * SOMPI_PER_KASPA, mldsa_spk, 0, false)],
+        );
+        mtx.calculated_non_contextual_masses = Some(NonContextualMasses::new(1000, 1000));
+        mtx.calculated_fee = Some(1000);
+
+        let params: Params = NetworkType::Testnet.into();
+        let mut config = Config::build_default(params.target_time_per_block(), false, params.max_block_mass);
+        config.stealth_only_inputs = false;
+        config.stealth_only_outputs = false;
+        let counters = Arc::new(MiningCounters::default());
+        let mempool = Mempool::new(Arc::new(config), counters);
+
+        assert!(mempool.check_transaction_standard_in_isolation(&mtx).is_ok());
+        assert!(mempool.check_transaction_standard_in_context(&mtx).is_ok());
     }
 
     #[test]
