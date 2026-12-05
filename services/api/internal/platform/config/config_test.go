@@ -26,7 +26,7 @@ func TestValidateTrustedProxyCIDRs(t *testing.T) {
 	}{
 		{name: "no proxy configuration", cidrs: nil},
 		{name: "IPv4 and IPv6 prefixes", cidrs: []string{"10.0.0.0/8", "2001:db8::/32"}},
-		{name: "host address without prefix length", cidrs: []string{"10.0.0.1"}},
+		{name: "host address without prefix length is rejected", cidrs: []string{"10.0.0.1"}, wantErr: true},
 		{name: "invalid prefix", cidrs: []string{"not-a-cidr"}, wantErr: true},
 		{name: "invalid entry after valid prefix", cidrs: []string{"10.0.0.0/8", "10.0.0.1/99"}, wantErr: true},
 	}
