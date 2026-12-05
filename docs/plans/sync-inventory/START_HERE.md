@@ -1,32 +1,45 @@
 # Начать реализацию синхронизации Qaspa
 
-Это единая точка входа для разработчика и его агентов. Цель — поэтапно обновить
-техническую основу Qaspa относительно зафиксированного Rusty Kaspa, сохранить
-собственные свойства Qaspa и подтвердить каждый пакет работающими проверками.
+Это единая точка входа для разработчика и его агентов: как использовать готовый
+upstream-аудит при реализации принятого [плана продукта](../../product/README.md).
+Сначала полный прозрачный PQ-релиз **B**, затем совместимое invoice-получение **A**
+на той же цепи и с неизменёнными выпущенными B node/core-service binaries.
 
-**Первый результат исполнителя:** сверить baseline и выполнить конкретную первую
-очередь из [IMPLEMENTATION.md](./IMPLEMENTATION.md#2-первые-пять-пакетов-для-реализации).
-Пакеты, source SHA, действия, зависимости, проверки и критерии приёмки уже описаны.
-Используй готовый аудит; уточняй только новый delta и фактические результаты.
+**Начинать реализацию можно.** Первый результат — воспроизводимый baseline,
+карта уже присутствующих исправлений и candidate contract Phase 0 с fixtures.
+Параллельно выполняй независимую [очередь синхронизации](./IMPLEMENTATION.md#2-первые-пять-пакетов-для-реализации).
+Пакеты, source SHA, действия, зависимости, команды и критерии приёмки описаны.
+Точные protocol bytes и измеряемые пределы закрываются инженерной работой до своих
+freeze gates; они не означают, что исполнитель должен заново придумывать продукт.
 
 ## 1. Что уже готово и где читать актуальное состояние
 
 - [PR #18 — план, ledger и механизм синхронизации](https://github.com/qaspa-org/qaspa/pull/18).
   Пока PR не слит, документы и инструмент находятся в ветке
   `docs/rusty-kaspa-full-sync-plan`; используй отдельный checkout/worktree.
+- [Продукт](../../product/README.md), [принятые направления и оставшиеся решения](../../product/DECISION_REGISTER.md)
+  и [Phase 0](../../product/phases/PHASE_0_PROTOCOL_FREEZE.md) — цель выпуска и его contracts.
 - [VALIDATION.md](./VALIDATION.md) — текущий результат аудита, исходные SHA,
   границы проверки и evidence пробного переноса.
-- [PR #23 — завершённая ограниченная проба](https://github.com/qaspa-org/qaspa/pull/23):
-  spin 0.9.9 и MASM packaging. Проверена версия
-  `5042da0801103d57ec78c2809a6f781d53f27ace`; ссылки на проверки есть в VALIDATION.
-  Это проверенный срез WP-02; остальные runtime-пакеты сохраняют свои gates.
+- [CURRENT_BASELINE.md](./CURRENT_BASELINE.md) — проверенные 25 новых Qaspa commits,
+  уже интегрированные исправления и связь с принятым product plan из PR #24.
+- [PR #23 — ограниченная проба](https://github.com/qaspa-org/qaspa/pull/23):
+  spin 0.9.9 и MASM packaging. Исторически квалифицирована версия `5042da08`;
+  после включения master `625fba69` текущая версия — `153e6d92`.
+  Точные source/tree и результаты всех четырёх запусков находятся в описании PR;
+  исторический результат и его границы сохранены в VALIDATION.
+  Это срез WP-02; остальные runtime-пакеты сохраняют свои gates.
 - [PR #20 — Draft / PAUSED](https://github.com/qaspa-org/qaspa/pull/20):
   отдельный источник изменений Qaspa, требующий intake и разделения scope.
 
 **Приоритет источников:** актуальные явно согласованные решения владельца и
-действующие правила репозитория → текущие VALIDATION и canonical TSV →
-IMPLEMENTATION/DECISIONS и производная execution map → source-verified
-reconciliation и соответствующий пакет полного плана → исторические записи.
+правила репозитория. Для product scope и принятых направлений используй
+[QASPA_MVP](../../product/QASPA_MVP.md), [D01–D19](../../product/DECISION_REGISTER.md)
+и [B→A compatibility](../../product/UPGRADE_COMPATIBILITY.md); для источников и
+способа переноса — текущие VALIDATION и canonical TSV. IMPLEMENTATION/DECISIONS
+связывают эти два слоя; execution map производна от ledger. Старые разделы полного
+sync-плана и privacy strategy сохраняют исторический контекст и не переопределяют
+позднее принятое направление продукта.
 При расхождении сверяй точный baseline и исправляй описание. Проверяй живые refs
 и CI в PR: старый PASS относится к указанному там SHA.
 
@@ -38,8 +51,10 @@ reconciliation и соответствующий пакет полного пл�
 
 | Читать | Что взять для реализации |
 |---|---|
-| [IMPLEMENTATION](./IMPLEMENTATION.md) | Первая очередь, все package cards, действия, зависимости и приёмка |
-| [DECISIONS](./DECISIONS.md) | Рекомендуемые варианты DEC-01…10, кто решает и перед каким этапом |
+| [Product README](../../product/README.md), [TEAM_EXECUTION](../../product/TEAM_EXECUTION.md) | Принятый полный B→A, роли C/W/N/S и порядок H0–H7 |
+| [Phase 0](../../product/phases/PHASE_0_PROTOCOL_FREEZE.md), [D01–D19](../../product/DECISION_REGISTER.md) | Общий candidate contract, corpus, инженерные closure и оставшиеся owner choices |
+| [IMPLEMENTATION](./IMPLEMENTATION.md) | Связь с product phases, первая sync-очередь, package cards, зависимости и приёмка |
+| [DECISIONS](./DECISIONS.md) | DEC-01…10 → D01–D19: уже принятые направления, конкретные действия и freeze gates |
 | [TEST_COMMANDS](./TEST_COMMANDS.md) | 41 существующая команда с cwd и границами; будущие assertions отдельно |
 | [implementation-map.tsv](./implementation-map.tsv) | Все 172 upstream SHA → пакет, точное действие, entry trigger и acceptance |
 | [VALIDATION](./VALIDATION.md) | Что проверено, на каких refs и с какими ограничениями |
@@ -66,10 +81,12 @@ reconciliation и соответствующий пакет полного пл�
 `REJECT` относится к прямому переносу рассмотренного patch и не означает
 удаление уже существующего кода или переписывание истории.
 
-Отдельно рассмотрены 200 Qaspa-side коммитов. Для них также существует
+Отдельно рассмотрены 225 Qaspa-side коммитов. Для них также существует
 `KEEP_QASPA`: сохранить собственное поведение и историю Qaspa.
-Итого в текущем ledger 372 строки. Исторические «369» означали 172 upstream
-и 197 Qaspa-side записей, а не 369 upstream-коммитов.
+Итого в текущем ledger 397 строк. Исторические «369» означали 172 upstream
+и 197 Qaspa-side записей; snapshot `66aef64f` содержал 372 = 172 + 200.
+Обновление до `625fba69` добавило 25 Qaspa commits, включая PR #22 и #24,
+при неизменных 172 upstream. Это не 397 upstream-коммитов.
 
 В каждой строке читай вместе `decision`, `disposition` и `tests_evidence`.
 `decision` содержит каноническую категорию; `disposition` уточняет, что именно
@@ -114,7 +131,7 @@ Source review выполнен в объёме, указанном в `review_st
 |---|---|
 | Общий предок | `3be6630fea6eccc87c906b632f3cd1ec2152907a` |
 | Rusty Kaspa | `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1` |
-| Qaspa runtime baseline | `66aef64f3830a4b5bdc5431bdf27c54f59c43fca` |
+| Qaspa source baseline после PR #22/#24 | `625fba6976268fe26ec49806ab3f97ab8fdecd85` |
 
 HEAD документационного PR — отдельная ревизия ledger. Не подставляй его вместо
 Qaspa runtime baseline в приведённую команду. Если master уже изменился, сначала
@@ -131,7 +148,7 @@ Qaspa runtime baseline в приведённую команду. Если master
 python3 scripts/upstream-sync/refresh_inventory.py \
   --base 3be6630fea6eccc87c906b632f3cd1ec2152907a \
   --upstream 68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1 \
-  --qaspa 66aef64f3830a4b5bdc5431bdf27c54f59c43fca \
+  --qaspa 625fba6976268fe26ec49806ab3f97ab8fdecd85 \
   --ledger docs/plans/sync-inventory/commit-review-ledger.tsv \
   --overlap-ledger docs/plans/sync-inventory/overlap-paths.tsv \
   --non-overlap-ledger docs/plans/sync-inventory/non-overlap-source-review.tsv \
@@ -142,7 +159,7 @@ python3 scripts/upstream-sync/refresh_inventory.py \
 ~~~
 
 Нужны Git, Python 3.10+ и полная история выбранных refs. Ожидаемый результат:
-172 upstream + 200 Qaspa-side строк, 141 overlap, 0 unreviewed commit/overlap rows,
+172 upstream + 225 Qaspa-side строк, 141 overlap, 0 unreviewed commit/overlap rows,
 успешная проверка manifests. Команда создаёт семь диагностических файлов,
 не переносит commits и не меняет tracked ledger. Выходная директория находится
 рядом с checkout и содержит временную диагностику; сохрани её при ошибке.
@@ -174,16 +191,31 @@ Inventory check подтверждает полноту и согласован�
 6. WP-05.BASELINE: named core guard/shutdown/notification/error/test corrections.
 
 В карточках уже есть исходники, source SHA, действия и expected assertions.
-Параллельно готовь identity/PQ contract, benchmark corpus и monetary harness.
+Для `530402be` readiness barrier уже частично присутствует: не переносить его
+дважды, проверить остаток stream freshness/timeout/subscription contract.
+Подробности — в CURRENT_BASELINE. ML-DSA fee/newline repair уже есть в master.
+
+Параллельно выполняй [Phase 0](../../product/phases/PHASE_0_PROTOCOL_FREEZE.md)
+и [delivery handoffs](../../product/details/DELIVERY_HANDOFFS.md): общий contract
+и fixtures → покрытый backup адрес выплаты → реальное раннее reward funding →
+полный wallet money path. Раннее funding не ждёт готовности всего wallet/ASIC.
+Все пять sync-пакетов не становятся общим prerequisite каждого product slice.
 Full plan H1–H4 служит историческим контекстом; точный текущий disposition и
 подтверждённый already-present fix имеют приоритет над ранним общим заголовком.
 
-Для зависимых форматов и правил используй [DECISIONS](./DECISIONS.md). Прототипы,
-fixtures и независимые fixes можно делать до final protocol choice. До format
-freeze нужны конкретные identity, ML-DSA suite, payout/output/opcode и policy
-contracts; до activation — все совместные runtime gates. Предложенный MVP scope
-остаётся рекомендацией до согласования. Передавай владельцу подготовленные варианты
-и evidence; не запрашивай новое разрешение для обычных engineering choices.
+Для зависимых форматов и правил используй [DECISIONS](./DECISIONS.md).
+Полный B, последующий A, strict-PQ fresh genesis, 32-byte Chain ID, условный
+ML-DSA-44 и общий компактный payment/change/reward output уже приняты как направление.
+Точные encoding/context/commitment bytes, RNG API, resource constants и assurance
+нужно реализовать и проверить по P0. Не считать direction acceptance готовой
+криптографической квалификацией и не спрашивать тот же выбор повторно.
+
+Оставшиеся решения владельца: **D07** monetary parameters, **D17** PoW/confirmation
+risk assumptions, **D18** целевая нагрузка/железо/пропускная способность, затем
+конкретное разрешение выпуска. Для них подготовь варианты и measurements к
+указанному gate. Обычные внутренние engineering choices выполняй самостоятельно.
+Физический ASIC и минимальный explorer/services входят в приёмку полного B;
+CLI/software-miner demo является промежуточным результатом.
 
 ## 5. Карточка каждого пакета
 
@@ -216,9 +248,15 @@ contracts; до activation — все совместные runtime gates. Пре
 - Qaspa mass/fees, mining/Stratum и путь выплаты/расходования награды;
 - source/history и контракты восстановленных services, controller, miner agent и UI.
 
-Существующий source сохраняется; готовность каждой функции к запуску требует
-собственного evidence. Смена signature assumptions, wire/storage formats или
-consensus semantics относится к соответствующему связанному пакету.
+Существующий source/history и поддерживаемые recovery profiles сохраняются.
+Это не разрешает classical signing или unknown-script monetary bypass в новом
+strict-PQ public B: выбранный PQ contract проверяется consensus во всех путях
+creation/spend/reward, включая сторонние block templates. First A использует
+тот же output/signing domain и выпущенные B binaries; не требует нового genesis,
+обязательного sweep, нового opcode или полного reindex. Цель и предел privacy claim A —
+ограниченная receiver unlinkability, без обещаний скрытых сумм или общей анонимности;
+подтверждение требует independent privacy review и приёмки G6.
+Смена wire/storage/consensus semantics проходит соответствующий связанный пакет.
 
 ## 7. Как подтверждать результат
 
@@ -240,9 +278,9 @@ consensus semantics относится к соответствующему св�
   несколькими узлами → restore в чистый профиль → повторный spend**.
   Все необходимые шаги должны быть исполнены; пропуск шага сохраняет gate открытым.
 
-Текущий repaired ML-DSA transaction test в PR #23 остаётся ignored своим harness.
-Его компиляция проверена; отдельный запуск этого теста и полный денежный MVP E2E
-не заявлены. Точная квалификация пробного переноса находится в VALIDATION.
+Repaired ML-DSA transaction test уже присутствует в master и остаётся ignored
+своим harness. Его компиляция проверена на исторически квалифицированной пробе;
+отдельный запуск этого теста и полный денежный MVP E2E не заявлены. Точная квалификация пробного переноса находится в VALIDATION.
 
 ## 8. Ветки, PR, ревью и агенты
 
@@ -321,12 +359,18 @@ claude --model claude-sonnet-5-5 --effort high
 
 ### Короткое сообщение для передачи задачи
 
-> Начинай реализацию по START_HERE.md. В IMPLEMENTATION уже указана первая очередь,
-> package cards, source SHA, порядок, зависимости и приёмка; execution map покрывает
-> все 172 upstream commits. Сверь baseline/master и дубликаты PR #20, затем выполняй
-> независимые пакеты в одной integration ветке/PR. Для ведущего Claude Code используй
-> Opus 5.5 / high, для ограниченных помощников Sonnet 5.5 / high.
-> Сохраняй Qaspa network/PQ/wallet/service contracts; каждый результат подтверждай
-> exact-source tests и evidence. DECISIONS объясняет, что можно делать сейчас и
-> какое согласование нужно перед format freeze или activation. PR #20 остаётся
-> paused intake; runtime PASS и mainnet readiness не следуют из готовности плана.
+> Можно начинать. Точка входа — docs/plans/sync-inventory/START_HERE.md в PR #18.
+> Прочитай связанные product plan/Phase 0 и IMPLEMENTATION: там принятый полный
+> B→A, роли, передаваемые результаты, порядок пакетов, source SHA и критерии приёмки.
+> Используй готовый ledger: 172 upstream + 225 Qaspa commits. У каждого upstream
+> SHA есть маршрут; DEFER имеет конкретное условие возврата и не требует начинать аудит заново.
+> Сначала зафиксируй baseline625f, проверь уже имеющиеся fixes и intake PR #20.
+> Делай P0 contract/fixtures и независимые sync-пакеты параллельно, затем реальные
+> reward→maturity→CLI spend→peers→restore, ASIC и services по product gates.
+> Принятый ML-DSA-44 квалифицируй; уже выбранный продукт не сокращай до demo.
+> D07/D17/D18 вынеси владельцу с конкретными вариантами к их gates; остальное
+> инженерно доводи сам. PR #20 остаётся paused отдельным источником изменений.
+> Ведущий Claude Code: Opus 5.5/high, сложные protocol/recovery review — xhigh;
+> помощники: Sonnet 5.5/high с явными настройками и отдельными worktrees.
+> Работай логическими коммитами в одной основной integration ветке/PR, прикладывай
+> exact-source tests/evidence. Merge и выпуск — после требуемого review и разрешения.

@@ -188,6 +188,16 @@ async fn daemon_utxos_propagation_test() {
     // Some dummy non-monitored address
     let blank_address = Address::new(kaspad1.network.into(), kaspa_addresses::Version::PubKey, &[0; 32]);
 
+    // Create a multi-listener RPC client on each node...
+    let mut clients = vec![ListeningClient::connect(&kaspad2).await, ListeningClient::connect(&kaspad1).await];
+
+    // ...and subscribe each to some notifications
+    for x in clients.iter_mut() {
+        x.start_notify(BlockAddedScope::default().into()).await.unwrap();
+        x.start_notify(UtxosChangedScope::new(vec![miner_address.clone(), user_address.clone()]).into()).await.unwrap();
+        x.start_notify(VirtualDaaScoreChangedScope {}.into()).await.unwrap();
+    }
+
     // Mine 1000 blocks to daemon #1
     let initial_blocks = coinbase_maturity;
     let mut last_block_hash = None;
@@ -244,14 +254,33 @@ async fn daemon_utxos_propagation_test() {
         assert_eq!(accepted_txs_pair.accepted_transaction_ids.len(), 1);
     }
 
-    // Create a multi-listener RPC client on each node...
-    let mut clients = vec![ListeningClient::connect(&kaspad2).await, ListeningClient::connect(&kaspad1).await];
-
-    // ...and subscribe each to some notifications
-    for x in clients.iter_mut() {
-        x.start_notify(BlockAddedScope::default().into()).await.unwrap();
-        x.start_notify(UtxosChangedScope::new(vec![miner_address.clone(), user_address.clone()]).into()).await.unwrap();
-        x.start_notify(VirtualDaaScoreChangedScope {}.into()).await.unwrap();
+    // Multi-listener subscriptions propagate asynchronously. Observe the last
+    // initial block on each notification stream before mining the tested blocks.
+    for client in &clients {
+        let block_listener = client.block_added_listener().unwrap();
+        let daa_listener = client.virtual_daa_score_changed_listener().unwrap();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                match block_listener.receiver.recv().await.unwrap() {
+                    Notification::BlockAdded(msg) if msg.block.header.hash == last_block_hash.unwrap() => break,
+                    Notification::BlockAdded(_) => {}
+                    _ => panic!("expected only block added notifications"),
+                }
+            }
+            loop {
+                match daa_listener.receiver.recv().await.unwrap() {
+                    Notification::VirtualDaaScoreChanged(msg) => {
+                        assert!(msg.virtual_daa_score <= initial_blocks, "unexpected DAA score before extra blocks");
+                        if msg.virtual_daa_score == initial_blocks {
+                            break;
+                        }
+                    }
+                    _ => panic!("expected only virtual DAA score notifications"),
+                }
+            }
+        })
+        .await
+        .expect("initial block notifications did not reach every subscribed client");
     }
 
     // Mine some extra blocks so the latest miner reward is added to its balance and some UTXOs reach maturity

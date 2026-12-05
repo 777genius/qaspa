@@ -2,7 +2,11 @@
 
 > **Начать реализацию:** [единая точка входа для разработчика и агентов](./sync-inventory/START_HERE.md) — конкретная первая очередь, правила PR, проверки и Claude Code configuration.
 
-> **Актуальная инструкция исполнителю:** [IMPLEMENTATION](./sync-inventory/IMPLEMENTATION.md), [DECISIONS](./sync-inventory/DECISIONS.md), [TEST_COMMANDS](./sync-inventory/TEST_COMMANDS.md) и [маршрут всех 172 upstream SHA](./sync-inventory/implementation-map.tsv). Они уточняют исторические §70–73/112–113/122: entry contracts, format freeze и runtime acceptance разделены; рекомендации не выдаются за утверждённые решения.
+> **Актуальная инструкция исполнителю:** [IMPLEMENTATION](./sync-inventory/IMPLEMENTATION.md), [DECISIONS](./sync-inventory/DECISIONS.md), [TEST_COMMANDS](./sync-inventory/TEST_COMMANDS.md) и [маршрут всех 172 upstream SHA](./sync-inventory/implementation-map.tsv). Они уточняют исторические §70–73/112–113/122: entry contracts, format freeze и runtime acceptance разделены.
+
+> **Принятое направление продукта:** [канонический product plan](../product/README.md) из PR #24 и [D01–D19](../product/DECISION_REGISTER.md) имеют приоритет над ранними предложениями scope в этом документе. Полный B → совместимый invoice A, strict-PQ fresh genesis, 32-byte Chain ID и условный ML-DSA-44 уже приняты как направление; конкретные bytes, assurance и параметры закрываются по product gates. Toccata/SMT/ZK — отдельный выбор применимости, а не общий prerequisite B или скрытый prerequisite первого A.
+
+> **Текущий source baseline:** `625fba6976268fe26ec49806ab3f97ab8fdecd85`; ledger **397 = 172 upstream + 225 Qaspa**. [CURRENT_BASELINE](./sync-inventory/CURRENT_BASELINE.md) объясняет 25 новых Qaspa commits, PR #22/#24 и частично уже присутствующий notification fix. Исторические 369/372 и прежние refs ниже остаются датированными snapshots.
 
 > **Текущий результат аудита и пробного переноса:** [migration ledger и E2E evidence](./sync-inventory/VALIDATION.md). Этот отчёт и текущий TSV имеют приоритет над историческими счётчиками и CI snapshots ниже. Полный план описывает последующие пакеты миграции; их acceptance gates сохраняются.
 
@@ -41,7 +45,7 @@ Qaspa остаётся самостоятельной сетью и продук
 - [Genesis v1 PQ one-time receive proposal — PR #19](https://github.com/qaspa-org/qaspa/pull/19) — отдельный кандидат дизайна, не утверждённая или production-qualified реализация.
 - [Machine-readable source inventory](./sync-inventory/README.md) — pinned refs, полные tree manifests, commit ledger и overlap review ledger.
 
-**Правило чтения:** этот документ задаёт общую миграционную последовательность; reconciliation addendum фиксирует более поздние уточнения и конфликты. Если старый раздел этого плана расходится с source-verified addendum, сначала проверить обе версии на свежем baseline и устранить расхождение до начала зависимого work package. Ни один из документов не заменяет owner decision или independent cryptographic/protocol review.
+**Правило чтения:** этот документ сохраняет общую миграционную последовательность и историю; текущие START_HERE/IMPLEMENTATION/DECISIONS связывают её с принятым product plan. Reconciliation addendum фиксирует source findings и исторические конфликты. Если старый раздел этого плана расходится с source-verified addendum, сначала проверить обе версии на свежем baseline и устранить расхождение до начала зависимого work package. Ни один из документов не заменяет owner decision или independent cryptographic/protocol review.
 
 ## 2. Baseline, история и исходное состояние
 

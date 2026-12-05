@@ -5,16 +5,15 @@
 This record defines the completed audit boundary and the evidence for the first
 implementation trial. The per-revision inventory CI result, tested commit and
 artifact digest are recorded in [PR #18](https://github.com/qaspa-org/qaspa/pull/18).
-The full migration plan continues to govern later runtime packages and their
-activation, database and independent-review gates.
+The [canonical product plan](../../product/README.md) governs accepted full B → compatible A. The sync package map governs selected upstream transfer and its activation/database/review gates; exact protocol definitions, runtime qualification and release approval remain separate.
 
 ## Goal-to-evidence map
 
 | Requested result | Reviewable evidence |
 |---|---|
 | Complete PR #18 migration ledger | Commit ledger, overlap/one-sided/dependency sidecars, exact-revision CI and artifact comparison in PR #18. |
-| Account for the whole historical 369-entry scope | Full Git ancestry reproduces 172 upstream + 197 historical Qaspa entries, extended to 200 Qaspa entries at the current pinned baseline. |
-| Decide how to handle each change | Canonical `decision`, detailed disposition and source evidence on all 372 commit rows. |
+| Account for the whole historical 369-entry scope | Full Git ancestry reproduces 172 upstream + 197 historical Qaspa entries, extended first to 200 and now to 225 Qaspa entries at the pinned 625f baseline. |
+| Decide how to handle each change | Canonical `decision`, detailed disposition and source evidence on all 397 commit rows. |
 | Check subsystem dependencies | Linked package graph and source findings across consensus, database, P2P, RPC, mining and wallet. |
 | Make subsequent updates repeatable | Standard-library inventory CLI, source-bound review reuse, diagnostics and real-Git regression tests. |
 | Complete one bounded synchronization trial | PR #23's two selected upstream changes, real Ubuntu/Windows package verification and completed root CI. |
@@ -28,15 +27,14 @@ activation, database and independent-review gates.
 |---|---|
 | Common ancestor | `3be6630fea6eccc87c906b632f3cd1ec2152907a` |
 | Rusty Kaspa | `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1` |
-| Qaspa master | `66aef64f3830a4b5bdc5431bdf27c54f59c43fca` |
+| Qaspa master | `625fba6976268fe26ec49806ab3f97ab8fdecd85` |
 
 The original 369 entries were **172 upstream-side and 197 Qaspa-side commits**.
-Three subsequent Qaspa commits produce the current **372-entry ledger**:
-172 upstream-side and 200 Qaspa-side. Qaspa-side means membership in the
+Three subsequent Qaspa commits produced 372 rows on 66aef64f. A further 25 Qaspa commits, including PR #22/#24, produce the current **397-entry ledger**: 172 upstream-side and 225 Qaspa-side. The [current baseline intake](./CURRENT_BASELINE.md) records every new SHA, endpoint change and already-present fix. Qaspa-side means membership in the
 diverged history after excluding upstream ancestry; it does not assert original
 Qaspa authorship for every imported historical change.
 
-The path manifests contain 669 upstream changes, 2,475 Qaspa changes and 141
+The path manifests contain 669 upstream changes, 2,495 Qaspa changes and 141
 same-path overlaps. Eight additional one-sided paths have a source-review
 sidecar. The dependency sidecar contains 12 package decisions for upstream
 HEAD plus the separate chacha20 applicability decision.
@@ -65,7 +63,7 @@ The final canonical action counts are:
 | Side | `PORT` | `ADAPT` | `REJECT` | `DEFER` | `KEEP_QASPA` | Total |
 |---|---:|---:|---:|---:|---:|---:|
 | Upstream | 11 | 44 | 23 | 94 | — | 172 |
-| Qaspa | — | 28 | 5 | 1 | 166 | 200 |
+| Qaspa | — | 32 | 5 | 1 | 187 | 225 |
 
 Selected `PORT` and `ADAPT` entries are implementation candidates with stated
 gates, not a claim that all selected changes have been integrated. Only the two
@@ -96,11 +94,11 @@ substitute for their source review.
 
 | Review method | Upstream | Qaspa | Total |
 |---|---:|---:|---:|
-| `REVIEWED_SOURCE_PATCH` | 152 | 163 | 315 |
-| `REVIEWED_SOURCE` | 0 | 31 | 31 |
-| `REVIEWED_MERGE_RESOLUTION` | 20 | 2 | 22 |
+| `REVIEWED_SOURCE_PATCH` | 152 | 181 | 333 |
+| `REVIEWED_SOURCE` | 0 | 34 | 34 |
+| `REVIEWED_MERGE_RESOLUTION` | 20 | 6 | 26 |
 | `REVIEWED_SOURCE_PROVENANCE` | 0 | 4 | 4 |
-| **Total** | **172** | **200** | **372** |
+| **Total** | **172** | **225** | **397** |
 
 The [restoration review](./restoration-review.md) and its complete
 [1,481-path manifest](./restoration-path-review.tsv) make the provenance method
@@ -108,8 +106,10 @@ reviewable: 191 paths match preserved component reference blobs, 150 differ
 from those references, 1,125 lack separate history in the restoration manifest,
 and 15 are root integration changes. The complete restoration path set and all
 restored/reviewed blob IDs and modes were independently checked against Git.
-Those reviewed paths also match pinned Qaspa master. The manifest explicitly
-distinguishes entrypoint/configuration reading from inventory-only coverage;
+The restoration manifest retains its reviewed 66aef64f source identity. At current
+625fba69, the restored component paths retain that state; the root README change
+is separately covered by CURRENT_BASELINE. The manifest explicitly distinguishes
+entrypoint/configuration reading from inventory-only coverage;
 unknown provenance and service runtime gates are retained as follow-up work.
 
 Large historical patches were checked against complete local Git path lists,
@@ -123,6 +123,15 @@ records all 1,135 paths across three unique historical deltas (334, 351 and
 450 paths), with source/baseline blob and mode identities and the actual
 per-path review method. Equivalent sibling commits reference the same delta
 instead of pretending to introduce a second implementation phase.
+
+The 25 new Qaspa rows add 21 KEEP_QASPA and 4 ADAPT decisions. Their methods are
+18 source-patch, 3 bounded source-family and 4 merge-resolution reviews. The large
+intermediate product-document bundles explicitly distinguish full path/hunk
+inventory and selected contract review from exhaustive line/security review.
+All prior decisions/provenance remain intact. The updated upstream 530402be evidence
+records partial readiness equivalence; its canonical PORT remains unchanged.
+Only one overlap blob/evidence row changed; 140 overlaps and all 8 one-sided source
+bindings retain their previous bytes. The product plan changes no runtime source.
 
 ## Dependency and feature-preservation contract
 
@@ -152,12 +161,30 @@ defer the perf-monitor package transition and broader archive globs; exclude
 metadata for the upstream-only rocknroll crate. The trial extracts the selected
 spin fix and MASM packaging change without importing those unrelated changes.
 
-Qualified Qaspa source: `5042da0801103d57ec78c2809a6f781d53f27ace`.
-Source tree: `7b2e8da8041b3e299165fc5ba5c2cca916e7f62f`.
-The PR test merge `d823862ecdf78b870f9ed22637df733ead4f3fcb` has the pinned Qaspa
-master and this trial commit as parents, and has the same source tree.
+### Current-base refresh at 153e6d92
 
-The complete difference from pinned master contains four paths:
+Current PR23 source: `153e6d920c9480cd6922cb526f1b5f68627626e1`; tree
+`c9e8dc66e434e9d34e9a65218c1e55d55c29a801`. Its ordered parents are the historical
+qualified trial 5042da08 and current master 625fba69. Local and published Git trees
+match. Against 625f, exactly three paths differ: Cargo.toml, Cargo.lock and the
+focused workflow (+102/−2). All production and test source matches current master;
+the ML-DSA fixture repair is already present there.
+
+Current-source runs are [focused PR 47578788774](https://github.com/qaspa-org/qaspa/actions/runs/47578788774),
+[focused push 47578784342](https://github.com/qaspa-org/qaspa/actions/runs/47578784342),
+[root PR 47578788761](https://github.com/qaspa-org/qaspa/actions/runs/47578788761) and
+[root push 47578784320](https://github.com/qaspa-org/qaspa/actions/runs/47578784320).
+Their inspected final results, actual checkout/test-merge and evidence are recorded
+in [PR #23](https://github.com/qaspa-org/qaspa/pull/23). The historical results below
+are retained for their exact source and are not substituted for new runs.
+
+### Historical completed qualification at 5042da08
+
+Qualified historical Qaspa source: `5042da0801103d57ec78c2809a6f781d53f27ace`.
+Source tree: `7b2e8da8041b3e299165fc5ba5c2cca916e7f62f`.
+The historical PR test merge `d823862ecdf78b870f9ed22637df733ead4f3fcb` has Qaspa base `66aef64f3830a4b5bdc5431bdf27c54f59c43fca` and this trial commit as parents, and has the same source tree.
+
+The historical complete difference from base 66aef64f contains four paths:
 
 | Path | Change and purpose |
 |---|---|

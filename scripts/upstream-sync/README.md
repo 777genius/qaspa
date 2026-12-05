@@ -44,7 +44,7 @@ the migration decision changes.
     python3 scripts/upstream-sync/refresh_inventory.py \
       --base 3be6630fea6eccc87c906b632f3cd1ec2152907a \
       --upstream 68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1 \
-      --qaspa 66aef64f3830a4b5bdc5431bdf27c54f59c43fca \
+      --qaspa 625fba6976268fe26ec49806ab3f97ab8fdecd85 \
       --ledger docs/plans/sync-inventory/commit-review-ledger.tsv \
       --overlap-ledger docs/plans/sync-inventory/overlap-paths.tsv \
       --non-overlap-ledger docs/plans/sync-inventory/non-overlap-source-review.tsv \
@@ -79,7 +79,7 @@ Run the unit and real-Git CLI regression tests with:
 
     python3 -m unittest discover -s scripts/upstream-sync/tests -v
 
-The script uses only the Python standard library. The PR #18 CI workflow checks out the event's exact source commit, runs the tests, validates the pinned 372-row ledger and uploads the generated inventory, including diagnostics when ledger validation fails.
+The script uses only the Python standard library. The PR #18 CI workflow checks out the event's exact source commit, runs the tests, validates the pinned 397-row ledger and uploads the generated inventory, including diagnostics when ledger validation fails.
 
 ## Implementation map integrity
 

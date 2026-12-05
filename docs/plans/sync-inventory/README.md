@@ -6,11 +6,11 @@ This is a source-tree snapshot manifest for migration planning. It inventories t
 
 - Historical common-base anchor: `3be6630fea6eccc87c906b632f3cd1ec2152907a`
 - Upstream master: `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`
-- Qaspa master: `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`
-- Previous Qaspa snapshot: `d32b0316c63b20b87f9bd3341f498c777317cc72`
-- Current tracked blobs: upstream 1349; Qaspa 3459
-- Original complete delta snapshot: upstream 669 paths; Qaspa 2,475 paths; 141 overlaps.
-- Qaspa commits after previous snapshot: 3, touching 3 paths. Current Qaspa blob SHAs for these paths have been refreshed in the Qaspa and overlap manifests.
+- Qaspa master: `625fba6976268fe26ec49806ab3f97ab8fdecd85`
+- Previous Qaspa snapshot: `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`
+- Current tracked blobs: upstream 1349; Qaspa 3479
+- Current complete delta: upstream 669 paths; Qaspa 2,495 paths; 141 overlaps.
+- Qaspa commits after the previous snapshot: 25, with 24 endpoint paths (22 Markdown and two test files). No production/build/dependency/workflow paths changed. See [CURRENT_BASELINE](./CURRENT_BASELINE.md). The one changed overlap blob was re-reviewed; all eight one-sided bindings remain valid.
 
 ## Reconciliation documents
 
@@ -22,25 +22,25 @@ PR #20 is a separate paused Qaspa implementation/change source, not an upstream 
 ## Implementation handoff
 
 - [IMPLEMENTATION.md](./IMPLEMENTATION.md): concrete first sequence, package cards, dependencies, acceptance and bounded estimates.
-- [DECISIONS.md](./DECISIONS.md): DEC-01–10 recommendations, alternatives and start/freeze/activation boundaries.
+- [DECISIONS.md](./DECISIONS.md): DEC-01–10 crosswalk to accepted product D01–D19, remaining engineering/owner choices and start/freeze/activation boundaries.
 - [TEST_COMMANDS.md](./TEST_COMMANDS.md): existing command catalog with working directories and coverage limits.
 - [implementation-map.tsv](./implementation-map.tsv): one route per 172 upstream SHAs; preserves canonical decisions and names DEFER entry triggers and acceptance.
 
-These are future implementation instructions, not claims that runtime packages or owner decisions are complete.
+The [canonical product plan](../../product/README.md) governs accepted full B → compatible A. These instructions map the upstream work into that scope; accepted direction is distinct from frozen protocol bytes, runtime qualification and release authorization.
 
 ## Inventory files
 
 - `upstream-changed-paths.tsv`: prior complete upstream delta relative to the common base; upstream head remains pinned.
-- `qaspa-changed-paths.tsv`: prior complete Qaspa delta with post-snapshot Qaspa blob SHAs refreshed.
+- `qaspa-changed-paths.tsv`: complete Qaspa delta to the current pinned source, including the 20 added product files.
 - `overlap-paths.tsv`: prior overlap review with post-snapshot Qaspa blob SHAs refreshed.
-- `commit-review-ledger.tsv`: 372 historical commits (172 upstream-side, 200 Qaspa-side); 372 have explicit review status/disposition/evidence, 0 remain unreviewed.
+- `commit-review-ledger.tsv`: 397 historical commits (172 upstream-side, 225 Qaspa-side); 397 have explicit review status/disposition/evidence, 0 remain unreviewed.
 - `non-overlap-source-review.tsv`: eight high-risk one-sided paths with source review; CI verifies side membership, classification and all pinned blob IDs.
 - `dependency-refresh-review.tsv`: crate-by-crate decisions for the upstream HEAD dependency refresh (12 package rows) plus the separate chacha20 0.10.x applicability decision; ADAPT/KEEP/SKIP/DEFER.
 - `restoration-path-review.tsv` and `restoration-review.md`: all 1,481 paths in the historical service restoration, exact blob/mode/provenance classifications, merge decomposition and explicit source/runtime limits.
 - `large-import-path-review.tsv`: all 1,135 paths across the 334-path wallet sibling patch, 351-path testnet sibling patch and 450-path initial Flutter import, with exact source/baseline identities and per-path review coverage.
 - `VALIDATION.md`: current goal-to-evidence map, decision/review-depth contract, qualified PR #23 runs and Qaspa feature-preservation proof.
 
-Method: the common-base commit SHA is resolvable and is verified as an ancestor of both pinned refs. The reviewed path manifests retain the previously audited 669/2,475-path deltas and the three verified Qaspa post-snapshot updates. The new full-history Git workflow regenerates path deltas from the pinned common base and both pinned heads, compares them with the tracked manifests, validates the 141 overlap rows and the eight one-sided sidecar rows against exact tree blobs, and uploads a reproducible artifact. The manifests are no longer accepted solely as retained snapshots; CI must prove they match the pinned Git trees.
+Method: the common-base commit SHA is resolvable and verified as an ancestor of both pinned refs. The manifests reproduce the full 669/2,495-path deltas; source evidence from the earlier 372-row audit is retained and the 25 new Qaspa commits are explicitly classified. The new full-history Git workflow regenerates path deltas from the pinned common base and both pinned heads, compares them with the tracked manifests, validates the 141 overlap rows and the eight one-sided sidecar rows against exact tree blobs, and uploads a reproducible artifact. The manifests are no longer accepted solely as retained snapshots; CI must prove they match the pinned Git trees.
 
 Limitations:
 - Blob SHA changes do not prove textual conflicts.
@@ -50,7 +50,7 @@ Limitations:
 
 ## Semantic review progress
 
-All 172 upstream-side ledger rows at the pinned upstream ref now have explicit dispositions. Qaspa-side commit-level review is complete for the pinned 200 Qaspa-side rows. This does not mean every cross-path dependency or runtime behavior is integration-qualified; those remain covered by the package/dependency plan and staged E2E gates. The overlap ledger retains 141 previously reviewed paths.
+All 172 upstream-side ledger rows at the pinned upstream ref now have explicit dispositions. Qaspa-side commit-level review is complete for the pinned 225 Qaspa-side rows. This does not mean every cross-path dependency or runtime behavior is integration-qualified; those remain covered by the package/dependency plan and staged E2E gates. The overlap ledger retains 141 previously reviewed paths.
 
 Additional source-review decisions recorded after the initial ledger refresh:
 - pre-Toccata standard-mass activation window: defer as a coherent activation bundle;
@@ -61,7 +61,7 @@ Additional source-review decisions recorded after the initial ledger refresh:
 - SECURITY.md: adapt Qaspa private reporting guidance without upstream reward promises;
 - upstream HEAD dependency refresh (#1182): review 12 package changes independently; adapt URL/HTTP2/TLS patches with subsystem tests, keep the already-matching percent-encoding version, skip packages absent from Qaspa's graph, and defer native compression/concurrency updates until platform/storage tests.
 
-The first implementation trial is complete at PR #23 source `5042da0801103d57ec78c2809a6f781d53f27ace`: a bounded non-consensus package slice (spin dependency + MASM package include), with successful root workspace checks and verified package archives/builds on Ubuntu and Windows MSVC. The [qualification report](./VALIDATION.md) records its exact source/tree, all four completed runs and the unchanged Qaspa production-source proof. Later runtime migration packages retain their own acceptance gates.
+The historical first implementation trial completed at PR #23 source `5042da0801103d57ec78c2809a6f781d53f27ace`: a bounded non-consensus package slice (spin dependency + MASM package include), with successful root workspace checks and verified package archives/builds on Ubuntu and Windows MSVC. The [qualification report](./VALIDATION.md) records its exact source/tree, all four completed runs and the unchanged Qaspa production-source proof. Current PR #23 source `153e6d920c9480cd6922cb526f1b5f68627626e1` incorporates master625f and requires its own four runs; their observed results are recorded in the PR body. Later runtime migration packages retain their own acceptance gates.
 
 
 ## Repeatable refresh tool
@@ -73,11 +73,11 @@ Each commit has an explicit `decision`: upstream `PORT` / `ADAPT` / `REJECT` / `
 
 ## Final review status
 
-- Unique commit rows: 372 (172 upstream-side + 200 Qaspa-side).
-- Classified with explicit decision/source-review status/disposition/evidence/reviewer marker: 372/372.
+- Unique commit rows: 397 (172 upstream-side + 225 Qaspa-side).
+- Classified with explicit decision/source-review status/disposition/evidence/reviewer marker: 397/397.
 - Unreviewed commit rows: 0.
 - Reviewed path overlaps: 141.
-- First implementation trial: PR #23, Draft for maintainer review; its exact-source package and root checks passed. See [the evidence record](./VALIDATION.md#exact-source-ci-evidence).
+- First implementation trial: PR #23, Draft for maintainer review; the historical qualified slice and the refreshed-source check results are distinguished in its PR body. See [the evidence record](./VALIDATION.md#exact-source-ci-evidence).
 - Repeatable refresh: scripts/upstream-sync/refresh_inventory.py. [PR #18](https://github.com/qaspa-org/qaspa/pull/18) must record the tested revision, exact-source inventory/root results and artifact digest for this ledger revision; historical earlier results do not qualify a later changed revision.
 
 

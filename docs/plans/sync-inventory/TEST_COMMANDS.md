@@ -1,8 +1,11 @@
 # Команды и границы проверок
 
-Каталог проверен по исходникам на Qaspa baseline
-`66aef64f3830a4b5bdc5431bdf27c54f59c43fca`. **Ни одна запись каталога не является
-заявлением о новом выполненном PASS.** Уже полученный CI evidence находится в
+Каталог первоначально проверен по исходникам на Qaspa baseline
+`66aef64f3830a4b5bdc5431bdf27c54f59c43fca`. Текущий baseline —
+`625fba6976268fe26ec49806ab3f97ab8fdecd85`: [полный post-pin intake](./CURRENT_BASELINE.md)
+подтвердил неизменность production/manifests/workflows и существующих target names;
+изменились два test files, их исправления уже учтены. **Ни одна запись каталога
+не является заявлением о новом выполненном PASS.** Уже полученный CI evidence находится в
 [VALIDATION](./VALIDATION.md) и соответствующем PR на exact source SHA.
 
 ## Правила запуска

@@ -2,11 +2,13 @@
 
 **Current audit and trial evidence:** [Migration ledger qualification](./sync-inventory/VALIDATION.md) and the current machine-readable ledger supersede historical row counts, review-depth totals and CI snapshots in this chronological addendum. Earlier queued/failed runs remain historical evidence, not the current qualification status. The full migration and paused PR #20 intake retain their separate gates.
 
-**Status:** planning reconciliation only. This document does not approve a Genesis design, implement protocol behavior, or claim production readiness.
+**Current product authority:** the owner-accepted [product plan](../product/README.md) and [D01–D19 decision register](../product/DECISION_REGISTER.md), integrated in master `625fba6976268fe26ec49806ab3f97ab8fdecd85`, supersede older proposed release scope and unresolved-direction statements below. The current [implementation entry](./sync-inventory/START_HERE.md) and [DEC crosswalk](./sync-inventory/DECISIONS.md) distinguish accepted full B → compatible invoice A from remaining exact protocol/measurement/launch closures. Historical PR #19 candidate bytes are not a frozen protocol contract.
 
-**Parent plan:** [RUSTY_KASPA_FULL_SYNC_PLAN.md](./RUSTY_KASPA_FULL_SYNC_PLAN.md)  
-**Related design proposal:** [PR #19 — Genesis v1 PQ one-time receive invoices](https://github.com/qaspa-org/qaspa/pull/19)  
-**Related audit:** [PR #16 — Qaspa MVP, post-quantum security and launch audit](https://github.com/qaspa-org/qaspa/pull/16)  
+**Status:** source and planning reconciliation. This addendum itself does not implement or qualify protocol behavior. Accepted product direction is recorded in the canonical product plan; runtime, independent review and public-release gates remain separate.
+
+**Parent plan:** [RUSTY_KASPA_FULL_SYNC_PLAN.md](./RUSTY_KASPA_FULL_SYNC_PLAN.md)\
+**Related design proposal:** [PR #19 — Genesis v1 PQ one-time receive invoices](https://github.com/qaspa-org/qaspa/pull/19)\
+**Related audit:** [PR #16 — Qaspa MVP, post-quantum security and launch audit](https://github.com/qaspa-org/qaspa/pull/16)\
 **Baseline at reconciliation:** Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`; Rusty Kaspa master `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`; sync-plan HEAD at time of review `084be66c12e159b7c6d8226b962198a2a66e9ea9`; PR #19 HEAD `016a582221f1162714abb23f4a0efa8365a4bdd1`.
 
 ## 1. Why this addendum exists
