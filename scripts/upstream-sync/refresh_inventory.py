@@ -227,9 +227,9 @@ def main() -> int:
         reviews[key] = row
 
     upstream_commits = rev_list(repo, upstream, base)
-    qaspa_commits = rev_list(repo, qaspa, base, upstream)
+    qaspa_side_commits = rev_list(repo, qaspa, base, upstream)
     up_rows = build_commit_rows(repo, "UPSTREAM", upstream_commits, reviews)
-    qa_rows = build_commit_rows(repo, "QASPA", qaspa_commits, reviews)
+    qa_rows = build_commit_rows(repo, "QASPA", qaspa_side_commits, reviews)
 
     base_tree = tree_map(repo, base)
     upstream_tree = tree_map(repo, upstream)
@@ -244,7 +244,7 @@ def main() -> int:
     commit_fields = ["sha", "date", "parents", "merge", "subject", "changed_paths", "changed_path_list",
                      "review_status", "disposition", "evidence", "reviewer"]
     write_tsv(out_dir / "upstream-commits.tsv", commit_fields, up_rows)
-    write_tsv(out_dir / "qaspa-commits.tsv", commit_fields, qa_rows)
+    write_tsv(out_dir / "qaspa-side-commits.tsv", commit_fields, qa_rows)
     write_tsv(out_dir / "upstream-changed-paths.tsv",
               ["status", "path", "base_blob", "head_blob"], up_paths)
     write_tsv(out_dir / "qaspa-changed-paths.tsv",
@@ -274,7 +274,7 @@ def main() -> int:
         "upstream_blob_count": len(upstream_tree),
         "qaspa_blob_count": len(qaspa_tree),
         "upstream_commit_count": len(upstream_commits),
-        "qaspa_only_commit_count": len(qaspa_commits),
+        "qaspa_side_commit_count": len(qaspa_side_commits),
         "upstream_changed_path_count": len(up_paths),
         "qaspa_changed_path_count": len(qa_paths),
         "overlap_path_count": len(overlaps),
@@ -287,7 +287,7 @@ def main() -> int:
     if args.check:
         problems.extend(compare_sets("UPSTREAM", set(upstream_commits),
                                      {r["sha"] for r in ledger_rows if r["side"] == "UPSTREAM"}))
-        problems.extend(compare_sets("QASPA", set(qaspa_commits),
+        problems.extend(compare_sets("QASPA", set(qaspa_side_commits),
                                      {r["sha"] for r in ledger_rows if r["side"] == "QASPA"}))
         if unreviewed_commits:
             problems.append(f"{len(unreviewed_commits)} commit rows lack a reviewed disposition/evidence")
