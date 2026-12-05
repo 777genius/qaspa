@@ -354,7 +354,11 @@ impl RpcCoreService {
         let Some(utxoindex) = self.utxoindex.clone() else {
             return Err(RpcError::NoUtxoIndex);
         };
-        Ok(utxoindex.get_utxos_by_script_public_keys(script_public_keys).await.unwrap_or_default())
+        let utxos = utxoindex
+            .get_utxos_by_script_public_keys(script_public_keys)
+            .await
+            .map_err(|err| RpcError::General(format!("UTXO index query failed: {err}")))?;
+        Ok(utxos)
     }
 
     async fn get_balance_by_script_public_key<'a>(
@@ -367,7 +371,11 @@ impl RpcCoreService {
         let Some(utxoindex) = self.utxoindex.clone() else {
             return Err(RpcError::NoUtxoIndex);
         };
-        Ok(utxoindex.get_balance_by_script_public_keys(script_public_keys).await.unwrap_or_default())
+        let balances = utxoindex
+            .get_balance_by_script_public_keys(script_public_keys)
+            .await
+            .map_err(|err| RpcError::General(format!("UTXO balance query failed: {err}")))?;
+        Ok(balances)
     }
 
     fn extract_tx_query(&self, filter_transaction_pool: bool, include_orphan_pool: bool) -> RpcResult<TransactionQuery> {
