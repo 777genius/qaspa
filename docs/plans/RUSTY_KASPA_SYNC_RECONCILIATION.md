@@ -1648,3 +1648,21 @@ The path-level reconciliation pass has identified and documented the high-risk i
 - Mainnet or pooled-mining readiness.
 
 **Execution rule:** the documentation now supports starting and continuing bounded Phase 0/1 review work, and a specific implementation package may proceed only after its own commit/consumer evidence and owner decisions are satisfied. Do not treat 141/141 path review as a blanket authorization to port all upstream commits or to launch mainnet.
+
+
+## 63. Ninth commit-history review batch: ML-DSA test claims, network harness and wallet/CI fixes
+
+Eight Qaspa history commits were inspected at patch level and dispositioned in commit-review-ledger.tsv:
+
+- ML-DSA test expansion (5dd22b3): the historical suite adds serialization/trait coverage, but its original zeroization test only verifies a copied byte vector's length after Drop, and it explicitly tests secret-key cloning. This is not cryptographic zeroization evidence; later changes remove clone paths and add zeroize-backed secret handling.
+- Network E2E scaffolding (f7bba74): the bash script starts five nodes and checks RPC/peer counts; Rust tests are ignored, is_alive() is hardcoded true, and block-propagation tests explicitly do not mine or submit a transaction. It is not an ML-DSA network transaction E2E and must not be counted as such.
+- Test correctness fixes (94c33ad): preserves the coinbase flag from RPC, uses monotonic node IDs after node removal and fixes Result handling. These are valid fixes; process-global stealth-policy mutation remains a separate test-isolation concern.
+- Wallet mass tests (e357e8a): dynamic validate() expectations avoid brittle stage counts after Qaspa mass parameter changes; exact consensus/wallet fee-mass vectors are still required.
+- Stealth UTXO fallback (95f6482): adds a block-scan fallback when the UTXO index is unavailable, including coinbase maturity and spent-output tracking. It currently relies on error-string matching, unwraps RPC errors, lacks explicit reorg snapshot restart and needs bounds/cancellation before production reliance.
+- ML-DSA receive/delegation fix (b96a40e): rejects unsupported Level3/5 receive addresses while the current address version only supports Level2 and validates nonce against the maximum stored nonce, with an unsorted-store regression test.
+- Fallible ML-DSA API (86bfd54): adds try_generate_keypair/try_sign and FFI error propagation; compatibility wrappers intentionally still panic and the old signing function remains deterministic/empty-context. PR #19 requires hedged/context-bound signing before any genesis claim.
+- WASM/secret lifecycle fix (5660ddb): validates secret/public deserialization lengths, uses zeroize-backed SecretKey Drop and configures getrandom 0.3 for WASM. Later Zeroizing seed-lifetime work must remain in place.
+
+A further eight Qaspa history commits covering wallet runtime startup, OS-ephemeral daemon ports, centralized getrandom configuration, Docker cache-only E2E, explicit ignored test-target selection, wasm-opt reference-types, gRPC notification conversion and Flutter wallet import were also reviewed. The original Flutter commit included extensive .dart_tool and machine-local pub-cache artifacts; a later commit removed them, and they must remain ignored.
+
+Commit-level progress is now 133/369 reviewed (91 source/patch reviews and 42 scope dispositions); 236 rows remain. The 141/141 source-path overlap ledger is complete, but this does not substitute for the remaining commit-parent/patch review.
