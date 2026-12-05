@@ -1050,3 +1050,36 @@ Keep the contract test in the full-stack workflow before Docker image startup. I
 ### Go API and Python Socket.IO are separate transports
 
 The Explorer full-stack browser test uses the Python Socket.IO service in the E2E compose overlay. The Go API has a separate optional Socket.IO handler. PR #20 fixes its structured event payload handling, but no dedicated Go Socket.IO behavioral integration test is claimed. Do not infer that Python browser coverage validates the Go Socket.IO handler; keep a Go-specific payload/room/join/leave test as a separate acceptance item.
+
+## 31. Current implementation follow-through: PR #20 (live HEAD 2026-12-05)
+
+The separate current-master implementation/security PR has advanced beyond the earlier snapshots. Its live state was re-fetched on 2026-12-05:
+
+- PR #20 is open, non-Draft, mergeable, based on Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`.
+- Current PR #20 HEAD: `dd3225b6aae7c9ecad006867a87920d0ae657221`.
+- GitHub reports 70 changed files.
+- No independent review or inline review threads are present.
+- Five current workflow runs are all queued: Services API `47455505265`; Services Python `47455505273`; Services Explorer `47455505305`; Services Explorer Full-Stack E2E `47455505267`; root Tests `47455505296`. Their latest jobs are queued; no PASS or FAIL is claimed.
+
+### Implemented in the PR branch (not yet merged or CI-qualified)
+
+1. **API rate-limit identity:** upgrades Chi to v5.5.0, removes deprecated `middleware.RealIP`, resolves client IP from the socket peer by default and only trusts XFF when explicit trusted proxy CIDRs are configured. Tests cover spoofed XFF/X-Real-IP, valid trusted chains and untrusted direct peers attempting to inject trusted-looking hops.
+2. **Bounded rate-limit state:** adds a shared overflow limiter rather than evicting active per-IP buckets when the visitor map is full; `Stop()` is idempotent. Response logging now preserves optional `http.Hijacker`/`http.Flusher` interfaces needed by WebSocket/streaming handlers.
+3. **API readiness and Kaspad reconnect:** `/health` reports DB and Kaspad connectivity; gRPC readiness waits for `connectivity.Ready`, streams have explicit cancellation boundaries, timed-out/failed streams are reset so late responses cannot be routed to a subsequent request.
+4. **Database-backed API E2E:** Services API workflow now runs Testcontainers PostgreSQL handler/use-case/repository tests before build.
+5. **Full-stack Explorer E2E:** adds a devnet → three miner containers → indexer → PostgreSQL → REST API → Socket.IO → Playwright workflow. Startup checks node/controller health, verifies miner creation and running state, waits for API/DB/Kaspad readiness, compares live node DAG/sink with indexed DB/API, and requires new block and DAA progress. It collects container logs on failure and cleans up the services/miners.
+6. **No false transaction pass:** missing live transaction/coinbase data now fails relevant tests rather than being silently skipped; the browser tests include live block rendering, Socket.IO block event, block → coinbase transaction → payout address navigation and address balance/UTXO visibility. Remaining skipped cases (e.g. insufficient blocks for ordering or API fields not implemented) are explicitly conditional and do not prove those features.
+7. **RPC cursor allocation fix:** `RpcScriptVersionCursor::deserialize` now rejects lengths outside 46–10,046 bytes before allocation, validates the embedded script length against the canonical key layout, and has tests for u32::MAX, oversized, mismatched, truncated, minimum and maximum keys, including the public request decoder.
+8. **BIP32 equality fix:** `XPrv::ct_eq` now compares `self` against `other` key bytes and has tests for equal and different secret keys with identical derivation metadata.
+9. **ML-DSA secret handling:** enables the upstream `ml-dsa/zeroize` feature, wraps seed/deserialization temporaries in zeroizing guards, wipes expanded signing-key buffers after copying, and removes Clone from ML-DSA keypair/master-seed secret containers. This reduces accidental secret duplication; it still needs dependency/API compile checks and lifecycle review.
+
+### Remaining acceptance gates for PR #20
+
+- Wait for and inspect all five CI workflows on the exact current HEAD; queued is not PASS.
+- Inspect complete job logs for any failure; do not rerun queued jobs or treat queue time as failure.
+- Independently review the API rate-limit logic, Kaspad reconnect race/timeout semantics, RPC decoder, ML-DSA zeroization assumptions and all new E2E harness paths.
+- Confirm the full-stack workflow actually passes on a clean runner; source assertions and Dockerfile health checks do not prove the live path.
+- The browser suite currently proves live blocks/socket event and one block→coinbase→address journey, not all transaction search/detail, reorg recovery or PQ payment behavior.
+- The new full-stack workflow is development-network E2E only. It does not prove immutable Qaspa chain identity, mainnet economics, coinbase maturity/spend with ML-DSA, pool payout, or Genesis v1 readiness.
+
+**Disposition:** PR #20 now contains concrete fixes for the earlier P1 API spoofing and RPC allocation findings plus the BIP32 equality defect and stronger development E2E. None is considered merged or verified until current-head CI passes and independent review is completed. The Qaspa/Rusty full synchronization itself remains a separate, much larger migration campaign.
