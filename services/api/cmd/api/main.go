@@ -72,6 +72,12 @@ func main() {
 	// Load configuration
 	cfg := config.Load()
 
+	// Validate configuration before constructing middleware. Chi panics when a trusted
+	// proxy CIDR is malformed; fail with an actionable startup error instead.
+	if err := cfg.Validate(); err != nil {
+		log.Fatalf("invalid configuration: %v", err)
+	}
+
 	// Validate required configuration
 	if cfg.Database.URL == "" {
 		log.Fatal("DATABASE_URL environment variable is required")
