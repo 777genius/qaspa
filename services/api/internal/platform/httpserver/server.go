@@ -22,7 +22,11 @@ type Server struct {
 	rateLimiter *RateLimiter
 }
 
-func NewServer(cfg *config.Config, logger *zap.Logger) *Server {
+func NewServer(cfg *config.Config, logger *zap.Logger) (*Server, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid HTTP server configuration: %w", err)
+	}
+
 	r := chi.NewRouter()
 
 	// Global middleware
@@ -71,7 +75,7 @@ func NewServer(cfg *config.Config, logger *zap.Logger) *Server {
 		logger:      logger,
 		config:      cfg,
 		rateLimiter: rateLimiter,
-	}
+	}, nil
 }
 
 func (s *Server) Router() *chi.Mux {
