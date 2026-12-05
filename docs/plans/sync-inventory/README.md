@@ -23,7 +23,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
-- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Seventy-nine high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage/Kaspad/WASM/notification paths have source-level dispositions; the remaining 62 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
+- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Eighty-one high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage/Kaspad/WASM/notification paths have source-level dispositions; the remaining 60 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
 - `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 88 high-impact upstream commits and 13 Qaspa PQ/privacy/E2E/FFI/service-restoration history commits now have explicit review status/disposition/evidence notes; 101 of 369 rows are reviewed and 268 remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 - `non-overlap-source-review.tsv`: a separate source-review sidecar for high-risk paths that changed on only one side and therefore do not appear in the 141-path overlap ledger. Six non-overlap paths are reviewed (wallet mass estimator, PSKT conversion, Qaspa's generic signer, test-only stealth notification helper, Qaspa ML-DSA master wallet/delegation and ML-DSA BIP39 entropy provenance); these do not inflate overlap or commit review counts.
 
@@ -123,3 +123,5 @@ The fifteenth upstream review batch records unknown-script-version acceptance se
 The sixteenth upstream review batch adds the block-reward RPC compatibility requirements and explicit WASM script-builder flags; upstream GetBlockRewardInfo uses protobuf fields 1116/1117 already occupied by Qaspa view-tag messages, so reallocation/versioning is mandatory (§52).
 
 The seventeenth overlap batch covers strict wallet key-data ID validation, Qaspa network-specific maturity/compound mass, raw stealth generator outputs, SMT sync notification union and transactional PSKT WASM state rollback; see reconciliation addendum §53.
+
+The eighteenth overlap batch traces the RPC service's bounded ML-DSA anchor/stealth surface and the WRPC WASM client methods alongside upstream reward/SeqCommit/covenant endpoints; safe-RPC privacy and cursor limits remain mandatory (§54).
