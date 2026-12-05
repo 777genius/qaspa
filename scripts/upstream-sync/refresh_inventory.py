@@ -2,8 +2,8 @@
 """Rebuild and validate the Qaspa ↔ Rusty Kaspa synchronization inventory.
 
 This tool deliberately does not decide whether code should be ported. It rebuilds
-Git ancestry/tree evidence and preserves human-reviewed dispositions by SHA/path.
-New commits or overlaps are emitted as REVIEW_REQUIRED and make --check fail.
+Git ancestry/tree evidence and preserves human-reviewed dispositions by commit
+SHA or unchanged path/blob evidence. New or changed sources require review.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import csv
 import json
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Iterable
 
@@ -97,13 +98,18 @@ def overlap_delta(
     rows: list[dict[str, str]] = []
     for path in sorted(set(up) & set(qa)):
         old = prior.get(path, {})
-        rows.append({
+        source = {
             "path": path,
             "upstream_status": up[path]["status"],
             "qaspa_status": qa[path]["status"],
             "base_blob": up[path]["base_blob"],
             "upstream_blob": up[path]["head_blob"],
             "qaspa_blob": qa[path]["head_blob"],
+        }
+        if any(old.get(field) != value for field, value in source.items() if field != "path"):
+            old = {}
+        rows.append({
+            **source,
             "review_status": old.get("review_status", "NOT_REVIEWED"),
             "disposition": old.get("disposition", "REVIEW_REQUIRED"),
             "evidence": old.get("evidence", ""),
@@ -168,15 +174,18 @@ def build_commit_rows(
 
 
 
-def needs_review(status: str, disposition: str, evidence: str, reviewer: str) -> bool:
+def unresolved(value: str) -> bool:
+    value = value.strip().upper()
     unresolved = {"", "NOT_REVIEWED", "PENDING", "UNDECIDED"}
+    return value in unresolved or value.startswith("REVIEW_REQUIRED")
+
+
+def needs_review(status: str, disposition: str, evidence: str, reviewer: str) -> bool:
     return (
-        status in unresolved
-        or status.startswith("REVIEW_REQUIRED")
-        or disposition in unresolved
-        or disposition.startswith("REVIEW_REQUIRED")
-        or not evidence
-        or not reviewer
+        unresolved(status)
+        or unresolved(disposition)
+        or not evidence.strip()
+        or not reviewer.strip()
     )
 
 
@@ -189,6 +198,33 @@ def compare_sets(label: str, expected: set[str], actual: set[str]) -> list[str]:
     if stale:
         messages.append(f"{label}: {len(stale)} stale ledger commits: {', '.join(stale[:8])}")
     return messages
+
+
+def validate_commit_metadata(
+    side: str,
+    generated: list[dict[str, str]],
+    reviews: dict[tuple[str, str], dict[str, str]],
+) -> list[str]:
+    problems: list[str] = []
+    for commit in generated:
+        row = reviews.get((side, commit["sha"]))
+        if row is None:
+            continue  # Missing/stale rows are reported by compare_sets.
+        label = f"{side} {commit['sha']}"
+        if row["parent_shas"].replace(",", " ").split() != commit["parents"].split():
+            problems.append(f"commit parent metadata mismatch: {label}")
+        for field in ("merge", "subject"):
+            if row[field] != commit[field]:
+                problems.append(f"commit {field} metadata mismatch: {label}")
+        try:
+            recorded_date = datetime.fromisoformat(row["date"].replace("Z", "+00:00"))
+            actual_date = datetime.fromisoformat(commit["date"])
+        except ValueError:
+            problems.append(f"invalid commit date metadata: {label}")
+        else:
+            if recorded_date != actual_date:
+                problems.append(f"commit date metadata mismatch: {label}")
+    return problems
 
 
 
@@ -244,11 +280,11 @@ def validate_non_overlap_review(
                     f"expected {expected_blob}, got {row.get(field, '')}"
                 )
 
-        if not row.get("review_status", "").startswith("REVIEWED"):
+        if not row.get("review_status", "").strip().startswith("REVIEWED"):
             problems.append(f"non-overlap review path is not reviewed: {path}")
-        if not row.get("disposition"):
-            problems.append(f"non-overlap review path has no disposition: {path}")
-        if not row.get("evidence"):
+        if unresolved(row.get("disposition", "")):
+            problems.append(f"non-overlap review path has an unresolved disposition: {path}")
+        if not row.get("evidence", "").strip():
             problems.append(f"non-overlap review path has no evidence: {path}")
 
     return problems
@@ -262,14 +298,14 @@ def validate_dependency_review(
     """Ensure dependency decisions are complete, unique and tied to an inventoried upstream commit."""
     problems: list[str] = []
     seen: set[tuple[str, str]] = set()
-    allowed_prefixes = ("PORT", "ADAPT", "KEEP", "REPLACE", "SKIP", "DEFER", "REVIEW_REQUIRED")
+    allowed_prefixes = ("PORT", "ADAPT", "KEEP", "REPLACE", "SKIP", "DEFER")
     required = (
         "upstream_commit", "crate", "upstream_before", "upstream_after",
         "qaspa_current", "decision", "reason", "required_validation",
     )
 
     for row in rows:
-        missing = [field for field in required if not row.get(field)]
+        missing = [field for field in required if not row.get(field, "").strip()]
         if missing:
             problems.append(
                 f"dependency review row is missing fields {','.join(missing)}: "
@@ -285,7 +321,10 @@ def validate_dependency_review(
         seen.add(key)
         if commit not in upstream_commits:
             problems.append(f"dependency review references a non-inventoried upstream commit: {commit} {crate}")
-        if not row["decision"].startswith(allowed_prefixes):
+        decision = row["decision"].strip()
+        if unresolved(decision):
+            problems.append(f"dependency review has an unresolved decision: {commit} {crate} {decision}")
+        elif not any(decision == prefix or decision.startswith((prefix + "_", prefix + "-")) for prefix in allowed_prefixes):
             problems.append(f"dependency review has an unknown decision: {commit} {crate} {row['decision']}")
 
     return problems
@@ -319,12 +358,15 @@ def main() -> int:
     out_dir = (repo / args.out_dir).resolve()
 
     ledger_fields, ledger_rows = read_tsv(ledger_path)
-    required = {"side", "sha", "review_status", "disposition", "tests_evidence", "reviewer"}
+    required = {"side", "sha", "date", "merge", "parent_shas", "subject",
+                "review_status", "disposition", "tests_evidence", "reviewer"}
     if not required.issubset(set(ledger_fields)):
         raise RuntimeError(f"ledger is missing required columns: {sorted(required - set(ledger_fields))}")
 
     reviews: dict[tuple[str, str], dict[str, str]] = {}
     for row in ledger_rows:
+        if row["side"] not in {"UPSTREAM", "QASPA"}:
+            raise RuntimeError(f"unknown ledger side: {row['side']}")
         key = (row["side"], row["sha"])
         if key in reviews:
             raise RuntimeError(f"duplicate ledger row: {key}")
@@ -351,8 +393,16 @@ def main() -> int:
     if not required_dependency.issubset(set(dependency_fields)):
         raise RuntimeError(f"dependency review is missing required columns: {sorted(required_dependency - set(dependency_fields))}")
 
-    _, prior_overlap_rows = read_tsv(overlap_path)
-    prior_overlap = {r["path"]: r for r in prior_overlap_rows}
+    overlap_fields, prior_overlap_rows = read_tsv(overlap_path)
+    required_overlap = {"path", "upstream_status", "qaspa_status", "base_blob", "upstream_blob",
+                        "qaspa_blob", "review_status", "disposition", "evidence", "reviewed_at"}
+    if not required_overlap.issubset(set(overlap_fields)):
+        raise RuntimeError(f"overlap ledger is missing required columns: {sorted(required_overlap - set(overlap_fields))}")
+    prior_overlap: dict[str, dict[str, str]] = {}
+    for row in prior_overlap_rows:
+        if not row["path"].strip() or row["path"] in prior_overlap:
+            raise RuntimeError(f"empty or duplicate overlap ledger path: {row['path']}")
+        prior_overlap[row["path"]] = row
     overlaps = overlap_delta(up_paths, qa_paths, prior_overlap)
 
     commit_fields = ["sha", "date", "parents", "merge", "subject", "changed_paths", "changed_path_list",
@@ -403,6 +453,8 @@ def main() -> int:
             non_overlap_rows, up_paths, qa_paths, base_tree, upstream_tree, qaspa_tree
         ))
         problems.extend(validate_dependency_review(dependency_rows, set(upstream_commits)))
+        problems.extend(validate_commit_metadata("UPSTREAM", up_rows, reviews))
+        problems.extend(validate_commit_metadata("QASPA", qa_rows, reviews))
         problems.extend(compare_sets("UPSTREAM", set(upstream_commits),
                                      {r["sha"] for r in ledger_rows if r["side"] == "UPSTREAM"}))
         problems.extend(compare_sets("QASPA", set(qaspa_side_commits),

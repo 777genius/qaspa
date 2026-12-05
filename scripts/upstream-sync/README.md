@@ -1,6 +1,6 @@
 # Repeatable upstream synchronization inventory
 
-scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-path evidence from Git. It does not make migration decisions. Existing human dispositions are preserved by commit SHA and path; every newly discovered commit or overlap defaults to REVIEW_REQUIRED.
+scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-path evidence from Git. It does not make migration decisions. Existing human dispositions are preserved by commit SHA. Path reviews are preserved only when both delta statuses and all three source blob IDs are unchanged; new or changed sources require review.
 
 ## Requirements
 
@@ -40,8 +40,16 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
 2. The upstream ledger is base..upstream.
 3. The Qaspa-side ledger is qaspa --not base --not upstream. It means commits not reachable from the pinned current upstream ref; it can include commits imported from historical/diverged upstream branches as well as Qaspa-originated commits. The ledger disposition records that provenance; do not infer authorship from this side label.
 4. Merge commits remain explicit entries with every parent recorded; they are never flattened into an ambiguous patch list.
-5. New commits and new overlap paths are never auto-approved. They default to REVIEW_REQUIRED and make --check fail.
+5. New commits, new overlap paths and changed overlap source evidence default to REVIEW_REQUIRED and make --check fail. Old path evidence is not reused for new blobs.
 6. The script never cherry-picks, merges, pushes, edits the tracked ledger, or changes a branch.
 7. Use pinned refs for reproducible reviews. Move refs only when deliberately refreshing the baseline and re-review the resulting delta.
+8. Commit parents, merge flags, subjects and author dates must match Git objects. Equivalent timezone representations of an author date are accepted.
+9. Unresolved decisions, blank evidence, unknown commit sides and duplicate overlap rows fail validation. An explicit DEFER decision with evidence remains valid.
 
-The script uses only the Python standard library. The PR #18 CI workflow validates the pinned 372-row ledger and uploads the generated inventory as an artifact.
+Dependency decisions are checked for required fields, unique commit/crate pairs, membership in the pinned upstream history and resolved decision labels. Version comparisons and completeness of the selected dependency review remain source-review responsibilities.
+
+Run the unit and real-Git CLI regression tests with:
+
+    python3 -m unittest discover -s scripts/upstream-sync/tests -v
+
+The script uses only the Python standard library. The PR #18 CI workflow checks out the event's exact source commit, runs the tests, validates the pinned 372-row ledger and uploads the generated inventory, including diagnostics when ledger validation fails.

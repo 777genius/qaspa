@@ -52,7 +52,7 @@ This is not yet a completed migration. First implementation trial: a bounded non
 
 ## Repeatable refresh tool
 
-Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and path manifests from pinned Git refs. It preserves human decisions by SHA/path and marks newly discovered changes REVIEW_REQUIRED. The `Upstream Sync Inventory` workflow runs the tool with `--check --verify-path-manifests --non-overlap-ledger --dependency-review` and uploads a reproducible artifact. See [tool usage](../../../scripts/upstream-sync/README.md).
+Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and path manifests from pinned Git refs. It preserves commit decisions by SHA and path decisions only for identical delta statuses and base/upstream/Qaspa blob IDs. New or changed sources require review. Commit metadata is checked against Git objects; unresolved decisions and duplicate/unknown ledger identities fail validation. The `Upstream Sync Inventory` workflow runs the tool with `--check --verify-path-manifests --non-overlap-ledger --dependency-review` and uploads a reproducible artifact. See [tool usage](../../../scripts/upstream-sync/README.md).
 
 
 ## Final review status
