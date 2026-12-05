@@ -1113,3 +1113,10 @@ Before enabling stealth accounts on every client, freeze one transport policy an
 | C. Poll stealth UTXO/delegation state over existing RPC methods | 5/10 · 220–450 LOC | 6/10 | 6/10 | Avoids protobuf changes but adds latency, load and reorg complexity; not recommended as the primary path |
 
 **Recommended default:** B if gRPC is part of the supported native-wallet contract; otherwise A, explicitly enforced at connection setup. Do not silently drop notifications while claiming transport parity. Required E2E: connect over each supported transport, receive a stealth output, confirm it, process a reorg, observe expiry warning, and recover after reconnect. The test must assert both notification payload and wallet state transition.
+
+
+### 7.10 RPC cursor bounds must cover every untrusted transport
+
+The current custom RPC wire deserializer for `RpcScriptVersionCursor` now bounds `cursor_key` before allocation: minimum 46 bytes, maximum 10,046 bytes (10-byte script-version/length prefix + at most 10,000 script bytes + 36-byte outpoint). It then validates that the embedded script length matches the canonical key layout. Regression tests cover the public request decoder with `u32::MAX`, direct cursor decode with `u32::MAX`, over-maximum length, embedded-length mismatch, truncated data, and exact minimum/maximum valid keys. This closes the unbounded allocation path in that custom wire decoder.
+
+One transport qualification remains: `RpcScriptVersionCursor` and `GetUtxosByScriptVersionRequest` also derive Serde `Deserialize`, and `cursor_key` is represented as a `Vec<u8>`. Before calling this fully closed, verify that no untrusted JSON/Serde RPC entrypoint can deserialize this request through the derived implementation. If such a path exists, add a bounded sequence/byte visitor applying the same 46–10,046 bounds and embedded-length validation before allocation, with a JSON regression test. Do not assume the custom wire-deserializer tests cover the Serde path.
