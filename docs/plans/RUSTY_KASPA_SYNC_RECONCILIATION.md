@@ -163,7 +163,7 @@ The plan is execution-ready only when:
 - all baselines and generated inventories are reproducible;
 - each upstream commit/merge parent has a review disposition, or an explicit bounded rule explains why a class is deferred to a named phase;
 - each of the 141 overlaps has an owner-neutral reconciliation instruction or a verified “no semantic coupling” reason;
-- all Qaspa-only changes and restored services have preservation/consumer checks;
+- all Qaspa-side changes and restored services have preservation/consumer checks;
 - every consensus-sensitive owner decision is marked DECIDED or explicitly blocks the dependent phase;
 - every P0/P1 risk maps to a source location, an implementation task, a regression/E2E test and a release gate;
 - the PQ one-time invoice proposal is integrated as a candidate design without being treated as approved or implemented;
@@ -510,7 +510,7 @@ Four more paths were inspected at both exact baseline refs and assigned explicit
 
 | Overlap path | Confirmed difference | Safe disposition |
 |---|---|---|
-| `rpc/grpc/core/proto/messages.proto` | Qaspa and upstream assign different RPC request/response meanings to the same protobuf field numbers 1114, 1116, 1118, 1120 and 1122 | **Hard wire-compatibility gate:** reallocate Qaspa-only messages to unused field numbers or use a versioned package/service; regenerate and test every Go/JS client. Never merge these proto definitions unchanged |
+| `rpc/grpc/core/proto/messages.proto` | Qaspa and upstream assign different RPC request/response meanings to the same protobuf field numbers 1114, 1116, 1118, 1120 and 1122 | **Hard wire-compatibility gate:** reallocate Qaspa-side messages to unused field numbers or use a versioned package/service; regenerate and test every Go/JS client. Never merge these proto definitions unchanged |
 | `rpc/core/src/model/message.rs` | Qaspa adds script-version UTXO scan, stealth view-tag, ML-DSA anchor/delegation messages; upstream adds UTXO-by-address-v2 and covenant UTXO queries | Preserve Qaspa wallet/privacy/PQ RPCs and adapt upstream covenant/DAA filtering; test binary serializer versions and RPC/GRPC/WRPC parity |
 | `rpc/service/src/converter/consensus.rs` | Qaspa retains Result-based conversion errors and stealth-output notifications; upstream adds covenant, storage-mass and compute-budget fields but uses unwrap/expect in conversion paths | Merge the fields without regressing fallible error handling or dropping Qaspa privacy metadata |
 | `protocol/flows/src/ibd/flow.rs` | Qaspa uses `HeaderFormat` negotiation and body-only IBD; upstream adds chunked header transfer, separate SMT-stability gating, relay-block version guard and saturating arithmetic | Reconcile protocol formats, resume/reorg behavior, old/new peer compatibility, resource bounds and overflow handling; preserve body-only IBD if compatible |
@@ -529,7 +529,7 @@ This is an exact schema collision, not a hypothetical API concern. In the `messa
 
 The response oneof has the corresponding 1115/1117/1119/1121/1123 collisions. A protobuf wire message using one of these tags would be decoded as a different request/response by the other schema. Before merging or releasing the combined schema:
 1. establish whether any Qaspa clients or deployed nodes have already used these field numbers;
-2. if they are not externally committed, assign the Qaspa-only extensions a non-overlapping field-number range;
+2. if they are not externally committed, assign the Qaspa-side extensions a non-overlapping field-number range;
 3. if any are already deployed, do not reuse or reinterpret them—use a new versioned service/package or an explicit compatibility bridge;
 4. regenerate Rust/Go/JS bindings and add golden wire-encoding/decoding tests for both legacy and new clients.
 
@@ -746,9 +746,9 @@ Qaspa's `RpcTransaction` JSON model uses `mass` as the serialized field and defa
 - 310 rows remain unreviewed.
 
 
-## 32. Qaspa-only ScriptClass divergence is a storage compatibility boundary
+## 32. Qaspa-side ScriptClass divergence is a storage compatibility boundary
 
-`crypto/txscript/src/script_class.rs` is **not one of the 141 same-path overlap entries**: at the pinned common base `3be6630f` and upstream HEAD `68cf8a51`, its blob is still `9d9b84b7`; Qaspa HEAD `d32b0316` has changed it to blob `ddd8c425`. This is a Qaspa-only divergence, discovered during the wider compatibility review, not an additional overlap path. Qaspa's ScriptClass contains direct ML-DSA and stealth classes, while upstream Toccata adds covenant/authorization classes. ScriptClass is serialized and participates in index/API behavior; its variant discriminants are therefore not cosmetic enum ordering.
+`crypto/txscript/src/script_class.rs` is **not one of the 141 same-path overlap entries**: at the pinned common base `3be6630f` and upstream HEAD `68cf8a51`, its blob is still `9d9b84b7`; Qaspa HEAD `d32b0316` has changed it to blob `ddd8c425`. This is a Qaspa-side divergence, discovered during the wider compatibility review, not an additional overlap path. Qaspa's ScriptClass contains direct ML-DSA and stealth classes, while upstream Toccata adds covenant/authorization classes. ScriptClass is serialized and participates in index/API behavior; its variant discriminants are therefore not cosmetic enum ordering.
 
 Required reconciliation:
 - preserve all existing Qaspa discriminants and their historical decoding;
@@ -760,7 +760,7 @@ Required reconciliation:
 ### Updated overlap progress
 
 - The overlap manifest currently has 35 of 141 source-reviewed paths; 106 remain `NOT_REVIEWED`.
-- ScriptClass and `wallet/core/src/wallet/mod.rs` are separately tracked Qaspa-only divergences outside the 141-path overlap set; do not inflate overlap-review progress with these additional reviews.
+- ScriptClass and `wallet/core/src/wallet/mod.rs` are separately tracked Qaspa-side divergences outside the 141-path overlap set; do not inflate overlap-review progress with these additional reviews.
 
 
 ## 33. Wallet mass, PSKT and signer review outside the overlap set
@@ -773,7 +773,7 @@ Three wallet paths were inspected at the exact common-base, Qaspa and upstream r
 | `wallet/pskt/src/convert.rs` | Qaspa is byte-identical to common base; upstream changed | Qaspa PSKT conversion carries only `sig_op_count`; upstream adds `compute_budget` to transaction input mass but explicitly leaves v1 `ComputeCommit::ComputeBudget` PSKT support as TODO | Defer with tx-v1/compute-budget activation; require v0/v1 round-trip, malformed mass-variant and sighash commitment vectors |
 | `wallet/core/src/tx/generator/signer.rs` | Qaspa changed; upstream remains byte-identical to common base | Qaspa adds optional partial signing for stealth inputs; both Qaspa and upstream still use `sign_with_multiple_v2` (Schnorr) for generic wallet signing | Preserve the classical partial-sign lane, but add typed script-class-aware ML-DSA signing with fail-closed no-downgrade |
 
-`wallet/core/src/wallet/mod.rs` is a Qaspa-only divergence from the common base, not one of the 141 same-path overlap entries; its source disposition is recorded in `non-overlap-source-review.tsv`. Qaspa's ML-DSA master account can decrypt/unlock a master seed and sign delegation metadata for stealth accounts; that is key custody/delegation functionality, not a normal ML-DSA transaction spend account. The current generic signer remains Schnorr, and UTXO discovery/account selection still follows the legacy address-based path. Preserve the master/delegation lifecycle, but do not treat it as proof of PQ spend readiness.
+`wallet/core/src/wallet/mod.rs` is a Qaspa-side divergence from the common base, not one of the 141 same-path overlap entries; its source disposition is recorded in `non-overlap-source-review.tsv`. Qaspa's ML-DSA master account can decrypt/unlock a master seed and sign delegation metadata for stealth accounts; that is key custody/delegation functionality, not a normal ML-DSA transaction spend account. The current generic signer remains Schnorr, and UTXO discovery/account selection still follows the legacy address-based path. Preserve the master/delegation lifecycle, but do not treat it as proof of PQ spend readiness.
 
 ### Wallet qualification implications
 
@@ -788,7 +788,7 @@ Before calling the wallet ready for Genesis v1 PQ receive/spend, one coherent E2
 ### Review accounting
 
 - The 141-path overlap ledger currently stands at 35 reviewed / 106 unreviewed.
-- The separate non-overlap source-review sidecar contains 6 reviewed paths: 2 upstream-only wallet deltas and 4 Qaspa-only deltas (generic signer, test-only stealth notification helper, ML-DSA master wallet/delegation, and BIP39 entropy provenance).
+- The separate non-overlap source-review sidecar contains 6 reviewed paths: 2 upstream-only wallet deltas and 4 Qaspa-side deltas (generic signer, test-only stealth notification helper, ML-DSA master wallet/delegation, and BIP39 entropy provenance).
 - The commit ledger currently stands at 65/369 reviewed (52 upstream, 13 Qaspa); these sidecar reviews do not inflate commit or overlap counts.
 
 
@@ -849,12 +849,12 @@ Qaspa's `ConnBuilder` already has a `mem_budget` field and defaults it to 64 MiB
 
 ### Notification test-helper clarification
 
-The Qaspa-only `notify/src/notification.rs` delta is separately tracked in `non-overlap-source-review.tsv`, not the 141-path overlap ledger. `StealthUtxosChangedNotification` appears only inside `notify::notification::test_helpers::TestNotification`; the production `EventType`, `Scope` and subscription API do not expose a stealth-UTXO event. It is test scaffolding, not a live wallet notification feature. If a production stealth/PQ notification is required, implement and test the entire event/scope/subscription/RPC path, including reorg semantics.
+The Qaspa-side `notify/src/notification.rs` delta is separately tracked in `non-overlap-source-review.tsv`, not the 141-path overlap ledger. `StealthUtxosChangedNotification` appears only inside `notify::notification::test_helpers::TestNotification`; the production `EventType`, `Scope` and subscription API do not expose a stealth-UTXO event. It is test scaffolding, not a live wallet notification feature. If a production stealth/PQ notification is required, implement and test the entire event/scope/subscription/RPC path, including reorg semantics.
 
 ### Updated review accounting
 
 - 35 of 141 overlap paths have source-level review status and explicit dispositions; 106 remain `NOT_REVIEWED`.
-- The separate non-overlap sidecar now has 4 reviewed paths (3 wallet paths and the Qaspa-only notification test helper).
+- The separate non-overlap sidecar now has 4 reviewed paths (3 wallet paths and the Qaspa-side notification test helper).
 - The commit ledger remains 59 of 369 reviewed; these source-path reviews do not change the commit count.
 
 
@@ -1585,7 +1585,7 @@ The final ten previously unreviewed overlap paths were inspected at both pinned 
 
 - All 141/141 overlap paths now have source-level dispositions; there are no NOT_REVIEWED overlap rows.
 - The commit ledger remains a separate task: 117/369 commit rows have explicit source/patch dispositions, and 252 still need parent/patch review. Completing path review does not imply all commit history has been semantically reviewed.
-- The Qaspa-only and upstream-only sidecar has six reviewed high-risk paths; the overlap count does not include them.
+- The Qaspa-side and upstream-only sidecar has six reviewed high-risk paths; the overlap count does not include them.
 - PR #18 remains Draft: this completes the source-path inventory pass, not a production merge decision or the full semantic review of all 369 commits.
 
 
@@ -1599,7 +1599,7 @@ Three more same-path files were inspected and dispositioned:
 | `notify/src/events.rs` | Qaspa appends `StealthUtxosChanged` and `MasterDelegationExpiringSoon` to EventType/EventArray (11 entries vs upstream's 9) | Preserve append-only discriminants and event-array indexing. EventType presence alone does not prove production payload/handler wiring |
 | `indexes/utxoindex/Cargo.toml` | Upstream adds `itertools`, `zerocopy`, zerocopy-enabled hashes and hashmap-enabled utils for the shared DAA/covenant index model | Adopt only with the reviewed shared index model and storage migration; validate native/WASM feature resolution |
 
-### Two related Qaspa-only notification divergences
+### Two related Qaspa-side notification divergences
 
 The sidecar now separately records two paths that changed only on the Qaspa side and are **not** part of the 141 overlap count:
 
@@ -2075,7 +2075,7 @@ Add a separate PR-change intake ledger (distinct from the 369 commit ledger) con
 - classification: `PORT`, `ADAPT`, `KEEP-QASPA`, `REPLACE-WITH-UPSTREAM`, `SKIP-MVP`, or `REVIEW-REQUIRED`;
 - rationale, behavior/invariant preserved, consensus/wire/storage/API impact;
 - required tests and evidence;
-- disposition: merge through sync package, split into independent security PR, retain as Qaspa-only service work, or defer.
+- disposition: merge through sync package, split into independent security PR, retain as Qaspa-side service work, or defer.
 
 Do not infer provenance from a similar filename or commit message. Compare patch semantics and exact upstream ancestry. A fix that resembles an upstream fix is not automatically the same patch.
 
@@ -2100,7 +2100,7 @@ This table is only a routing hypothesis. It is not a final disposition. Each row
 PR #20 must not be merged as one 90+ file / 300+ commit unit merely because it is mergeable or its CI eventually passes. The sync work must first:
 
 1. Refresh Qaspa master, upstream master and the PR #20 head; record exact SHAs.
-2. Split PR #20's commit/path inventory into core sync candidates, Qaspa-only crypto/security, and restored-service changes.
+2. Split PR #20's commit/path inventory into core sync candidates, Qaspa-side crypto/security, and restored-service changes.
 3. Resolve dependency order: common types/toolchain → serialization/P2P/RPC → consensus/mass/mempool → mining/Stratum → wallet/ML-DSA/WASM → services/browser E2E.
 4. Identify overlapping or duplicate fixes already present on current master or upstream.
 5. Choose the narrowest integration boundary that preserves ancestry and allows exact-HEAD tests.
@@ -2239,11 +2239,11 @@ The 22 rows complete the Qaspa-side commit disposition pass. The combined ledger
 
 ## 25. Repeatable synchronization mechanism and current ledger status
 
-The current commit ledger contains 372 rows: 172 upstream-side and 200 Qaspa-only. 372 rows have explicit status, disposition, evidence and reviewer marker. The final Qaspa history batch completed the per-commit classification pass; this is a review inventory, not proof that all imported code paths are integration-qualified.
+The current commit ledger contains 372 rows: 172 upstream-side and 200 Qaspa-side. 372 rows have explicit status, disposition, evidence and reviewer marker. The final Qaspa history batch completed the per-commit classification pass; this is a review inventory, not proof that all imported code paths are integration-qualified.
 
 A repeatable refresh tool is now implemented in `scripts/upstream-sync/refresh_inventory.py`, with tests and an `Upstream Sync Inventory` GitHub Actions workflow. It:
 - checks common-base ancestry for both pinned refs;
-- calculates upstream commits separately from Qaspa-only commits, excluding upstream commits already present in Qaspa ancestry;
+- calculates upstream commits separately from Qaspa-side commits, excluding upstream commits already present in Qaspa ancestry;
 - retains merge parents and per-commit changed-path counts;
 - rebuilds base/head blob inventories and the overlap set;
 - preserves prior human dispositions by SHA/path and makes new changes REVIEW_REQUIRED;
@@ -2286,8 +2286,8 @@ The first synchronization trial PR #23 touches only Cargo.lock, workspace packag
 - **PQ wallet/master account and offline delegation:** retain key derivation, encrypted persistence, air-gap request/response and explicit chain/network binding; require backup/restore and real spend E2E.
 - **Stealth and one-time outputs:** retain ECDH/view-tag scanning, ephemeral-key lifecycle, orphan/reorg recovery and stealth change creation; do not claim that classical secp256k1/Schnorr spend is PQ-safe.
 - **Qaspa network identity and economics:** retain genesis, network/address prefixes, DAA/BPS, emission, coinbase and activation parameters; upstream defaults are not substitutes.
-- **Random priority fees and wallet privacy behavior:** retain as Qaspa-only optional behavior, with bounded ranges, overflow checks and native/WASM/CLI parity.
-- **Testnet Controller, miner agent and admin UI:** retain as Qaspa-only operator tooling; validate with the real devnet stack, not synthetic readiness.
+- **Random priority fees and wallet privacy behavior:** retain as Qaspa-side optional behavior, with bounded ranges, overflow checks and native/WASM/CLI parity.
+- **Testnet Controller, miner agent and admin UI:** retain as Qaspa-side operator tooling; validate with the real devnet stack, not synthetic readiness.
 - **Restored API/Explorer/indexer/socket/pool/faucet services:** keep their ownership and API contracts separate from consensus sync; do not let a core merge silently remove service source or weaken service E2E.
 
 The package graph is a review/dependency contract, not an authorization to activate every upstream consensus feature. Activation, chain identity and PQ protocol choices remain separate owner decisions where the source does not make them unambiguous.
