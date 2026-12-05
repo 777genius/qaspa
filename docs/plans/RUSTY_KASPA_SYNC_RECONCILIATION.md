@@ -1836,3 +1836,10 @@ Seven further Qaspa commits were reviewed:
 - The Qaspa address aliases are input/display compatibility aliases for existing regular prefixes, not a ChainId or independent genesis identity. The explorer documentation is mostly scaffolding/pseudocode; the `qaspa-mainnet` environment string is not authoritative until ChainId and genesis are frozen. Never use prefix aliases as a security boundary.
 
 The ledger now records **217/369 reviewed** (164 source/patch, 53 scope), including 112 upstream and 105 Qaspa; **152 remain NOT_REVIEWED** (60 upstream, 92 Qaspa). Remaining rows are predominantly docs, merge ancestry and dependency/CI, but the outstanding source-level PQ privacy row and all merge ancestry still require review before calling the audit complete.
+
+
+## 77. Classical stealth cryptographic review (2026-12-05)
+
+A deeper review of the already-dispositioned classic stealth implementation (`0259a80ad7bf032ed40ed553cd8c4db653be8a54`) confirms the internal ECDH/Schnorr derivation is parity-consistent: sender and receiver hash the x-coordinate of the shared point, and recipient spend-key derivation uses `Keypair::add_xonly_tweak` to normalize x-only parity. The two keyed BLAKE2b domains separate the view tag and blinding tweak; the view tag is only a 1-byte prefilter and full ownership verification follows. Each output uses a fresh ephemeral key, secret key structs zeroize on drop, and the derived-key test verifies the destination x-only public key.
+
+The implementation remains classical secp256k1 ECDH/Schnorr and is **not post-quantum safe**. The 32-byte tweak hash can very rarely exceed the curve order; the code returns a safe error rather than reducing modulo the order or using a biased conversion. Treat this as a negligible send retry condition, not a PQ guarantee. Keep this implementation only as a deferred/legacy path; the separate ML-DSA/PQ receive design still requires its own protocol, mempool and wallet E2E qualification.
