@@ -1542,7 +1542,7 @@ Five additional same-path files were inspected at both exact baseline refs and a
 
 ### Shared index-core path outside the overlap manifest
 
-Upstream introduces `indexes/core/src/indexed_utxos.rs` as a new shared data model; Qaspa has no corresponding path at the pinned baseline. It defines DAA-ordered script-key groups, DAA/covenant page cursors and a `CompactUtxoEntry` with optional covenant ID. Its custom Borsh deserializer explicitly supports the pre-Toccata entry shape as well as post-Toccata None/Some covenant IDs. This is recorded in `non-overlap-source-review.tsv`, not counted as an additional same-path overlap.
+Upstream substantially rewrites the existing common-base `indexes/core/src/indexed_utxos.rs` compact-entry type into a shared DAA/covenant-aware data model; the path itself is present and unchanged in Qaspa, while Qaspa's active UTXO index remains under `indexes/utxoindex/src/stores/indexed_utxos.rs`. The upstream version defines DAA-ordered script-key groups, DAA/covenant page cursors and a `CompactUtxoEntry` with optional covenant ID. Its custom Borsh deserializer explicitly supports the pre-Toccata entry shape as well as post-Toccata None/Some covenant IDs. This is an upstream-only content delta, recorded in `non-overlap-source-review.tsv`, not an added path or a same-path overlap.
 
 **Migration consequence:** before moving Qaspa's UTXO index to the shared model, freeze the database schema version, define whether to dual-read/write or perform a controlled rebuild, and test old database open, interrupted backfill, restart, reorg, cursor continuation and script-version stealth scan parity. A compile-clean crate move is not storage compatibility proof.
 
