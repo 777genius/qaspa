@@ -23,7 +23,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
-- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Forty-eight high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage/Kaspad/WASM/notification paths have source-level dispositions; the remaining 93 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
+- `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Fifty-four high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage/Kaspad/WASM/notification paths have source-level dispositions; the remaining 87 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
 - `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 76 high-impact upstream commits and 13 Qaspa PQ/privacy/E2E/FFI/service-restoration history commits now have explicit review status/disposition/evidence notes; 89 of 369 rows are reviewed and 280 remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 - `non-overlap-source-review.tsv`: a separate source-review sidecar for high-risk paths that changed on only one side and therefore do not appear in the 141-path overlap ledger. Six non-overlap paths are reviewed (wallet mass estimator, PSKT conversion, Qaspa's generic signer, test-only stealth notification helper, Qaspa ML-DSA master wallet/delegation and ML-DSA BIP39 entropy provenance); these do not inflate overlap or commit review counts.
 
@@ -109,3 +109,5 @@ Current implementation follow-through is tracked in PR #20: 70 changed files, in
 The ninth overlap batch reviews the RPC trait, generated gRPC client routes, WASM conversion surface and wallet derivation guards; see reconciliation addendum §45.
 
 The tenth overlap batch covers native/WASM client error mapping, txscript error variants, address-tracker bounds/mutation semantics and the Qaspa stealth UTXO notification state machine; see reconciliation addendum §46.
+
+The eleventh overlap batch covers ML-DSA master key storage, wallet settings, fail-closed stealth payment conversion, WASM signing/UTXO maturity errors and non-panicking UTXO sync shutdown; see reconciliation addendum §47.
