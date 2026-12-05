@@ -1377,3 +1377,42 @@ The old checklist's “ready for deployment” label is not evidence of a produc
 
 - 109 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 260 rows remain unreviewed.
+
+
+## 57. Fifth Qaspa-history review batch: ML-DSA sigop accounting, activation and delegation lifecycle
+
+Eight more Qaspa-side commits were inspected and dispositioned:
+
+| Qaspa commit | Patch finding | Safe disposition |
+|---|---|---|
+| `abd8b681` — ML-DSA sigop count | Adds `OpCheckSigMLDSA` to signature-operation counting | Preserve; otherwise ML-DSA verification work could bypass sigop accounting. Add mixed-signature resource vectors and benchmark per-sigop cost |
+| `1af2e15b` — ML-DSA mempool standardness | Adds `ScriptClass::PubKeyMLDSA` to standardness acceptance | Preserve class recognition but keep mempool standardness separate from consensus activation |
+| `13ba4bbd` — stealth scan progress | Adds CLI notification for processed blocks and claimed UTXOs | Preserve as non-consensus wallet UX; test listener lifecycle and mute/terminal behavior |
+| `03ae4a17` — master iteration 7 | Adds nightly/dispatch fuzz targets, property tests, versioned DelegationRecord v2 with custom Borsh v1 compatibility, master metrics and expiry watcher | Preserve the fuzz/state-machine tests and explicit Borsh migration; ordinary PR runs skip nightly fuzz, so require a separate scheduled/dispatch PASS |
+| `49ebe24c` — master iteration 8 | Adds network activation flag: mainnet `never`, testnet DAA 120,000,000, simnet/devnet `always`, plus a future-buffer guard and wallet auto-derivation check | Preserve mainnet disabled and current Qaspa testnet setting as evidence; owner approval is required for mainnet activation. Offline RPC-status behavior remains an explicit policy question |
+| `fb315c7d` — master iteration 10 | Adds delegation warning events, notification scope, metrics and custom Borsh v1/v2 record serialization | Preserve lifecycle events and v1/v2 compatibility; verify multi-wallet metrics attribution and watcher stop/restart behavior |
+| `8ae8238d` — stealth progress test stabilization | Copies the ML-DSA activation param into integration params and drains final progress events deterministically | Preserve test/production parameter parity and event-drain assertion |
+| `f3887405` — unique mass-test inputs | Fixes a consensus mass test to use unique outpoint indices rather than duplicate inputs | Preserve the fixture correction and separately test duplicate-input rejection |
+
+### Delegation watcher defects found and corrected in PR #20
+
+The original watcher had two independent defects:
+1. `current_daa_score + warn_window` could overflow `u64`; PR #20 now uses `saturating_add` and adds boundary tests at normal and `u64::MAX` values.
+2. `Wallet` stored an `Arc<DelegationExpiryWatcher>`, while the watcher stored an `Arc<Wallet>`, creating a strong-reference cycle that could retain the wallet indefinitely. PR #20 now stores `Weak<Wallet>`, upgrades only during event handling and exits cleanly when the wallet has been dropped.
+
+These code changes are present on the current PR #20 branch but remain subject to exact-head Rust CI and independent review.
+
+### Remaining policy question: offline auto-derivation
+
+The wallet checks `GetServerInfo.mldsa_master_enabled` before automatic master derivation when RPC is available. If no RPC exists or `get_server_info` fails, `fetch_mldsa_master_network_status` returns `None` and the current code continues with local auto-derivation. This does not make an inactive network accept ML-DSA transactions, but it can create a local master account while network activation is unknown.
+
+Before declaring this behavior final, choose explicitly:
+- **Fail closed for automatic derivation:** skip auto-derivation when network status is unknown; keep explicit manual/offline key creation separate.
+- **Offline derivation allowed:** keep current behavior but surface “network activation unknown” distinctly and never imply the account is spendable on the connected chain.
+
+This is a wallet UX/policy choice, not a consensus activation. Do not infer a mainnet enablement decision from it.
+
+### Updated ledger progress
+
+- 117 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 252 rows remain unreviewed.
