@@ -11,6 +11,15 @@ use tokio::sync::mpsc;
 use tokio::sync::watch;
 use tracing::{debug, error, info, warn};
 
+const MAX_STRATUM_LINE_BYTES: usize = 64 * 1024;
+
+/// Return true when any complete or partial Stratum line exceeds the byte limit.
+/// Splitting on newlines keeps batches of many small messages valid while
+/// bounding a peer that streams an unterminated JSON-RPC frame.
+fn has_oversized_stratum_line(buffer: &str) -> bool {
+    buffer.split('\n').any(|line| line.len() > MAX_STRATUM_LINE_BYTES)
+}
+
 /// Event handler function type
 pub type EventHandler = Arc<
     dyn Fn(
@@ -469,6 +478,17 @@ impl StratumListener {
 
                     line_buffer.push_str(&String::from_utf8_lossy(&data));
 
+                    // Bound both complete and unterminated frames before parsing or logging.
+                    // The socket read is only 1 KiB, so temporary overshoot is bounded too.
+                    if has_oversized_stratum_line(&line_buffer) {
+                        warn!(
+                            "[SECURITY] Stratum line from {}:{} exceeded {} bytes; disconnecting",
+                            ctx.remote_addr, ctx.remote_port, MAX_STRATUM_LINE_BYTES
+                        );
+                        ctx.disconnect();
+                        break;
+                    }
+
                     // Process complete lines
                     while let Some(newline_pos) = line_buffer.find('\n') {
                         let line = line_buffer[..newline_pos].trim().to_string();
@@ -897,5 +917,35 @@ impl StratumListener {
         } else {
             Ok(())
         }
+    }
+}
+
+
+#[cfg(test)]
+mod line_buffer_tests {
+    use super::*;
+
+    #[test]
+    fn accepts_maximum_complete_line() {
+        let line = format!("{}\\n", "x".repeat(MAX_STRATUM_LINE_BYTES));
+        assert!(!has_oversized_stratum_line(&line));
+    }
+
+    #[test]
+    fn rejects_oversized_complete_line() {
+        let line = format!("{}\\n", "x".repeat(MAX_STRATUM_LINE_BYTES + 1));
+        assert!(has_oversized_stratum_line(&line));
+    }
+
+    #[test]
+    fn rejects_oversized_unterminated_line() {
+        let line = "x".repeat(MAX_STRATUM_LINE_BYTES + 1);
+        assert!(has_oversized_stratum_line(&line));
+    }
+
+    #[test]
+    fn accepts_multiple_short_lines_in_one_buffer() {
+        let batch = format!("{}\\n{}\\n{}", "a".repeat(32), "b".repeat(64), "c".repeat(128));
+        assert!(!has_oversized_stratum_line(&batch));
     }
 }
