@@ -27,7 +27,7 @@ type Client struct {
 	responseTimeout time.Duration
 
 	// Serialize RPC calls - one request at a time to ensure correct response routing
-	callMu   sync.Mutex
+	callSem  chan struct{}
 	respChan chan *protowire.KaspadMessage
 
 	// Context for graceful shutdown
@@ -53,6 +53,7 @@ func NewClient(address string, logger *zap.Logger) (*Client, error) {
 		ctx:    ctx,
 		cancel:          cancel,
 		responseTimeout: 10 * time.Second,
+		callSem:         make(chan struct{}, 1),
 		// respChan is created fresh for each request in send()
 	}
 
@@ -201,10 +202,24 @@ func (c *Client) receiveLoop() {
 	}
 }
 
-func (c *Client) send(msg *protowire.KaspadMessage) (*protowire.KaspadMessage, error) {
-	// Serialize RPC calls - only one request at a time
-	c.callMu.Lock()
-	defer c.callMu.Unlock()
+func (c *Client) send(ctx context.Context, msg *protowire.KaspadMessage) (*protowire.KaspadMessage, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("request context is nil")
+	}
+
+	// Serialize RPC calls without making callers wait for the mutex after their
+	// request context has already been cancelled.
+	select {
+	case c.callSem <- struct{}{}:
+		defer func() { <-c.callSem }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-c.ctx.Done():
+		return nil, fmt.Errorf("client shutting down")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	// Create fresh channel for this request to prevent stale responses
 	respChan := make(chan *protowire.KaspadMessage, 1)
@@ -234,8 +249,11 @@ func (c *Client) send(msg *protowire.KaspadMessage) (*protowire.KaspadMessage, e
 	case resp := <-respChan:
 		c.clearResponseChannel(respChan)
 		return resp, nil
+	case <-ctx.Done():
+		c.resetStreamAfterFailedCall(respChan)
+		return nil, ctx.Err()
 	case <-c.ctx.Done():
-		c.clearResponseChannel(respChan)
+		c.resetStreamAfterFailedCall(respChan)
 		return nil, fmt.Errorf("client shutting down")
 	case <-timer.C:
 		c.resetStreamAfterFailedCall(respChan)
@@ -293,7 +311,7 @@ func (c *Client) GetMempoolEntries(ctx context.Context) ([]MempoolEntry, error) 
 		},
 	}
 
-	resp, err := c.send(msg)
+	resp, err := c.send(ctx, msg)
 	if err != nil {
 		return nil, err
 	}
