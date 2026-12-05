@@ -34,6 +34,7 @@ This document defines what must be demonstrated before calling Genesis v1 an MVP
 ### G0 — Product and protocol freeze
 
 - Owner decisions recorded with version and rationale.
+- Conflicting receiver-discovery proposals (ML-KEM encrypted discovery vs invoice key-hash-only) are reconciled into one canonical versioned specification.
 - Threat model states what receiver unlinkability does and does not protect.
 - Output/script/address/invoice serialization and versioning are canonical.
 - Chain binding, signing context/mode, RNG requirements and suite migration are specified.
@@ -118,7 +119,7 @@ Negative vectors:
 - Amounts, sender inputs, timing, graph and network metadata are documented as public.
 - Reusing an invoice triggers a warning and is visible as a privacy downgrade.
 - Restore and reorg do not lose or duplicate invoice/UTXO state.
-- Independent cryptographic reviewer checks key anonymity, commitment properties, KEM/AEAD context binding, replay, side channels and key erasure.
+- Independent cryptographic reviewer checks key anonymity, commitment properties, the selected discovery mechanism (including KEM/AEAD only if selected), context binding, replay, side channels and key erasure.
 
 **PASS:** reviewed receiver-unlinkability claim is demonstrated by reproducible tests and the public documentation makes no stronger anonymity claim.
 
@@ -166,7 +167,7 @@ Before broad UI, pool or privacy expansion, implement and demonstrate this small
 
 1. Start two nodes from the selected Qaspa dev genesis.
 2. Create two PQ wallets.
-3. Fund wallet B using a controlled dev-only faucet or a valid mined reward whose signer is PQ.
+3. Fund wallet B using a valid dev-only PQ coinbase/reward path; do not use a classical-signer faucet as evidence of PQ funding.
 4. Wallet B sends one PQ transaction to wallet A.
 5. Transaction passes consensus, mempool and P2P relay.
 6. Wallet A receives and spends it.
