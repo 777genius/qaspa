@@ -1,5 +1,7 @@
 # Reconciliation addendum — Rusty Kaspa sync plan and Genesis v1 PQ receive proposal
 
+**Current audit and trial evidence:** [Migration ledger qualification](./sync-inventory/VALIDATION.md) and the current machine-readable ledger supersede historical row counts, review-depth totals and CI snapshots in this chronological addendum. Earlier queued/failed runs remain historical evidence, not the current qualification status. The full migration and paused PR #20 intake retain their separate gates.
+
 **Status:** planning reconciliation only. This document does not approve a Genesis design, implement protocol behavior, or claim production readiness.
 
 **Parent plan:** [RUSTY_KASPA_FULL_SYNC_PLAN.md](./RUSTY_KASPA_FULL_SYNC_PLAN.md)  
@@ -275,12 +277,12 @@ A first bounded source-patch review batch was completed against the exact upstre
 |---|---|---|
 | `3d33ae16` — covenant ID + SeqCommit | Cross-cuts consensus, UTXO, txid/sighash, script engine, P2P, RPC, PSKT, wallet and pruning | Defer as one coherent Qaspa covenant/SeqCommit protocol bundle; do not cherry-pick fragments |
 | `65121fb0` — covenant fields in transaction/UTXO/PSKT/RPC/JS | Propagates consensus fields across serialization and client surfaces | Defer with the same coherent bundle; require compatibility vectors across every encoding |
-| `690cf0a9` — multidimensional mass | Changes consensus compute/transient/storage accounting, block selection, mempool, RBF and wallet dependencies | Adapt only after Qaspa-specific ML-DSA transaction corpus, CPU/storage benchmarks and activation design |
+| `690cf0a9` — multidimensional mass | Separates existing compute/transient/storage components into independent block limits and normalized mempool/fee comparisons, and reprices ZK verification | DEFER the activation/policy/pricing bundle until Qaspa ML-DSA resource measurements, dimension-boundary vectors and fee/RBF units are defined |
 | `d1e37613` — Toccata lane/gas limits | Couples consensus limits to mempool policy, selector, mining and wallet | Defer with Toccata activation bundle |
-| `5ff8c8c6` — Toccata pre-state | Adds pre-Toccata state/UTXO migration and database compatibility behavior | Defer pending Qaspa state transition and recovery vectors |
-| `aea66c80` — TN10 hard fork | Contains upstream testnet activation/configuration | Skip upstream activation choice; Qaspa must define its own activation |
+| `5ff8c8c6` — virtual-state DB migration | Adds `PreToccataVirtualState`/nested shadow UTXO diff and opts `CachedDbItem` into live `[prefix|1]` versus legacy `[prefix]` keys; a legacy cache-miss read writes the converted live value and then deletes the old key in two separate DB operations | DEFER with transaction/UTXO schema and DB epoch changes. Constructor LKG reads can migrate; live values suppress legacy fallback, write/update may leave legacy data, and failure/restart tests must cover the non-atomic read migration |
+| `aea66c80` — TN10 activation and DB epoch | Sets upstream TN10 activation DAA to 467579632, changes package versions, and raises `LATEST_DB_VERSION` from 6 to 7 | Reject upstream network/release identity; DEFER any DB epoch change with its transaction/UTXO/virtual-state migration and Qaspa-specific activation/rollback policy |
 | `f94053a0` — P2P version + Toccata IBD guard | Couples protocol version and IBD behavior to upstream activation | Defer until Qaspa protocol/activation compatibility is specified |
-| `f2f87ff6` — 20 MiB chunked headers | Changes IBD flow, proofs, trusted data and P2P messages | Adapt after old/new peer, interrupted IBD, memory-bound and resume tests |
+| `f2f87ff6` — chunked IBD | Advertises P2P 11 with P2P 10 fallback, adds proof/trusted-data chunk/end messages and estimated-size header subchunks; the 20 MiB sender target allows one oversized entry, while proof accumulation limits encoded bytes rather than RSS | DEFER the protocol/IBD package until Qaspa message allocation, old/new peers, interrupted IBD, memory/backpressure/deadline and resume behavior are qualified |
 | `eb0a856d` — reject coinbase from mempool | Adds an early coinbase-subnetwork rejection plus a regression test that still rejects when non-standard txs are allowed | Port as a bounded generic admission hardening change; exercise every Qaspa ingress path and prove block-context coinbase remains valid |
 | `b32d832b` — txscript limit/benchmark finalization | Bundles script limits/opcodes/resource meters with Toccata behavior | Defer/adapt as part of the coherent script-metering bundle |
 | `53cb0f3e` — transient-mass activation | Changes delayed consensus/mempool activation, RBF and wallet/mass behavior | Defer; Qaspa activation and mass transitions must be independently designed |
@@ -358,7 +360,7 @@ Five more upstream commits were inspected at patch level:
 |---|---|---|
 | `998ba4fb` — wallet network params | Adds Kaspa Testnet-12 wallet maturity/stasis settings | Skip the network-specific value; Qaspa maturity must be set from Qaspa's own chain policy |
 | `d3830f48` — use v0 for most tx hashing tests | Corrects fixtures that had been unintentionally using transaction version 1 | Preserve explicit v0 compatibility vectors; add v1 vectors only if/when Qaspa approves a versioned txid protocol |
-| `7743351c` — remove mempool tx-version check | Removes a duplicate mempool standardness version gate, relying on consensus validation | Defer until Qaspa proves all ingress paths pass the same consensus version validation and policy |
+| `7743351c` — remove mempool tx-version check | Removes minimum/maximum-version standardness fields and rejection; the updated policy test accepts version 2, and this patch supplies no replacement consensus version/activation gate | DEFER this actual policy relaxation until every ingress path enforces the chosen Qaspa version/activation contract; retain current checks meanwhile |
 | `285fe070` — transaction v1 txid | Adds version-dispatched v0/v1 transaction IDs, distinct Blake3 domains and payload-exclusion semantics | Defer as a protocol/identity change; require Qaspa replay, serialization, activation, wallet/RPC/P2P vectors |
 | `ab4c51af` — relay fee and gas selection | Raises relay fee and changes lane-local gas normalization, fee estimation and wallet calculations | Defer with multidimensional mass/Toccata policy; do not copy upstream fee constants independently |
 
@@ -498,7 +500,7 @@ At the latest live refresh (2026-12-04):
 
 The two Qaspa-side commits that establish the post-restore baseline are now reviewed in the commit ledger:
 
-- `c29980a4` is the owner-authored restoration checkpoint for the API, Explorer, indexer, socket, pool, faucet and E2E sources. Its PR #17 record describes checksum-verified bundles for three upstream histories and a separate recovery archive for local-only branches, stashes, worktrees and original files. Four workflows / 12 jobs were reported PASS for that restoration checkpoint; pool/faucet remain manual, and full devnet/ASIC/payout/mainnet qualification was explicitly not claimed.
+- `c29980a4` is the provenance/build follow-up to the original service restoration in `a1702cfc`, not the commit that first imports the entire API, Explorer, indexer, socket, pool, faucet and E2E tree. It adds three historical Git bundles and their manifest, removes generated React Router types, and adjusts chart handling, container contexts/runtime setup and Socket dependency export. The bundles were checksum/object-verified in the source review; the separate recovery archive for local-only branches, stashes, worktrees and original files is described by PR #17 but was not independently verified in this pass. Four workflows / 12 jobs were reported PASS for that restoration checkpoint; pool/faucet remain manual, and full devnet/ASIC/payout/mainnet qualification was explicitly not claimed.
 - `d32b0316` is the signed two-parent merge of the pre-restore master `e671e737` and restoration checkpoint `c29980a4`. It is the post-restore Qaspa baseline used by this plan's inventories and source evidence.
 
 Disposition: preserve the restoration and provenance artifacts; do not repeat the old assumption that service source is missing. The separate service audit/security PR #20 now uses this post-restore baseline.
@@ -560,7 +562,7 @@ Eight additional upstream commits were inspected at patch level and assigned led
 | `d0c5196a` — ChainSeqCommitment digest | Adds domain-separated transaction digest over txid and version and threads it into accepted transaction commitments | Defer with transaction v1, chain identity and SeqCommit protocol |
 | `16526b41` — SeqCommit pruning chain segment | Adds header-only selected-chain segment transfer and pruning retention | Defer with IBD/trusted-data/pruning changes; test memory, interruption, resume, reorg and activation |
 | `a692d578` — TX_INPUT_DAA_SCORE opcode | Activates opcode `0xc0` for covenant-gated input DAA score | Resolve Qaspa's reserved legacy `0xc0` semantics and full opcode map before reusing |
-| `596f37c2` — covenant RPC serialization / tx v1 | Adds covenant fields to RPC output conversion and a new transaction version in tooling | Defer until gRPC field-number collisions and txid/serialization versioning are resolved |
+| `596f37c2` — covenant RPC conversion and Rothschild tooling | Completes RPC-to-core output `CovenantBinding` preservation and adds hidden, disabled-by-default covenant/version randomization to the existing Schnorr load generator; it does not define transaction v1 | DEFER with the covenant RPC/wallet bundle; require both conversion directions, Qaspa protobuf allocation and a strict-PQ-compatible generator |
 | `12db0f35` — PSKT non-SIGHASH_ALL flag | Adds explicit CLI flag for non-SIGHASH_ALL PSKT signing and displays selected sighash type | Not a default MVP need; require explicit opt-in UX, signer authorization rules, malicious PSKT vectors and independent wallet review |
 
 ### Additional opcode collision at 0xc0
@@ -656,11 +658,11 @@ Six additional upstream commits were inspected and dispositioned:
 
 | Upstream commit | Patch finding | Disposition |
 |---|---|---|
-| `4969c6c3` — Cargo audit/deny remediation | Large dependency graph refresh: removes/replaces crates and upgrades prost/tonic, RocksDB, Prometheus, Tokio and others | Review advisory/fix impact crate-by-crate; do not wholesale copy the 955-line lockfile delta or major API changes |
+| `4969c6c3` — dependency and optional-RPC-Serde refresh | Replaces lock/casting APIs, updates tonic/prost, Prometheus and other dependencies, and adds explicit optional hex/null RPC Serde; RocksDB is unchanged | ADAPT independently scoped compatibility slices with Qaspa RPC/PQ, transport teardown/reconnect and metrics tests. The lock graph has 118 added, 80 removed and 76 changed common package identities; do not replay it wholesale or infer advisory closure from the commit subject |
 | `5417ed03` — chacha20 0.10.2 | Lockfile-only crypto dependency update | Compare Qaspa's resolved version and affected dependency path; port only if Qaspa is affected, then run crypto_box and serialization vectors |
 | `68cf8a51` — upstream master dependency refresh | Broad current-upstream dependency update | Audit the exact Qaspa ML-DSA prerelease, signature trait, tonic/prost, RocksDB and target-specific feature graph; upstream master is not one safe dependency bump |
-| `778b21e2` — RPC/sync v2.0.1 | Bumps protocol version and changes RPC/IBD behavior | Defer with Qaspa network identity, header format, protobuf field allocation and old-peer compatibility |
-| `2ea8e9d1` — RocksDB LowIo preset | Adds optional 1 GiB cache/memory budget and RAM-scaled write buffers | Defer until target-hardware benchmarks, memory ceilings, staging/active consensus and pruning/IBD workloads justify it |
+| `778b21e2` — defensive guards and package v2.0.1 | Bumps workspace package versions, not RPC/P2P protocol numbers; adds compressed-parent, trusted-body/proof/IBD, outpoint, message-count and arithmetic guards | ADAPT applicable independent guards with Qaspa wire/PQ behavior preserved; DEFER Toccata-dependent checks with their protocol bundle and adapt newer string APIs to MSRV 1.88 |
+| `2ea8e9d1` — RocksDB LowIo preset | Adds a per-DB memtable budget scaled from 1 GiB and clamped to 256 MiB..1 GiB, plus a separate scaled block cache with 64 MiB minimum and no upper clamp; this is not one 1 GiB process budget | DEFER until target-hardware IO/durability benchmarks and aggregate active/staging/index memory bounds qualify the optional preset |
 | `c7d73f25` — BIP32 XPrv equality | Fixes a one-line constant-time equality bug | Port as a bounded correctness fix; Qaspa has the exact same defect |
 
 ### Confirmed Qaspa BIP32 bug
@@ -729,17 +731,17 @@ Seven more upstream commits were inspected and assigned dispositions:
 
 | Upstream commit | Patch finding | Disposition |
 |---|---|---|
-| `580fa8b5` — WASM mempool entry args | Makes WASM mempool entry args required for address-filtered requests | Treat as a client API contract change; inventory Qaspa consumers and preserve compatibility or version the method |
-| `cfafeb4c` — WASM transaction JSON | Adds `storageMass` alias for legacy `mass` and object serialization helpers | Port the alias with old/new JSON round-trip vectors; Qaspa's `mass` defaults to zero and currently lacks this alias, so upstream JSON could silently deserialize as zero |
+| `580fa8b5` — WASM mempool request typings | Makes two booleans required in the generated TypeScript declarations for both mempool-list and address-filtered requests and adds an example; Rust decoding/protocol behavior is unchanged | ADAPT typings and callers to the existing Qaspa `from_value`/mandatory-Serde-bool contract; this is not a newly required runtime field or new endpoint |
+| `cfafeb4c` — WASM transaction JSON | Adds the legacy `mass` alias to upstream `storage_mass`, defaults `compute_budget` in numeric/string representations and adds an optional TypeScript field plus a v0 JSON regression | Adapt compatibility in the reverse direction for Qaspa's retained `mass` field, with numeric/string and old/new round-trip vectors; defer tx-v1 compute-budget fields with their owning package |
 | `2d7d5ec0` — build metadata isolation | Moves Git-version build logic into a dedicated crate to reduce Cargo rebuild invalidation | Adapt only if Qaspa clean-build measurements show a benefit without changing version metadata |
 | `d5205cc7` — Alpine Rust 1.91 | Bumps Docker Alpine toolchain | Defer until Qaspa MSRV, native/WASM targets, linker and service Docker builds are verified |
-| `f1d1a1ae` — Risc0 dependency cleanup | Removes Risc0 crates and test dependencies from upstream workspace | Skip if Qaspa has no Risc0 consumer; otherwise map exact consumer before removal |
-| `da2a3d13` — fixed-point math fixture | Changes a test-only numeric fixture | No runtime port; align vectors only if Qaspa has the same failing test |
-| `b2d8759c` — Rothschild lane/gas mempool policy | Introduces lane-specific mempool fee and compute-budget behavior | Defer with multidimensional mass, transaction v1 and activation bundle |
+| `f1d1a1ae` — pinned ZK verifier update | Pins Arkworks/RISC0 versions, retains RISC0 verification and public `zk_deps`, rejects empty Groth16 gamma data, validates Merkle digests and moves STARK seals to raw u32 with field checks delegated to the upgraded verifier; only unused root entries disappear | DEFER the absent verifier/acceptance package with later arity hardening and independent proof/error/charging vectors; do not describe it as RISC0 removal |
+| `da2a3d13` — unsigned integer right-shift coverage | Replaces two erroneous `overflowing_shl` test calls with `overflowing_shr`; Qaspa retains this coverage defect | Port this bounded regression correction and run the integer test suite; production math code is unchanged |
+| `b2d8759c` — Rothschild user-lane load generation | Adds `--lps`, sampled lane/gas distributions, version-dependent compute commitments and a VCCv2 example; it does not change mempool admission or fee policy | DEFER the workload tool with the chosen Qaspa transaction-v1/lane/mass feature and PQ-compatible signing; test randomized-version validity separately |
 
 ### Storage mass JSON compatibility detail
 
-Qaspa's `RpcTransaction` JSON model uses `mass` as the serialized field and defaults missing values to zero. Upstream's updated WASM transaction model uses `storageMass` while retaining `mass` as an alias. During client/API synchronization, accept both spellings deliberately and prove that:
+Qaspa's numeric/string serializable transaction models retain `mass` and default a missing value. Upstream's updated WASM transaction model uses `storageMass` while accepting legacy `mass` as an alias. Accepting `storageMass` in Qaspa is a reverse adaptation, not direct replay of the upstream patch. During client/API synchronization, accept both spellings deliberately and prove that:
 - legacy `mass` input still round-trips;
 - upstream `storageMass` input populates the intended storage-mass field;
 - output does not silently zero a nonzero value;
@@ -1018,7 +1020,7 @@ Six additional upstream commits were inspected at patch/scope level and assigned
 
 ### KIP-21 is a full state/network migration, not just an SMT implementation
 
-The reviewed change adds two new workspace crates (`consensus/seq-commit` and `consensus/smt-store`) and touches consensus virtual-state validation, selected-parent context, pruning proof import, IBD metadata/chunk streaming, P2P protocol versioning, DB versioning and storage budgets, transaction identity/mass, mempool fee policy, RPC/WASM and integration tests. The new SMT stores are fork-aware and versioned by blue score; they require atomic DB migration and crash/reorg recovery, not a one-time table creation.
+The KIP-21 source introduces SeqCommit/SMT state and its consensus/IBD integration: fork-aware blue-score-versioned stores, metadata and chunk codecs, pruning, lane validation and runtime consumers. Store deltas share the caller's WriteBatch, but caches can be populated before commit; partial streaming imports require restart cleanup. Source test evidence has distinct limits: SeqCommit includes fixed byte vectors, whereas `test_smt_leaf_hash_golden` repeats its own calculation and several SMT checks are self-consistency comparisons. `export_import_roundtrip` creates a fresh DB, checks root/readback and compares the next block; that does not qualify the later `e17d2a6e` seeded promotion cases, whose named export/import tests reuse the same store. Defer this state/network package until deterministic duplicate handling, independent vectors, actual fresh-store seeded import, crash/write-failure/reorg and pruning-drift behavior are qualified; no deferred tests were executed in this source review.
 
 Qaspa already has its own ML-DSA, stealth and transaction-mass behavior. The KIP-21 lane model and ZK script-unit pricing must therefore be recalibrated against Qaspa's signature verification CPU and transaction corpus. The ZK precompile hardening is promising but still needs independent cryptographic review and fuzzing before any production consensus activation.
 
@@ -1251,7 +1253,7 @@ Eight additional upstream commits were inspected and assigned ledger disposition
 | `c26d517a` — rename input.mass to ComputeCommit | Renames input mass type and changes consensus/client/wallet/PSKT/sighash paths | Defer with tx-v1 protocol package; preserve v0 sigop wire layout and add v1 compute-budget vectors |
 | `9bd6581b` — require storage_mass in RPC JSON | Requires storage_mass, keeps deprecated mass alias and rejects conflicting values | Adapt Qaspa decoder version-aware; missing storage commitment must not silently become zero for v1, while v0 legacy clients remain compatible |
 | `b8deb638` — mainnet Toccata activation | Sets upstream mainnet activation value | Skip upstream network-specific value; Qaspa activation must be independently owner-approved |
-| `4e9252fb` — SMT prune scanner | Adds an offline RocksDB pruning diagnostic with archival/stability checks | Optional offline tool only; run after clean shutdown for authoritative results because live concurrent read-only RocksDB opens are documented as undefined and custom WAL paths are unsupported |
+| `4e9252fb` — archival metadata fix and SMT scanner | Also replaces the never-committed local archival-flag batch with `DirectDbWriter` and adds a reopen assertion; Qaspa retains the faulty setter. The separate scanner checks archival/checkpoint state but prints stale entries with a successful exit status | ADAPT the isolated metadata persistence correction; DEFER the absent SMT scanner. Its live read-only opening remains documented as undefined/best effort and does not support custom WAL paths |
 
 ### Unknown script-version acceptance is a consensus rule
 
@@ -1281,7 +1283,7 @@ Four more upstream commits were inspected and assigned dispositions:
 | Upstream commit | Patch finding | Disposition |
 |---|---|---|
 | `770e3e9d` — GetBlockRewardInfo RPC | Adds a reward query using merged-block context, coinbase output and block color; registers CLI/WASM/gRPC/protobuf routes | Add as an additive Qaspa API after resolving the existing protobuf tag collisions; define unknown, pruned, not-yet-merged and selected-parent semantics and test blue/red/unknown reward cases |
-| `36126503` — remove GetCurrentBlockColor | Removes the legacy color API after adding GetBlockRewardInfo/MergedBlockContext | Do not remove Qaspa's existing endpoint abruptly; add the replacement, migrate clients and retain the old method through a compatibility window |
+| `36126503` — internal color helper/reward context | Removes `ConsensusApi::get_current_block_color` and its session wrapper, and ties reward chain membership to the merging block's selected parent; it does not remove public RPC operation/protobuf IDs in this patch | DEFER until Qaspa's RPC consumer has a compatible replacement context; preserve the existing endpoint and test unknown, pruned, unmerged, blue/red and reorg semantics |
 | `c1d81893` — WASM ScriptBuilder flags | Adds optional `covenantsEnabled` and `sigopScriptUnits` options and propagates flags into P2SH signature-script generation | Preserve default covenant-disabled behavior and strict JS argument parsing; expose explicit opt-in only for testnet/activated v1 workflows |
 | `90dbf074` — Toccata upgrade guide | Documents upstream activation score/date, relay fee, one-way DB upgrade and pool/Stratum requirements | Use only as a generic checklist reference; do not copy upstream activation, fee or DB migration values into Qaspa |
 
@@ -1398,9 +1400,9 @@ Eight more Qaspa-side commits were inspected and dispositioned:
 | `abd8b681` — ML-DSA sigop count | Adds `OpCheckSigMLDSA` to signature-operation counting | Preserve; otherwise ML-DSA verification work could bypass sigop accounting. Add mixed-signature resource vectors and benchmark per-sigop cost |
 | `1af2e15b` — ML-DSA mempool standardness | Adds `ScriptClass::PubKeyMLDSA` to standardness acceptance | Preserve class recognition but keep mempool standardness separate from consensus activation |
 | `13ba4bbd` — stealth scan progress | Adds CLI notification for processed blocks and claimed UTXOs | Preserve as non-consensus wallet UX; test listener lifecycle and mute/terminal behavior |
-| `03ae4a17` — master iteration 7 | Adds nightly/dispatch fuzz targets, property tests, versioned DelegationRecord v2 with custom Borsh v1 compatibility, master metrics and expiry watcher | Preserve the fuzz/state-machine tests and explicit Borsh migration; ordinary PR runs skip nightly fuzz, so require a separate scheduled/dispatch PASS |
-| `49ebe24c` — master iteration 8 | Adds network activation flag: mainnet `never`, testnet DAA 120,000,000, simnet/devnet `always`, plus a future-buffer guard and wallet auto-derivation check | Preserve mainnet disabled and current Qaspa testnet setting as evidence; owner approval is required for mainnet activation. Offline RPC-status behavior remains an explicit policy question |
-| `fb315c7d` — master iteration 10 | Adds delegation warning events, notification scope, metrics and custom Borsh v1/v2 record serialization | Preserve lifecycle events and v1/v2 compatibility; verify multi-wallet metrics attribution and watcher stop/restart behavior |
+| `03ae4a17` — master iteration 7 | Adds daily/nightly-or-dispatch delegation/master-state fuzz targets, KAT/property/integration tests, response checksum/completeness checks, revocation unlinking and native lifetime/path fixes; master metrics, DelegationRecord v2 and the expiry watcher are introduced later by `fb315c7d` | Preserve regression sources with their actual coverage limits: the master-state target exercises an internal model, not the Wallet implementation; ordinary PR runs skip nightly fuzz, so require separate scheduled/dispatch results and real-lifecycle coverage |
+| `49ebe24c` — master iteration 8 | Historically adds mainnet `never`, testnet DAA 120,000,000, simnet/devnet `always`, a future-buffer guard and wallet auto-derivation check; later `b6758ba0` changes all four networks to `always()`, as retained at pinned Qaspa `66aef64f` | Preserve activation plumbing and the current source without silently restoring historical values. Network policy approval and offline RPC-status behavior remain separate decisions; the flag alone does not qualify spendable PQ wallet or strict PQ consensus |
+| `fb315c7d` — master iteration 10 | Introduces global master metrics, DelegationRecord v2 warned_at_daa/custom Borsh, the expiry watcher, warning event fields, notification types/ops and connected-wallet health checks | Preserve the source and versioned interfaces while separately qualifying signed-record compatibility, multi-wallet metrics and watcher shutdown/restart/arithmetic. The reviewed Qaspa baseline still has the watcher Arc<Wallet> cycle and ordinary DAA addition; PR #20 branch fixes described below are not part of that baseline |
 | `8ae8238d` — stealth progress test stabilization | Copies the ML-DSA activation param into integration params and drains final progress events deterministically | Preserve test/production parameter parity and event-drain assertion |
 | `f3887405` — unique mass-test inputs | Fixes a consensus mass test to use unique outpoint indices rather than duplicate inputs | Preserve the fixture correction and separately test duplicate-input rejection |
 
@@ -1676,7 +1678,7 @@ Eight Qaspa history commits were inspected at patch level and dispositioned in c
 - Fallible ML-DSA API (86bfd54): adds try_generate_keypair/try_sign and FFI error propagation; compatibility wrappers intentionally still panic and the old signing function remains deterministic/empty-context. PR #19 requires hedged/context-bound signing before any genesis claim.
 - WASM/secret lifecycle fix (5660ddb): validates secret/public deserialization lengths, uses zeroize-backed SecretKey Drop and configures getrandom 0.3 for WASM. Later Zeroizing seed-lifetime work must remain in place.
 
-A further eight Qaspa history commits covering wallet runtime startup, OS-ephemeral daemon ports, centralized getrandom configuration, Docker cache-only E2E, explicit ignored test-target selection, wasm-opt reference-types, gRPC notification conversion and Flutter wallet import were also reviewed. The original Flutter commit included extensive .dart_tool and machine-local pub-cache artifacts; a later commit removed them, and they must remain ignored.
+A further eight Qaspa history commits covering wallet runtime startup, OS-ephemeral daemon ports, centralized getrandom configuration, Docker cache-only E2E, explicit ignored test-target selection, wasm-opt reference-types, gRPC notification conversion and Flutter wallet import were also reviewed. The complete 450-path `0f37a815` review now accounts for 448 Flutter additions and the .gitignore/Rust airgap-test changes. Source-family review covers core/bridge/entrypoint/DI and feature stores/usecases/navigation; UI templates and generated outputs have explicit path/blob-only coverage where applicable. All 198 historical .dart_tool paths are absent at pinned master, but some machine-local plugin manifests remain. The bridge is still unfinished, and displayed-backup mnemonic binding must be corrected before real Flutter qualification; this is not a demonstrated live funds-loss scenario. The Rust event-wait change retains its assertion but does not place a strict timeout around each awaited mining call. See the ledger and large-import path manifest for exact source and coverage limits.
 
 Commit-level progress is now 133/369 reviewed (91 source/patch reviews and 42 scope dispositions); 236 rows remain. The 141/141 source-path overlap ledger is complete, but this does not substitute for the remaining commit-parent/patch review.
 
@@ -1687,10 +1689,10 @@ Eight upstream commits were inspected at patch level and dispositioned in commit
 
 - SeqCommit state migration (a92c4f9): replaces the accepted-id digest vector with a transparent single-hash type while preserving serialized sequence form and empty legacy placeholders. This is coupled to KIP-21/Toccata activation and virtual-state DB decoding; Qaspa must not port it independently of a database/restart compatibility matrix.
 - ComputeCommit, mass and wallet generator bundle (6768648): changes transaction input commitments, multidimensional mass and wallet/PSKB/WASM generation. It is a coherent transaction-v1/covenant/consensus bundle; do not cherry-pick isolated pieces or claim ML-DSA spend parity from the classical wallet changes.
-- Consensus no_std feature graph (f7d7877): spans a large workspace and raises MSRV to Rust 1.95, while changing collection types and feature gates. Qaspa's declared Rust baseline and feature graph differ; defer absent an explicit embedded/no_std product target.
+- Consensus no_std migration (`f7d78773`) raises workspace MSRV from 1.91 to 1.95, changes feature/collection/error graphs, and rewrites JSON transaction-map decoding to parse version-dependent input/output shapes before narrowing by version. Default atomic mass remains atomic; the reduced feature path uses Cell. Defer against Qaspa MSRV 1.88 until native concurrency, ML-DSA/error and legacy JSON/WASM vectors are preserved. The expanded no_std CI runs clippy, not embedded runtime tests.
 - Covenant UTXO index (af6ff23): adds persistent index and paginated RPC. Defer until covenant script/output semantics and Qaspa DB schema migrations are approved.
 - GetTransactionsByAcceptingBlock RPC (4863866): potentially useful for Explorer/indexer, but not a consensus prerequisite. Port only if the product requires acceptance-grouping semantics and can cover pagination/reorg behavior.
-- R0 G16 SDK update (68bd2e9): a separate ZK proof subsystem; preserve existing proof compatibility and keep it out of the ML-DSA/privacy E2E scope unless a dedicated ZK requirement exists.
+- R0 G16 SDK update (`68bd2e91`) upgrades the Groth16 SDK dependencies/VK/fixtures and removes Succinct Rust/WASM builder APIs and examples. Native tag 0x21 and verifier dispatch remain through `kaspa-r0-recursion-legacy =0.1.0`, with deprecation annotations; an SDK dependency upgrade does not demonstrate repair or removal of that consensus path. Defer the absent Qaspa ZK package pending explicit rule choice, external legacy-crate review and old/new verifier/SDK vectors.
 - SeqCommit lane-proof RPC (2787953): depends on SeqCommit, SMT lanes, pruning/finality and selected-chain proofs. Defer as a complete KIP-21 protocol bundle, not an isolated RPC endpoint.
 - WASM sighash mapping fix (3563f06): found a real Qaspa bug: AllAnyOneCanPay mapped to ANY_ONE_CAN_PAY without the ALL bit. PR #20 now fixes it to ALL | ANY_ONE_CAN_PAY and adds a regression test covering all six consensus sighash values.
 
@@ -1701,14 +1703,14 @@ Commit-history progress is now 146/369 reviewed (99 source/patch reviews and 47 
 
 Sixteen additional upstream commit rows have explicit patch/scope dispositions in the commit ledger:
 
-- The two-parent `Toccata (#1000)` merge is reviewed as a 300-file integration checkpoint, not a standalone cherry-pick. Its covenant/SeqCommit/SMT, tx-v1, mass/script-unit, ZK, RPC, wallet, index and P2P constituents remain one controlled protocol campaign.
+- The two-parent `Toccata (#1000)` merge `af1b9724` changes 357 paths against its first parent. Its tree is exactly second parent `0ae28f93`, and second-parent/combined resolution deltas are empty. All 103 imported commits have explicit source/decomposition coverage in the ledger; this proves merge provenance, not a qualified consensus rollout. DEFER the monolithic activation/state/protocol package and preserve the separately selected Qaspa reconciliation slices.
 - Wallet covenant binding (#896) must preserve covenant metadata through PaymentOutput → TransactionOutput → PSKT; defer with tx-v1/PSKT/RPC and mass changes.
 - The consensus-client CovenantBinding change (#935) introduces shared mutable `Arc<Mutex>` state and custom Borsh serialization with lock unwraps; defer with the WASM client API and test lock-poison, concurrency and serialization behavior.
 - Toccata cleanup parts 1–6 remove activation gates, pre-Toccata validation, script limits/sigop counting, standard mass/fee transitions, protocol-version negotiation and forked parameters. They assume Toccata has already activated. Do not port them before Qaspa's own activation and legacy replay/peer compatibility are proven.
-- The P2P v10 follow-up makes body-only IBD unconditional and removes header-format versioning; defer until Qaspa protocol negotiation, interrupted IBD, reorg and old/new peer tests pass.
-- The Windows RISC0 syscall export change is not applicable to the current Qaspa baseline without the optional ZK dependency; retain as a conditional requirement if that package is approved.
-- The ZK SDK/KIP-21 commit adds Groth16/RISC0 precompiles, script-unit pricing, SeqCommit activity roots, SMT metadata and streaming import. This is a consensus+cryptographic feature requiring independent review, activation, DB/IBD migration and DoS pricing; it is not routine synchronization.
-- workflow-rs 0.19 / wasm-bindgen 0.2.126 / getrandom 0.3 / rustls TLS provider changes form a dedicated dependency/ABI migration. Qaspa baseline remains workflow-serializer 0.18 and wasm-bindgen 0.2.100; do not copy the lockfile without native/WASM/Node/browser/Windows matrix validation.
+- P2P cleanup `c338d495` removes versioned legacy header conversion, v7/v8 registrations and full-block IBD client paths, then makes body-only IBD requests unconditional. The minimum-version cutoff already existed in its parent, and full-block serving remains. Defer while Qaspa still advertises protocol 9 and supports v7/v8; qualify the intended peer/header transition before removing reachable compatibility paths.
+- Windows RISC0 changes have different roles: `e76968e3` adds the allocation/link stub and changes seal conversion; `98a4ccd8` removes that stub/build code; `4edcbbcc` only comments an already-present export-syscalls dependency stanza. Reject replay of the absent-platform patches in the current Qaspa baseline, and independently review allocation ownership/linking if a ZK package is later accepted.
+- Separate the ZK packages: `a8951cd4` adds the Rust/WASM proof-to-script SDK and examples, while its verifier production change is whitespace; `72f814ed` hardens existing ZK parsing/metering and changes KIP-21 shortcut commitments and SMT metadata. Neither should be described as one initial precompile/streaming-import implementation. Defer each with its recorded dependencies, Qaspa activation/opcode/DB/IBD gates and independent cryptographic/pricing review.
+- `4edcbbcc` couples workflow 0.19, wasm-bindgen 0.2.126, reqwest/tungstenite and wRPC TLS/ABI updates. getrandom 0.2/0.3/0.4 lock identities already exist; the patch adds per-crate WASM features/backend configuration, WasmPtr/Serde adapters and conditional native ring-provider initialization. Qaspa already has its getrandom 0.3/WASM flags. `./check` compiles/clippies the WASM test crates without executing them. Defer the coordinated migration until native/Windows/Node/browser runtime, TLS-root/provider/default-feature and serialization matrices pass; the patch does not establish removal of all C dependencies.
 - The cursor-comment-only protobuf change and Toccata documentation guide do not require code ports.
 
 ### Bounded independent correctness fix identified
@@ -1843,7 +1845,7 @@ Seven further Qaspa commits were reviewed:
 
 - The legacy migration strategy document proposes parallel Schnorr/ECDSA/ML-DSA support and mass incentives. It is an old, unapproved alternative (and uses the QUBIC label), not current Qaspa policy; the current PQ-only Genesis proposal and owner decision matrix supersede it until an explicit decision is made.
 - The MLDSA wallet commit makes key generation/signing fallible, updates callsites and adds the testnet controller/miner to the workspace. The same broad change includes best-effort AddressManager cache writes: DB errors are ignored while the in-memory cache is updated, and iterator errors are filtered. This only affects rediscoverable peer-address state, not consensus or the ban store, but it can silently lose peer-address persistence; surface/log errors when this code is next changed.
-- The Flutter follow-up removes tracked `.dart_tool`, build and test-cache artifacts. Only five Dart source files remain, with small password-regex caching and theme-token changes. Current PR #20 has no generated Flutter artifacts in its changed-file list.
+- `f4bd76e0` and `3be18186` are equivalent siblings, with the same parent `b68c1e03` and tree `2d25dc75f107823442744f32db3ae3a4f87dc56c`; neither is a follow-up to the other. Their identical 334-path patch modifies 46 paths and deletes 288 inherited generated artifacts (232 `.dart_tool`, 56 Flutter `build/`). All 45 authored patches were read, including seven Dart files, fallible crypto/wallet APIs, RPC poisoned-mutex recovery, native/WASM gating and non-root Alpine 3.21 containers; the lockfile graph was compared separately. Both patches delete the artifacts, and all 288 remain absent at pinned master. Generated deletions were checked by path/status/provenance, without a claim of line-by-line generated-code review.
 - The Qaspa address aliases are input/display compatibility aliases for existing regular prefixes, not a ChainId or independent genesis identity. The explorer documentation is mostly scaffolding/pseudocode; the `qaspa-mainnet` environment string is not authoritative until ChainId and genesis are frozen. Never use prefix aliases as a security boundary.
 
 The ledger now records **217/369 reviewed** (164 source/patch, 53 scope), including 112 upstream and 105 Qaspa; **152 remain NOT_REVIEWED** (60 upstream, 92 Qaspa). Remaining rows are predominantly docs, merge ancestry and dependency/CI, but the outstanding source-level PQ privacy row and all merge ancestry still require review before calling the audit complete.
@@ -1874,12 +1876,12 @@ One additional durability boundary remains visible in the existing classical ste
 A further patch-level pass closed seven Qaspa ledger rows without broadening implementation scope:
 
 - `38e3de3f`: removing `.clone()` from `Option<StealthAddress>` is semantics-preserving because the type is `Copy`.
-- `c71aefab`: removing the tracked `.tmp` consensus-source snapshot is safe; the canonical consensus module remains in its workspace path, and `.tmp/` is now ignored.
+- `c71aefab`: removes four tracked `.tmp/upstream` snapshots: consensus, database connection builder, kaspad daemon and optional gRPC header conversion. Their blobs match pinned historical canonical sources; all four canonical files are unchanged by this commit, and no outside references to the temporary tree were found. Preserve this duplicate-source cleanup and `.tmp/` ignore rule; it does not remove runtime modules.
 - `95828dfb`: timestamp `Option` combinators preserve the prior behavior of ignoring invalid timestamps; the node-port release guard still releases ports only after the node is removed from state.
 - `bfcd631d`: the local Clippy allow is a historical Rust 1.85 workaround. It is not a runtime change and should be removed only in a dedicated lint cleanup after the current Rust 1.88 toolchain is considered.
 - `fff94f46`: let-chain refactors preserve the original nested conditions and side effects, but require the later Rust 1.88 MSRV/toolchain baseline; they must not be described as Rust 1.85-compatible.
 - `ba914431`: removes only an unused logging-macro import.
-- `a1702cfc`: service restoration adds CI entry points and ignore rules; Pool/Faucet workflows are manual development checks, not payout/production qualification. Later PR #20 expands the API and Explorer E2E gates.
+- `a1702cfc`: restores the service source tree and changes root integration/CI/ignore rules across 1,481 paths. The complete path manifest records 191 exact bundled-reference matches, 150 changed/new paths against those references, 1,125 without separate history in the public manifest and 15 root integration paths. Retain the baseline with explicit provenance/source-review limits; Pool/Faucet workflows are manual development checks, not payout/production qualification. The later API/Explorer E2E changes belong to the separate PR #20 branch.
 
 The ledger now records **251/369 reviewed** (177 source/patch, 74 scope) and **118 NOT_REVIEWED** (48 upstream, 67 Qaspa); 141/141 overlap paths remain reviewed. These are source/patch dispositions, not a substitute for exact-HEAD CI. PR #20's current HEAD `3f6a7721` has queued/pending exact-HEAD checks, and the stale-base/PR #22 reconciliation described in §78 remains open.
 
@@ -1909,7 +1911,7 @@ The ledger now records **261/369 reviewed** (181 source/patch, 80 scope), with *
 
 ## 82. Stratum bridge resource audit and pruning-package dispositions (2026-12-05)
 
-The Stratum bridge merge `e7d8e588` is now scope-reviewed against its current implementation. The original listener accumulated newline-delimited JSON-RPC input in an unbounded `String`, accepted unlimited sockets/tasks, and retained one Prometheus time series for every mined block (labels included nonce, timestamp and hash). PR #20 now contains:
+Merge `e7d8e588` is reviewed by provenance and resolution: all four imported children are common-base ancestors and the combined delta is empty, so its bridge is inherited baseline behavior, not a newly unported service. Retain baseline/Qaspa fixes without replay; this does not constitute a fresh audit of every inherited bridge/dashboard line. Separately, the earlier bridge resource inspection identified unbounded line/socket/task accumulation and per-block metric series, and PR #20 now contains:
 - a 64 KiB per-line limit that checks both complete and partial frames while allowing batches of short lines;
 - a process-wide 4,096 active-connection semaphore shared across multi-instance listeners;
 - a 256-series recent block gauge with oldest-series eviction and recent-hash deduplication, while lifetime block totals come from the counter.
@@ -1917,10 +1919,10 @@ The Stratum bridge merge `e7d8e588` is now scope-reviewed against its current im
 Regression tests cover exact/over-limit lines, unterminated frames, multiple short lines, semaphore release, gauge eviction and duplicate hashes. These changes are not yet CI-qualified. A residual remains: per-worker Prometheus counters/gauges use worker, wallet and IP labels and their series are not removed after disconnect; a churn/load test and bounded lifecycle policy are still required before claiming full cardinality safety.
 
 The next upstream merge dispositions are deliberately package-level:
-- `a552e408` and `668d44a9`: pruning-proof rebuild/compare, selected-parent ordering, shutdown cancellation and network-specific PoW policy. The first merge's set-based equality could ignore ordering; the follow-up uses ordered hash iteration. Preserve the latter behavior and test interruption plus mainnet PoW policy.
-- `c28f0424`: non-root Docker runtime direction is useful, but its getrandom/wasm-bindgen downgrade conflicts with Qaspa's later getrandom 0.3 wasm backend fix. Do not import those dependency downgrades. Test mounted-volume ownership before adopting non-root images.
-- `258d344e`: pruning-proof descriptor plus future-intersect relation storage changes DB representation and proof semantics; requires one migration package and v5/v6 fixture/restart/reindex tests.
-- `14a62cca`: the ~300-file Toccata/covenant/SeqCommit/multidimensional-mass merge remains a single hard-fork migration package. Do not cherry-pick its opcode or activation pieces independently.
+- `a552e408` and `668d44a9` import common-base pruning-proof/context and notification/bridge changes with no combined delta. The latter includes ordered local-proof comparison, cancellation, parent-work/depth checks and configured PoW handling. ADAPT means retain these existing baseline algorithms and Qaspa identity without replay; future changes still need proof/interruption/restart and stable index-reset notification tests.
+- `c28f0424` imports already-baseline non-root containers and a historical WASM reversion. Retain current container behavior and Qaspa's later getrandom 0.3 backend repair; do not replay the merge or restore its older dependency downgrade. Mounted-volume ownership and native/WASM checks remain gates for future changes.
+- `258d344e` imports the already-baseline optional pruning-proof descriptor and toolchain metadata with no combined delta. Missing descriptors fall back to proof construction; this is an additive optional store, not an unconditional incompatible DB migration. Retain it without replay and cover absent/legacy descriptors, external IBD and restart/reorg on later changes.
+- `14a62cca` has a 402-path first-parent diff importing common-base Rust 2024/clippy commit `15cee1a4`. The actual merge resolution adjusts edition syntax/imports/formatting while retaining first-parent covenant context; it introduces no independent activation or mass policy. ADAPT by retaining baseline/Qaspa behavior without replay; the broad mechanical file count is not a new Toccata package or a fresh audit of all 402 files.
 
 Current machine ledger: **261/369 reviewed** (181 source/patch, 80 scope), **108 NOT_REVIEWED** (41 upstream, 67 Qaspa), with 141/141 overlap paths reviewed. Scope dispositions are not source qualification; the remaining rows and exact-HEAD CI are still required.
 
@@ -1939,10 +1941,10 @@ Full PQ payment E2E is still outstanding: generate a real ML-DSA-44 keypair, fun
 Five additional upstream ledger rows have now been reviewed and dispositioned from their exact first-parent diffs:
 
 - `6dea2bd7` is a **single-parent commit**, not merge ancestry. It adds explicit operator approval before deleting a local DB whose schema version is newer than the binary supports, and removes a stale alpha-era metadata-key check. The same commit separately reverts lane-local normalized-gas feerate ordering because lane gas is not a shared global block-mass resource. Keep the generic newer-DB fail-safe as a candidate for separate comparison with Qaspa's DB lifecycle; defer the gas/feerate revert with the complete Toccata lane-selection package.
-- `0ae28f93` merges Stratum bridge worker-metric changes across the client handler, share handler, Prometheus context, listener, tests and dashboard. It centralizes worker context construction and gates session metrics on an authorized wallet. Potentially reusable, but adapt only after comparing Qaspa worker authorization and metric lifecycle; require reconnect/disconnect and bounded-cardinality tests.
-- `b8146b47` couples tonic/prost 0.14 transport updates across P2P/gRPC/wRPC with generated-code dependencies, transport body wrappers, `compute_budget` in RPC transaction models and no_std changes. Defer as one versioned RPC/transport/serialization package; do not cherry-pick the lockfile or field independently.
-- `1748defc` changes txscript stack serialization, opcode macros/table, ScriptClass and standardness across eight files. This is protocol-facing script behavior, not merge-only ancestry; defer with the Toccata script/API package and require legacy/PQ script vectors and serialized-discriminant compatibility.
-- `cbb0fdb1` couples musl toolchain workflow/build changes with consensus-client numeric/string serialization, RPC `compute_budget` and PSKT conversion. Defer as a build-supply-chain plus wallet/RPC ABI package; require reproducible toolchain provenance, no_std/WASM and old/new serialization/PSKT round-trip evidence.
+- `0ae28f93` has no combined delta and integrates the independently reviewed bridge session, worker-name, lookup-only retention, 64 KiB pre-append buffer cap and average-worker SPM patches. The buffer cap also bounds decoded read batches before line splitting; worker changes retain separate IP/wallet labels, and free-port probes are not reservations. ADAPT the selected lifecycle/framing slices with Qaspa authorization/dedup/reconnect tests; keep TOTAL-SPM semantics DEFER and avoid monolithic replay.
+- `b8146b47` integrates the reviewed tonic/prost 0.14 transport, locking/casting, Prometheus and optional-RPC-Serde changes from `4969c6c3`; 26 non-lock paths have identical added/removed lines. Extra hunks adapt imports and add already-existing `compute_budget` only to test initializers, while indexed-UTXO key changes correct capacity/documentation without changing bytes. It does not introduce the RPC compute-budget field or a new index layout. DEFER the coordinated transport/serialization package while preserving Qaspa v0/PQ compatibility.
+- `1748defc` carries the same common-base script Display/parser/opt-in stack-tracing feature reviewed in `3f0ab552`, resolving branch imports/context. This is tooling rather than a new transaction wire/Borsh format. ADAPT means retain it without replay; future public use needs fallible parsing/I/O, redaction and useful round-trip coverage because the existing test skips mismatches before asserting equality.
+- `cbb0fdb1` has no combined merge-only delta. Its missing feature constituent is the client `CovenantBinding` wrapper and output/RPC/payment/PSKT mapping from `ae36a941`; it does not introduce `compute_budget`. The imported musl toolchain changes are already common-base behavior. DEFER the covenant client/wallet package with its schema/PQ gates and retain musl without replay.
 
 The machine ledger now records **266/369 reviewed** (182 source/patch, 84 scope) and **103 NOT_REVIEWED** (36 upstream, 67 Qaspa). The separate same-path overlap ledger remains **141/141 reviewed**. A scope disposition is not a code-port approval; remaining ledger rows still require source/parent review.
 
@@ -1965,8 +1967,8 @@ Six additional upstream commits are now dispositioned:
 - `caef861f` replaces `cargo install` for cargo-nextest/wasm-pack with `taiki-e/install-action@v2`. CI-only; if adopted, pin the action to a reviewed commit SHA and verify tool versions/cache behavior.
 - `f5f52766` adds `apt-get update` before gcc-multilib installation in a deploy workflow. CI/deploy bootstrap only; no product source change.
 - `c6aa1865` removes `--release` from several CI build/test/doc commands and reformats a large wallet-generator test input without changing its semantics. This changes the test profile, not the product; preserve release qualification unless cold/warm runtime and memory measurements justify a separate profile change.
-- `e76968e3` adds a Windows MSVC aligned-allocation stub/build script and checked Risc0 seal parsing. Qaspa's current txscript crate has no Risc0 dependency or the referenced `zk_precompiles/risc0` source tree, so this is not applicable to the current Qaspa scope. Reassess only if Risc0 precompiles are intentionally adopted.
-- `a6668552` replaces manual Cargo caches with `rust-cache` and adds dev-profile optimization overrides for consensus/crypto crates. No consensus source change; defer until CI compile-time, test-time, memory and debug/release parity are measured.
+- `e76968e3` adds a Windows MSVC allocation/link stub and fallible BabyBear seal casting, but subsequently indexes an OUTPUT_SIZE prefix without adding an explicit length check. The helper supplies aligned allocation without a matching free stub. REJECT as inapplicable to the current Qaspa baseline; any later RISC0 adoption needs explicit malformed-seal length/type and Windows allocation-ownership qualification.
+- `a6668552` imports common-base rust-cache and dev-profile optimization changes with no combined delta. ADAPT means retain current cache/profile choices and Qaspa package names without replay; cache success is not E2E evidence. Future profile changes still need compile/test/memory and release-parity measurements.
 
 The machine ledger now records **272/369 reviewed** (183 source/patch, 89 scope) and **97 NOT_REVIEWED** (30 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. These dispositions explicitly separate protocol compatibility risks from CI-only optimizations; none of the CI-only changes is required for the current product E2E.
 
@@ -1975,12 +1977,12 @@ The machine ledger now records **272/369 reviewed** (183 source/patch, 89 scope)
 
 Six further upstream merge commits have been scope-reviewed against their exact first-parent diffs and current Qaspa source:
 
-- `84ef5d27`: Windows static-CRT, WASM32 integration CI, toolchain pinning, RPC/rothschild and package-version changes. Defer as a platform/release bundle; require Windows MSVC, WASM32 and reproducible artifact qualification.
-- `9a3af4e3`: large Stratum Bridge/config/client/share/metrics/dashboard refactor, address/Bech32/WASM changes and a musl linker workaround. Defer as one operator/API/wallet/build package; require Qaspa-specific worker authorization, payout, metric-cardinality, address-vector and musl tests.
-- `3f0ab552`: txscript data-stack serialization, opcode macros/table, builder, ScriptClass and standardness changes. Defer as a protocol-sensitive Toccata script bundle; preserve Qaspa opcode/discriminant assignments and require legacy/PQ vectors before any adoption.
-- `9b185f80`: musl toolchain workflow/build changes. The script sets `RUSTFLAGS=-Wl,--allow-multiple-definition` before a single build command for kaspad, rothschild, wallet and Stratum Bridge, although comments say the workaround is bridge-only. Do not port as written; isolate the flag to the bridge build and inspect all artifacts.
+- `84ef5d27` imports eight common-base children for platform/WASM/build and related fixes; its combined resolution retains branch dependencies and Rothschild covenant behavior. Source coverage includes canonical ScriptBuilder small-integer encoding, static Windows CRT, Node20 WASM tests, saturating metrics/RPC arithmetic and PSKT empty payload handling. ADAPT by retaining inherited behavior and Qaspa fixes without merge replay; preserve script vectors and platform/WASM checks.
+- `9a3af4e3` is a 37-path merge importing common-base bridge refactor, address no_std split and WASM-pin children; the combined resolution is Cargo.lock only. ADAPT means retain baseline/Qaspa bridge/address/build behavior without replay. This review does not freshly audit every inherited bridge/dashboard line; future worker/auth/payout/bounds/address/platform changes retain their own gates.
+- `3f0ab552` integrates common-base `script_to_str`, short-form parser and optional opcode/stack tracing with branch context. It does not introduce transaction wire/Borsh serialization. ADAPT by retaining existing tooling without replay; unknown-token panic, writer unwraps and the round-trip test's mismatch skipping remain explicit API/test limitations.
+- `9b185f80` imports an already-baseline musl toolchain/build child with no combined delta. Its preset/config hash is not independent archive authentication, and the allow-multiple-definition setting reaches all four binaries despite a bridge-specific comment. ADAPT means retain current Qaspa fixes without replay or release publication; future toolchain work must resolve provenance and scoped linker settings with native/musl checks.
 - `8c8d0366`: Qaspa already has the underflow-safe `UTXOS_CHANGED_SUBSCRIPTIONS.fetch_update(checked_sub)` in `notify/src/subscription/single.rs`; `utils/src/sync/rwlock.rs` and `utils/src/fd_budget.rs` match upstream, while Qaspa's Gen1 wallet decryptor is more defensive (cipher-length guard and mapped Argon2 parameter errors). The upstream daemon test changes are older than Qaspa's WRPC-aware harness. No port needed; preserve Qaspa's richer implementation.
-- `d3bf1778`: upstream lowers standard transaction mass to 500,000, while Qaspa currently uses 100,000 and already has the notification counter fix. Reject the upstream mass policy for Qaspa; keep the stricter limit until Qaspa-specific PQ cost/mass evidence and a separate policy decision support a change.
+- `d3bf1778` retains the baseline notification/test/Gen1 fixes but additionally imports upstream's standard-mass change from 1,000,000 to 500,000. Qaspa currently uses 100,000, so replay would increase its policy limit. DEFER that override pending Qaspa PQ mass/relay/fee evidence and an explicit policy choice; retain the common baseline fixes without replay.
 
 The machine ledger now records **278/369 reviewed** (183 source/patch, 95 scope) and **91 NOT_REVIEWED** (24 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. These six reviews resulted in no runtime code port: two changes are already present in Qaspa, while the remaining changes are coupled protocol/build bundles or incompatible policy choices.
 
@@ -1990,21 +1992,21 @@ The machine ledger now records **278/369 reviewed** (183 source/patch, 95 scope)
 Nine more upstream commits were reviewed and dispositioned:
 
 - `337df1c7` adds covenant-gated Blake3 opcodes and a keyed Blake2b key-length guard. Qaspa currently has only unkeyed Blake2b and no corresponding covenant opcode package; defer until opcode allocation and covenant activation are designed.
-- `acdd9b9a` adds a Risc0 receipt control-ID check. Qaspa has no Risc0 verifier dependency/source tree; this fix is not applicable until Risc0 is intentionally adopted.
-- `e17d2a6e` fixes a SeqCommit SMT promotion/tombstone bug that could resurrect stale leaves after promote/resplit. Qaspa has no SeqCommit/SMT-store modules; migrate that subsystem as a coherent package, not a cherry-pick.
-- `477027df` exposes a critical Toccata database migration constraint. Adding `covenant_id` to `UtxoEntry` breaks persisted bincode. EOF-based optional trailing-field decoding fails when nested inside a `HashMap`; upstream therefore adds a pre-Toccata shadow type and version-suffixed DB keys with dual-layout reads/deletes. Qaspa's current `UtxoEntry` remains four fields and `DbUtxoDiffsStore` uses plain `CachedDbAccess` without version suffixing. Any future covenant/UTXO schema migration must include a versioned DB layout and planted legacy RocksDB E2E fixtures before source changes are accepted.
+- `acdd9b9a` binds decoded receipt control ID to supplied metadata and changes the script ABI from seven to eight stack arguments, updating callers, fixtures and tests together. REJECT as inapplicable while the Qaspa verifier is absent. Any future accepted RISC0 package requires coherent verifier/SDK/ABI adoption and independent proof vectors; this is not an isolated constant/check update.
+- `e17d2a6e` force-inserts a child tombstone during collapsed SMT promotion and adds root recomputation/seeded regression tooling. Its `export_import` seed2/4/5 cases only count exports and recompute a root in the same store; they do not import into a fresh DB. Earlier `fd6b386a` fresh-DB tests exist but do not establish these later seeded cases. DEFER with the absent SeqCommit/SMT/IBD package and require actual fresh-store seeded promotion/resplit, stateful-versus-fresh roots and restart/persistence qualification.
+- `477027df` adds version-aware transaction Serde and version-suffixed UTXO-diff keys with four-field pre-Toccata shadow decoding; it preserves stored transaction IDs. Standalone UTXO/compact-UTXO trailing-field decoding converts any error to None, not only EOF; generic CachedDbAccess iteration/fallback remains non-version-aware. Store insertion/read/delete handling does not make those generic helpers format-aware. DEFER with explicit codecs, planted legacy/corrupt DB fixtures and migration/restart tests, preserving Qaspa v0/ML-DSA and its three-field compact UTXO layout.
 - `85e3eb6f` changes the upstream TN12 genesis hash, merkle root and launch payload. Never copy this into Qaspa; generate and verify Qaspa's own immutable genesis/chain identity.
-- `1cad10c6` is an upstream release-version bump and testnet seeder typo/constant fix; not portable to Qaspa's release/network configuration.
+- `1cad10c6` is mixed: it changes upstream release versions, adds a TN12 seeder, and halves `DEFAULT_MAXIMUM_ORPHAN_TRANSACTION_NORMALIZED_MASS` from 1,000,000 to 500,000. Reject foreign version/network identity; DEFER the actual orphan admission/resource policy with Qaspa's chosen mass model and bounds. It is not merely a seeder typo or metadata fix.
 - `b97d1089` upgrades Arkworks 0.5→0.6 across the ZK proof stack. Defer until Qaspa's actual proof paths, proof serialization, trusted setup, native/WASM compatibility and malformed-proof tests are qualified.
 - `42b734f1` changes upstream Kaspa testnet/TN12 DNS seeders. Qaspa needs independently controlled seeders that advertise its own chain identity.
-- `7b1e18cc` adds optional P2P user-agent admission rules using regex/semver and bounded/truncated peer strings. This is operator policy, not consensus; defer until Qaspa explicitly needs peer admission rules and can bound regex/input cost.
+- `7b1e18cc` adds user-agent rules with allow-match then reject-veto precedence, case-insensitive names and semver matching that strips suffixes. CLI/config validation is strict, but FlowContext::parse_lossy warns and drops malformed rules. UTF-8-safe 256-byte truncation accompanies MSRV 1.90 to 1.91. DEFER this absent optional policy against Qaspa MSRV 1.88 until malformed-config behavior, peer compatibility and bounded cost are explicitly chosen.
 
 The machine ledger now records **287/369 reviewed** (183 source/patch, 104 scope) and **82 NOT_REVIEWED** (15 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. The newly identified UTXO DB compatibility requirement is a hard gate for any future Toccata covenant-field migration; it is not solved by the current PR #20 security/E2E work.
 
 
 ## 88. TN12 consensus/pruning integration merge scope review (2026-12-05)
 
-Reviewed the exact first-parent diff for `fe95b68b` (87 changed files). This is not an ancestry-only merge: it combines consensus body/header/virtual processors, reachability and difficulty, pruning-proof build/validation, DB keys, mempool/orphan pool, notification/subscription, P2P/IBD/transaction relay, RPC service, Stratum Bridge, Risc0 precompile, wallet storage/sync and dependency changes. The correct disposition is one deferred TN12/covenant/pruning/transport/wallet integration package. It must not be cherry-picked file-by-file. Any Qaspa adoption requires coordinated DB version migration, consensus/reorg/pruning-proof verification, RPC/gRPC/wRPC compatibility, wallet persistence/recovery, mempool and Stratum E2E.
+The exact first-parent diff for `fe95b68b` spans 85 paths, not 87. It imports common-base `edb804a7` per-level proof reachability and `88a23f57` MSRV changes; the four-file combined resolution handles local proof context/retry and bounds, 1.88/rc.3 metadata, retained covenant activation and RISC0 chunk/remainder parsing. The absent RISC0/covenant feature originates on the first-parent branch, not as a new request in this merge. ADAPT by retaining baseline pruning/toolchain behavior and Qaspa fixes without replay; absent branch features remain deferred under their own rows.
 
 The machine ledger now records **288/369 reviewed** (183 source/patch, 105 scope) and **81 NOT_REVIEWED** (14 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**.
 
@@ -2015,11 +2017,11 @@ Eight additional upstream commits have been reviewed:
 
 - `2a47b249` is a broad arithmetic-side-effect audit. Two directly applicable guards were ported into PR #20: a total expanded-parent bound (`255 × 2048`) for both `CompressedParents` TryFrom paths, with a new `SizeExceeded` error and exact-boundary/oversize tests; and checked BigUint division in Stratum standard/alternative target calculation, returning the configured maximum target when tiny or NaN difficulty scales to zero. Commits: `511d471f`, `42875ca6`, `eb4165a1`. The global lint policy and unrelated changes were not imported. Exact-head CI is queued, so these fixes are not yet PASS-qualified.
 - `d7f9b159` reveals a worker-session metric bug: Qaspa's stats-cache hit returns before ensuring WORKER_START_TIME, and authorization does not sync it. A future small Stratum lifecycle fix should ensure metrics idempotently on cache hit and after wallet+worker authorization.
-- `a07d8b38` replaces remote-IP worker labels with stable `asic-{id}` labels. Qaspa currently falls back to remote IP when worker_name is absent; this exposes addresses in metrics and creates inconsistent series identity. Defer until a backward-compatible worker-label contract is chosen.
-- `78fc1c16` prevents VarDiff/session background jobs from recreating a pruned zero-share worker by using non-creating stats lookups. Qaspa's job paths still call `get_create_stats`; defer as a separate prune→job-tick→no-resurrection fix.
+- `a07d8b38` chooses `asic-{connection_id}` or a remote-port fallback for unnamed connections and uses the result in authorization, stats and duplicate-share keys. This is not a persistent cross-reconnect identity or IP anonymization: separate Prometheus IP and wallet labels remain. ADAPT with session initialization and Qaspa dedup/auth semantics, testing duplicate names, reconnects and series migration.
+- `78fc1c16` uses lookup-only stats in VarDiff/background jobs so they cannot recreate a pruned zero-share worker or refresh its activity. Qaspa still has creating lookups on those paths. ADAPT this isolated lifecycle correction with prune/job-tick/reconnect tests; no worker-retention runtime qualification is implied by source review.
 - `34b6c3fe` changes TOTAL SPM from aggregate pool shares/uptime to average per-worker SPM. These are different metrics, not an unambiguous correctness fix; retain Qaspa's aggregate semantics until the product labels/desired meaning are explicit and multi-worker unequal-uptime tests exist.
 - `bac62c25` is a large txscript signature/covenant refactor touching runtime, builder, opcode table, resource meter, script vectors, mempool standardness and dependencies. Defer as one protocol-sensitive bundle until Qaspa's chain-bound/context-bound ML-DSA contract and opcode/class allocation are frozen.
-- `98a4ccd8` and `a41a333b` are Risc0 Windows symbol and dynamic image-ID verifier changes. Qaspa has no Risc0 verifier dependency/source tree, so neither applies to current scope.
+- `98a4ccd8` removes the Windows C allocation stub/build code and is REJECT for the absent current RISC0 path. `a41a333b` instead adds a dynamic-image-ID Groth16 SDK script fragment while the fixed-ID wrapper delegates to it; it does not change the native verifier. DEFER that SDK feature with the absent proof/activation bundle and require explicit caller image-ID policy and script/WASM vectors.
 
 The machine ledger now records **296/369 reviewed** (184 source/patch, 112 scope) and **73 NOT_REVIEWED** (6 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. The two arithmetic fixes are in PR #20 and require exact-head CI; the worker lifecycle/label/SPM items remain explicit follow-up candidates, not silently merged behavior changes.
 
@@ -2177,8 +2179,8 @@ The first Qaspa-side batch has 15 source-reviewed rows. Dispositions and exact e
 
 Key findings:
 - `90de5e23`: the ML-DSA-44 secret-key size doctest correction (2528→2560) matches current `MlDsaLevel::secret_key_len()` and current keypair documentation.
-- `8ded441c`: the historical benchmark report has a Criterion source but no pinned machine/compiler/commit/raw output or reproducible block-capacity model; retain as historical only, not performance qualification.
-- `eb855d9a` and `3de3ee73`: historical coverage and production-ready claims are not reliable release evidence. The coverage report says QUBIC and lists Clone tests contradicted by the current non-Clone keypair design; implementation status is superseded by subsequent iterations and open audit gates.
+- `8ded441c`: the historical report has Criterion source, generic hardware/compiler information, timing excerpts and single-thread/8-core assumptions. It lacks an exact pinned CPU/compiler build/tested commit and a durable full raw-run artifact; block/network extrapolations are not reproducible transaction E2E evidence. Retain it as historical context, not performance or release qualification.
+- `eb855d9a` and `3de3ee73`: historical coverage and production-ready claims are not release evidence. The coverage report uses QUBIC terminology, claims more than 85% coverage and 57 tests without a measured coverage artifact, and its displayed section counts sum to 62. Historical Clone/zeroization assertions do not establish current key lifecycle behavior; implementation-status completion prose is superseded by later iterations and unresolved qualification gates.
 - `4fdc81d9`: the two-parent Qaspa ML-DSA feature merge is Qaspa-originated product scope (crypto/FFI/address/script/wallet/network tests), not upstream code to replay. Preserve the core, but do not inherit its old QUBIC/Kasplex docs as current truth.
 - `7bb9bdd8`: verified upstream merge with a 3-commit/69-path first-parent delta and 42 Qaspa-side commits/58 paths on the other parent. Imported consensus/header/validation, DB, mining, P2P, RPC and test changes are already ancestry; do not cherry-pick again.
 - `692067d1`: verified upstream merge with a 2-commit/24-path first-parent delta and 56 Qaspa-side commits/175 paths on the other parent. It migrates P2P flows from v5 to v7 with IBD, relay, pruning-proof and header/RPC dependencies; treat as existing protocol baseline, not a replay candidate.
@@ -2218,8 +2220,8 @@ This batch reviews 15 Qaspa history entries. Evidence is recorded in the machine
 - `cc6c09b8` adds address payload validation, fallible gRPC conversion and panic-to-error fixes. Its non-fallible gRPC helper initially retained a panic; current source now has a safe fallback and an explicit UnsupportedFeature path.
 - `b21bcf83` changes empty resolver configuration from panic to warning. Current constructor still stores an empty URL vector after warning; this remains a small follow-up risk unless resolution later returns a typed error. The removed flush test is covered by a broader current local-store invalid-calls test.
 - `7205be67` adds a 32-byte serde array length bound and changes stealth delegation expiry/orphan handling. Current local-store tests are present again; verify DAA expiry boundary and reorg behavior.
-- Qaspa testnet/admin Flutter source was introduced and expanded by `8d4aeb8f`, `5d8e79ad` and `86a53356`. Keep the controller/admin functionality as Qaspa-specific services; do not count it as upstream code. Generated caches are excluded and cleaned.
-- `940c297a` developer docs and `a2574719` TypeDoc configuration are documentation/tooling only; validate against current repo paths and commands.
+- `8d4aeb8f` and `5d8e79ad` introduce the same 351-path devnet/controller/miner/admin stack in sibling histories: their parent SHAs differ but parent trees and result trees match. `86a53356` is a later change. The complete inventory includes the controller/migration/miner paths after the 300-file preview boundary. Preserve current Qaspa operator source and required generated Dart/Swift, while retaining removal of all 52 historical cache paths. The reviewed JSON/state tests and Flutter navigation scenario do not qualify live container creation, mining, database history or reconnect/reorg behavior; these remain separate local-operator E2E gates.
+- `940c297a` contains runtime changes as well as developer docs: fallible WASM/transaction/UTXO/mnemonic interfaces, Bech32 bounds, sigop parse-error handling, legacy decryption validation and checked fee/change arithmetic. Preserve these input/error boundaries. Its `githooks/pre-commit` runs formatting and can stage all tracked changes with `git add -u`; scope that behavior in a separate tooling correction. The `a2574719` TypeDoc configuration remains documentation/tooling work to validate against current repo paths and commands.
 
 The current Qaspa master tree has no tracked `.dart_tool` files, confirming the cleanup sequence. This batch reduces unreviewed rows from 37 to 22. Next, review the remaining 22 Qaspa commits, many of which are upstream merge ancestry and later testnet/service updates.
 
@@ -2291,7 +2293,7 @@ The reviewed merge ancestry shows why a file-by-file cherry-pick is unsafe. The 
 
 ### Qaspa feature-preservation contract
 
-The first synchronization trial PR #23 touches only Cargo.lock, workspace package inclusion and its focused CI workflow. It does not change any of the following Qaspa-owned feature families. Future sync packages must preserve them and prove the listed acceptance criteria:
+The first synchronization trial PR #23 changes Cargo.lock, workspace package inclusion and its focused CI workflow, plus a compile/format correction to the inherited ML-DSA transaction test fixture. It preserves every production source blob in the following Qaspa-owned feature families. Exact changed paths, source/tree identities and completed CI evidence are recorded in [the qualification report](./sync-inventory/VALIDATION.md). Future sync packages must preserve these families and prove the listed acceptance criteria:
 
 - **ML-DSA primitives and script support:** retain the Qaspa opcode, parameter-set validation, signature failure behavior and no-fallback semantics; test VM, consensus and real node relay separately.
 - **PQ wallet/master account and offline delegation:** retain key derivation, encrypted persistence, air-gap request/response and explicit chain/network binding; require backup/restore and real spend E2E.
@@ -2309,9 +2311,9 @@ The package graph is a review/dependency contract, not an authorization to activ
 The 372 ledger reviewer markers identify the source-review pass and evidence authoring; they are not independent human approvals. The ledger is complete as a source inventory/classification artifact, but PR #18 remains Draft until its exact-head CI and required independent approval are complete. The same applies to the trial PR #23. No branch protection or approval requirement is bypassed.
 
 
-## 28. Authoritative inventory and validation state after exact-HEAD correction (2026-12-05)
+## 28. Historical inventory and validation snapshot after exact-HEAD correction (2026-12-05)
 
-This section supersedes earlier progress snapshots in this addendum where their row counts or baseline references differ.
+This section superseded earlier snapshots when it was written. Its review-depth totals and queued CI status are now superseded by [the current qualification report](./sync-inventory/VALIDATION.md), the current ledger and the exact-revision evidence in PR #18.
 
 - Verified common ancestor: `3be6630fea6eccc87c906b632f3cd1ec2152907a`. The alternate value `3be6630fea6eccc87f9bd3341f498c777317cc72` was invalid and has been removed from the workflow/docs. The correct commit is resolvable from GitHub.
 - Pinned Rusty Kaspa upstream: `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1`.
@@ -2360,3 +2362,49 @@ The final pinned upstream commit `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1` is a
 A separate upstream `chacha20` update (#1169) changes the 0.10.0 line to 0.10.2 while retaining 0.9.1. Qaspa's pinned lockfile contains only 0.9.1 and no 0.10.x consumer, so the ledger now records `KEEP_QASPA_NO_AFFECTED_0_10_CONSUMER` rather than importing an unused second version. Reassess if Qaspa adopts the upstream 0.10.x consumer.
 
 The main commit ledger row is upgraded to `REVIEWED_SOURCE_PATCH` with `ADAPT_DEPENDENCY_REFRESH_SELECTIVELY` and points to the crate table. The inventory script now validates dependency-table required fields, unique (upstream commit, crate) rows, allowed decision prefixes and that each referenced commit belongs to the pinned upstream ancestry. This records explicit decisions without blindly importing the upstream lockfile.
+
+
+## 32. Completed source review and bounded trial qualification
+
+The [current qualification report](./sync-inventory/VALIDATION.md) replaces the
+historical progress and queued-CI snapshots above. All 372 pinned commit entries
+have a canonical decision and source, merge-resolution or provenance evidence.
+The former 84 upstream and 34 Qaspa `REVIEWED_SCOPE` entries received further
+source review with their actual coverage recorded. Exact sibling equivalence
+is recorded separately from direct patch review; generated-file inventory and
+unknown restoration provenance are not presented as exhaustive manual audits.
+
+The report lists canonical action counts separately for each side. A selected
+action is an integration decision with its stated package gates, not a claim
+that every selected change is implemented. Rejected direct replay does not
+erase historical source or waive a fix if its previously absent consumer is
+adopted later.
+
+The source pass corrected substantive descriptions, including inherited merges
+misidentified as new protocol packages, DB migration side effects, current
+ML-DSA activation values, opposite-direction JSON aliases, legacy-verifier
+retention, runtime changes hidden by documentation/CI subjects and sibling
+wallet commits incorrectly described as sequential cleanup. The affected
+earlier source paragraphs and ledger rows have been corrected together.
+
+`refresh_inventory.py --check` now enforces the explicit side-specific decision
+sets and accepted review methods. Commit-level scope-only markers fail; path
+sidecars require source review and cannot use merge/provenance markers. The
+standard-library suite has 22 unit and real-Git CLI tests. The generated
+`snapshot.json` includes decision and review-method counts, and new commits
+remain `REVIEW_REQUIRED` until reviewed.
+
+The completed implementation trial is PR #23 source
+`5042da0801103d57ec78c2809a6f781d53f27ace`, tree
+`7b2e8da8041b3e299165fc5ba5c2cca916e7f62f`. Its two selected upstream changes
+passed Ubuntu/Windows verified packaging and both root CI events: 20 successful
+jobs in four runs. The report records exact runs, executed/skipped test counts,
+the inherited ignored-test limitation and the proof that every production
+source blob is preserved. The separate PR #18 revision must have its own green
+inventory/root runs and matching seven-file artifact; its PR description
+records that revision-specific evidence.
+
+PR #20 remains Draft/PAUSED as a separate intake and splitting task. The full
+runtime migration, service deployment, Genesis/network choices and independent
+merge approval remain separate gates. The first trial qualifies the selected
+package/dependency slice and does not claim a full production rollout.

@@ -25,6 +25,9 @@ PR #20 is a separate paused Qaspa implementation/change source, not an upstream 
 - `commit-review-ledger.tsv`: 372 historical commits (172 upstream-side, 200 Qaspa-side); 372 have explicit review status/disposition/evidence, 0 remain unreviewed.
 - `non-overlap-source-review.tsv`: eight high-risk one-sided paths with source review; CI verifies side membership, classification and all pinned blob IDs.
 - `dependency-refresh-review.tsv`: crate-by-crate decisions for the upstream HEAD dependency refresh (12 package rows) plus the separate chacha20 0.10.x applicability decision; ADAPT/KEEP/SKIP/DEFER.
+- `restoration-path-review.tsv` and `restoration-review.md`: all 1,481 paths in the historical service restoration, exact blob/mode/provenance classifications, merge decomposition and explicit source/runtime limits.
+- `large-import-path-review.tsv`: all 1,135 paths across the 334-path wallet sibling patch, 351-path testnet sibling patch and 450-path initial Flutter import, with exact source/baseline identities and per-path review coverage.
+- `VALIDATION.md`: current goal-to-evidence map, decision/review-depth contract, qualified PR #23 runs and Qaspa feature-preservation proof.
 
 Method: the common-base commit SHA is resolvable and is verified as an ancestor of both pinned refs. The reviewed path manifests retain the previously audited 669/2,475-path deltas and the three verified Qaspa post-snapshot updates. The new full-history Git workflow regenerates path deltas from the pinned common base and both pinned heads, compares them with the tracked manifests, validates the 141 overlap rows and the eight one-sided sidecar rows against exact tree blobs, and uploads a reproducible artifact. The manifests are no longer accepted solely as retained snapshots; CI must prove they match the pinned Git trees.
 
@@ -47,22 +50,24 @@ Additional source-review decisions recorded after the initial ledger refresh:
 - SECURITY.md: adapt Qaspa private reporting guidance without upstream reward promises;
 - upstream HEAD dependency refresh (#1182): review 12 package changes independently; adapt URL/HTTP2/TLS patches with subsystem tests, keep the already-matching percent-encoding version, skip packages absent from Qaspa's graph, and defer native compression/concurrency updates until platform/storage tests.
 
-This is not yet a completed migration. First implementation trial: a bounded non-consensus package slice (spin dependency + MASM package include), with workspace checks, package archive verification and Windows MSVC build.
+The first implementation trial is complete at PR #23 source `5042da0801103d57ec78c2809a6f781d53f27ace`: a bounded non-consensus package slice (spin dependency + MASM package include), with successful root workspace checks and verified package archives/builds on Ubuntu and Windows MSVC. The [qualification report](./VALIDATION.md) records its exact source/tree, all four completed runs and the unchanged Qaspa production-source proof. Later runtime migration packages retain their own acceptance gates.
 
 
 ## Repeatable refresh tool
 
-Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and path manifests from pinned Git refs. It preserves commit decisions by SHA and path decisions only for identical delta statuses and base/upstream/Qaspa blob IDs. New or changed sources require review. Commit metadata is checked against Git objects; unresolved decisions and duplicate/unknown ledger identities fail validation. The `Upstream Sync Inventory` workflow runs the tool with `--check --verify-path-manifests --non-overlap-ledger --dependency-review` and uploads a reproducible artifact. See [tool usage](../../../scripts/upstream-sync/README.md).
+Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and path manifests from pinned Git refs. It preserves commit decisions by SHA and path decisions only for identical delta statuses and base/upstream/Qaspa blob IDs. New or changed sources require review. Commit metadata is checked against Git objects; absent/unknown/wrong-side canonical decisions, scope-only review states, unresolved dispositions and duplicate/unknown ledger identities fail validation. The `Upstream Sync Inventory` workflow runs the tool with `--check --verify-path-manifests --non-overlap-ledger --dependency-review` and uploads a reproducible artifact. See [tool usage](../../../scripts/upstream-sync/README.md).
+
+Each commit has an explicit `decision`: upstream `PORT` / `ADAPT` / `REJECT` / `DEFER`, and Qaspa-side `KEEP_QASPA` / `ADAPT` / `REJECT` / `DEFER`. The detailed disposition and evidence explain package dependencies and retained invariants. A source patch, merge-resolution review and restoration-provenance review are distinct methods; their limits are recorded instead of treating every large import as an exhaustive security audit. See the [decision and review contract](./VALIDATION.md#explicit-decisions-and-review-depth).
 
 
 ## Final review status
 
 - Unique commit rows: 372 (172 upstream-side + 200 Qaspa-side).
-- Reviewed with explicit status/disposition/evidence/reviewer marker: 372/372.
+- Classified with explicit decision/source-review status/disposition/evidence/reviewer marker: 372/372.
 - Unreviewed commit rows: 0.
 - Reviewed path overlaps: 141.
-- First implementation trial: PR #23, Draft, exact-HEAD CI pending.
-- Repeatable refresh: scripts/upstream-sync/refresh_inventory.py; CI must pass before this snapshot is considered mechanically verified.
+- First implementation trial: PR #23, Draft for maintainer review; its exact-source package and root checks passed. See [the evidence record](./VALIDATION.md#exact-source-ci-evidence).
+- Repeatable refresh: scripts/upstream-sync/refresh_inventory.py. [PR #18](https://github.com/qaspa-org/qaspa/pull/18) must record the tested revision, exact-source inventory/root results and artifact digest for this ledger revision; historical earlier results do not qualify a later changed revision.
 
 
-**Review independence:** the reviewer marker records the source-review pass performed while preparing this ledger. It is not an independent human APPROVED review and does not satisfy branch protection or authorize merge. The PR remains Draft until exact-HEAD CI and the required independent review are complete.
+**Review independence:** the reviewer marker records the source-review pass performed while preparing this ledger. It is not an independent human APPROVED review and does not satisfy branch protection or authorize merge. PR #18 and PR #23 remain Draft for maintainer review. The paused PR #20 intake is tracked separately in reconciliation §18; its full implementation is outside this bounded trial.

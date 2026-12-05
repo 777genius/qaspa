@@ -1,12 +1,39 @@
 # Repeatable upstream synchronization inventory
 
-scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-path evidence from Git. It does not make migration decisions. Existing human dispositions are preserved by commit SHA. Path reviews are preserved only when both delta statuses and all three source blob IDs are unchanged; new or changed sources require review.
+scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-path evidence from Git. It does not make migration decisions. Existing recorded decisions and dispositions are preserved by commit SHA. Path reviews are preserved only when both delta statuses and all three source blob IDs are unchanged; new or changed sources require review.
 
 ## Requirements
 
 - Git with full history for the selected refs
 - Python 3.10+
 - A working tree containing Qaspa and a fetched Rusty Kaspa remote
+
+## Decision contract
+
+The commit ledger requires a separate `decision` column. Upstream rows use
+`PORT`, `ADAPT`, `REJECT` or `DEFER`; Qaspa-side rows use `KEEP_QASPA`, `ADAPT`,
+`REJECT` or `DEFER`. The detailed `disposition` and `tests_evidence` explain the
+selected action, dependencies and acceptance gates. `ADAPT` can retain an
+already-present equivalent without replaying historical merge commits.
+
+`--check` requires a source-review status (`REVIEWED_SOURCE`,
+`REVIEWED_SOURCE_PATCH`, `REVIEWED_MERGE_RESOLUTION` or
+`REVIEWED_SOURCE_PROVENANCE`). Unknown, scope-only and unresolved review states
+fail. Unknown or wrong-side decisions also fail. New commits receive
+`REVIEW_REQUIRED` for both status and decision. The diagnostic artifact retains
+their rows and records decision/review counts in `snapshot.json`.
+
+Overlap and one-sided path rows require `REVIEWED_SOURCE` or
+`REVIEWED_SOURCE_PATCH`; commit-level merge or provenance methods do not satisfy
+the path-source gate. `REVIEWED_SOURCE` is the general source-review marker for
+bounded source-family review as well as earlier rows, with the actual scope
+and limits stated in evidence.
+
+These markers validate the completeness and structure of a decision
+record, not the correctness of arbitrary prose. Reassess retained decisions
+when their applicability changes, such as adding a previously absent dependency
+or activating a deferred feature; source evidence may remain reusable while
+the migration decision changes.
 
 ## Example
 
@@ -29,7 +56,7 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
 ## Outputs
 
 - snapshot.json: exact refs and counts
-- upstream-commits.tsv / qaspa-side-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and JSON path list, plus preserved human disposition
+- upstream-commits.tsv / qaspa-side-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and JSON path list, plus preserved decision, disposition and source evidence
 - upstream-changed-paths.tsv / qaspa-changed-paths.tsv: base/head blob inventory
 - overlap-paths.tsv: both-side path overlap plus prior human review decision
 - unreviewed-commits.tsv: new/missing decisions

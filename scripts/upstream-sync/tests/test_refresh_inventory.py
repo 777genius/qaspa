@@ -296,7 +296,9 @@ class InventoryCliTests(unittest.TestCase):
             {
                 "side": side, "sha": sha, "date": "2026-12-05T12:30:03Z",
                 "merge": "false", "parent_shas": self.base, "subject": subject,
-                "review_status": "REVIEWED_SOURCE", "disposition": "ADAPT",
+                "review_status": "REVIEWED_SOURCE",
+                "decision": "PORT" if side == "UPSTREAM" else "KEEP_QASPA",
+                "disposition": "PORT_FIXTURE_CHANGE" if side == "UPSTREAM" else "KEEP_QASPA_FIXTURE_CHANGE",
                 "tests_evidence": "fixture source review", "reviewer": "fixture reviewer",
             }
             for side, sha, subject in (
@@ -373,11 +375,15 @@ class InventoryCliTests(unittest.TestCase):
             "upstream_commit_count": 1, "qaspa_side_commit_count": 1,
             "upstream_changed_path_count": 2, "qaspa_changed_path_count": 2,
             "overlap_path_count": 1, "unreviewed_commit_count": 0, "unreviewed_overlap_count": 0,
+            "upstream_decisions": {"PORT": 1}, "qaspa_decisions": {"KEEP_QASPA": 1},
+            "commit_review_status_counts": {"REVIEWED_SOURCE": 2},
         })
         self.assertEqual(json.loads(result.stdout), snapshot)
         self.assertEqual(self.output_rows("unreviewed-commits.tsv"), [])
         self.assertEqual([row["sha"] for row in self.output_rows("upstream-commits.tsv")], [self.upstream])
         self.assertEqual([row["sha"] for row in self.output_rows("qaspa-side-commits.tsv")], [self.qaspa])
+        self.assertEqual(self.output_rows("upstream-commits.tsv")[0]["decision"], "PORT")
+        self.assertEqual(self.output_rows("qaspa-side-commits.tsv")[0]["decision"], "KEEP_QASPA")
         self.assertEqual(self.output_rows("overlap-paths.tsv"), [self.overlap])
         self.assertEqual({path: path.read_bytes() for path in self.ledger_dir.iterdir()}, before)
         self.assertEqual(run_git(self.repo, "status", "--porcelain"), "")
@@ -391,6 +397,57 @@ class InventoryCliTests(unittest.TestCase):
         unreviewed = self.output_rows("unreviewed-commits.tsv")
         self.assertEqual([(row["side"], row["sha"]) for row in unreviewed], [("QASPA", self.qaspa)])
         self.assertEqual(unreviewed[0]["review_status"], "REVIEW_REQUIRED")
+        self.assertEqual(unreviewed[0]["decision"], "REVIEW_REQUIRED")
+
+    def test_cli_requires_explicit_decision_column(self):
+        self.write_rows("commit-review-ledger.tsv", [
+            {key: value for key, value in row.items() if key != "decision"}
+            for row in self.commits
+        ])
+        result = self.run_inventory()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ledger is missing required columns: ['decision']", result.stderr)
+
+    def test_cli_rejects_unresolved_unknown_and_wrong_side_decisions(self):
+        for index, decision in ((0, ""), (0, "REVIEW_REQUIRED"), (0, "OPTIONAL"),
+                                (0, "KEEP_QASPA"), (1, "PORT")):
+            with self.subTest(index=index, decision=decision):
+                rows = [dict(row) for row in self.commits]
+                rows[index]["decision"] = decision
+                self.write_rows("commit-review-ledger.tsv", rows)
+                result = self.run_inventory()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("1 commit rows lack source review, a valid decision or disposition/evidence", result.stderr)
+                unreviewed = self.output_rows("unreviewed-commits.tsv")
+                self.assertEqual([(r["side"], r["sha"], r["decision"]) for r in unreviewed],
+                                 [(rows[index]["side"], rows[index]["sha"], decision)])
+
+    def test_cli_rejects_scope_only_and_unknown_review_status(self):
+        for status in ("REVIEWED_SCOPE", "APPROVED", "REVIEWED_UNKNOWN"):
+            with self.subTest(status=status):
+                self.write_rows("commit-review-ledger.tsv", [
+                    {**self.commits[0], "review_status": status}, self.commits[1],
+                ])
+                result = self.run_inventory()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("1 commit rows lack source review, a valid decision or disposition/evidence", result.stderr)
+                self.assertEqual(self.output_rows("unreviewed-commits.tsv")[0]["sha"], self.upstream)
+
+    def test_cli_rejects_scope_only_and_non_source_path_reviews(self):
+        for name, diagnostic in (
+            ("overlap-paths.tsv", "1 overlap paths lack a reviewed disposition/evidence"),
+            ("non-overlap-source-review.tsv", "non-overlap review path is not reviewed: upstream-only.txt"),
+        ):
+            with (self.ledger_dir / name).open(encoding="utf-8", newline="") as handle:
+                original = list(csv.DictReader(handle, delimiter="\t"))
+            for status in ("REVIEWED_SCOPE", "REVIEWED_UNKNOWN", "REVIEWED_SOURCE_PROVENANCE"):
+                with self.subTest(name=name, status=status):
+                    self.write_rows(name, [{**row, "review_status": status} for row in original])
+                    result = self.run_inventory()
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertTrue((self.output / "snapshot.json").exists())
+            self.write_rows(name, original)
 
     def test_cli_rejects_stale_overlap_without_manifest_verification(self):
         self.write_rows("overlap-paths.tsv", [{**self.overlap, "qaspa_blob": self.overlap["base_blob"]}])

@@ -12,9 +12,21 @@ import csv
 import json
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable
+
+
+COMMIT_DECISIONS = {
+    "UPSTREAM": frozenset({"PORT", "ADAPT", "REJECT", "DEFER"}),
+    "QASPA": frozenset({"KEEP_QASPA", "ADAPT", "REJECT", "DEFER"}),
+}
+SOURCE_REVIEW_STATUSES = frozenset({
+    "REVIEWED_SOURCE", "REVIEWED_SOURCE_PATCH", "REVIEWED_SOURCE_PROVENANCE",
+    "REVIEWED_MERGE_RESOLUTION",
+})
+PATH_SOURCE_REVIEW_STATUSES = frozenset({"REVIEWED_SOURCE", "REVIEWED_SOURCE_PATCH"})
 
 
 def git(repo: Path, *args: str, check: bool = True) -> bytes:
@@ -166,6 +178,7 @@ def build_commit_rows(
         result.append({
             **meta,
             "review_status": review.get("review_status", "REVIEW_REQUIRED"),
+            "decision": review.get("decision", "REVIEW_REQUIRED"),
             "disposition": review.get("disposition", "REVIEW_REQUIRED_NEW_COMMIT"),
             "evidence": review.get("tests_evidence", ""),
             "reviewer": review.get("reviewer", ""),
@@ -186,6 +199,14 @@ def needs_review(status: str, disposition: str, evidence: str, reviewer: str) ->
         or unresolved(disposition)
         or not evidence.strip()
         or not reviewer.strip()
+    )
+
+
+def commit_needs_review(side: str, row: dict[str, str]) -> bool:
+    return (
+        row["review_status"] not in SOURCE_REVIEW_STATUSES
+        or row["decision"] not in COMMIT_DECISIONS[side]
+        or needs_review(row["review_status"], row["disposition"], row["evidence"], row["reviewer"])
     )
 
 
@@ -280,7 +301,7 @@ def validate_non_overlap_review(
                     f"expected {expected_blob}, got {row.get(field, '')}"
                 )
 
-        if not row.get("review_status", "").strip().startswith("REVIEWED"):
+        if row.get("review_status", "") not in PATH_SOURCE_REVIEW_STATUSES:
             problems.append(f"non-overlap review path is not reviewed: {path}")
         if unresolved(row.get("disposition", "")):
             problems.append(f"non-overlap review path has an unresolved disposition: {path}")
@@ -359,7 +380,7 @@ def main() -> int:
 
     ledger_fields, ledger_rows = read_tsv(ledger_path)
     required = {"side", "sha", "date", "merge", "parent_shas", "subject",
-                "review_status", "disposition", "tests_evidence", "reviewer"}
+                "review_status", "decision", "disposition", "tests_evidence", "reviewer"}
     if not required.issubset(set(ledger_fields)):
         raise RuntimeError(f"ledger is missing required columns: {sorted(required - set(ledger_fields))}")
 
@@ -406,7 +427,7 @@ def main() -> int:
     overlaps = overlap_delta(up_paths, qa_paths, prior_overlap)
 
     commit_fields = ["sha", "date", "parents", "merge", "subject", "changed_paths", "changed_path_list",
-                     "review_status", "disposition", "evidence", "reviewer"]
+                     "review_status", "decision", "disposition", "evidence", "reviewer"]
     write_tsv(out_dir / "upstream-commits.tsv", commit_fields, up_rows)
     write_tsv(out_dir / "qaspa-side-commits.tsv", commit_fields, qa_rows)
     write_tsv(out_dir / "upstream-changed-paths.tsv",
@@ -421,14 +442,15 @@ def main() -> int:
         {"side": side, **row}
         for side, rows in (("UPSTREAM", up_rows), ("QASPA", qa_rows))
         for row in rows
-        if needs_review(row["review_status"], row["disposition"], row["evidence"], row["reviewer"])
+        if commit_needs_review(side, row)
     ]
     write_tsv(out_dir / "unreviewed-commits.tsv",
               ["side", *commit_fields], unreviewed_commits)
 
     unreviewed_overlaps = [
         r for r in overlaps
-        if needs_review(r["review_status"], r["disposition"], r["evidence"], r["reviewed_at"])
+        if r["review_status"] not in PATH_SOURCE_REVIEW_STATUSES
+        or needs_review(r["review_status"], r["disposition"], r["evidence"], r["reviewed_at"])
     ]
     snapshot = {
         "base": base,
@@ -444,6 +466,9 @@ def main() -> int:
         "overlap_path_count": len(overlaps),
         "unreviewed_commit_count": len(unreviewed_commits),
         "unreviewed_overlap_count": len(unreviewed_overlaps),
+        "upstream_decisions": dict(sorted(Counter(r["decision"] for r in up_rows).items())),
+        "qaspa_decisions": dict(sorted(Counter(r["decision"] for r in qa_rows).items())),
+        "commit_review_status_counts": dict(sorted(Counter(r["review_status"] for r in up_rows + qa_rows).items())),
     }
     (out_dir / "snapshot.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
 
@@ -460,7 +485,7 @@ def main() -> int:
         problems.extend(compare_sets("QASPA", set(qaspa_side_commits),
                                      {r["sha"] for r in ledger_rows if r["side"] == "QASPA"}))
         if unreviewed_commits:
-            problems.append(f"{len(unreviewed_commits)} commit rows lack a reviewed disposition/evidence")
+            problems.append(f"{len(unreviewed_commits)} commit rows lack source review, a valid decision or disposition/evidence")
         if unreviewed_overlaps:
             problems.append(f"{len(unreviewed_overlaps)} overlap paths lack a reviewed disposition/evidence")
         expected_overlaps = {r["path"] for r in overlaps}
