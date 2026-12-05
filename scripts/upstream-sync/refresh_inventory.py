@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Rebuild and validate the Qaspa ↔ Rusty Kaspa synchronization inventory.
+
+This tool deliberately does not decide whether code should be ported. It rebuilds
+Git ancestry/tree evidence and preserves human-reviewed dispositions by SHA/path.
+New commits or overlaps are emitted as REVIEW_REQUIRED and make --check fail.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Iterable
+
+
+def git(repo: Path, *args: str, check: bool = True) -> bytes:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if check and proc.returncode:
+        raise RuntimeError(
+            f"git {' '.join(args)} failed ({proc.returncode}): "
+            f"{proc.stderr.decode('utf-8', 'replace').strip()}"
+        )
+    return proc.stdout
+
+
+def resolve(repo: Path, ref: str) -> str:
+    return git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+
+
+def assert_ancestor(repo: Path, base: str, head: str) -> None:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "merge-base", "--is-ancestor", base, head],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if proc.returncode:
+        raise RuntimeError(f"baseline {base} is not an ancestor of {head}")
+
+
+def rev_list(repo: Path, ref: str, base: str, exclude: str | None = None) -> list[str]:
+    args = ["rev-list", "--reverse", "--topo-order", ref, f"^{base}"]
+    if exclude:
+        args.append(f"^{exclude}")
+    return git(repo, *args).decode().splitlines()
+
+
+def tree_map(repo: Path, ref: str) -> dict[str, str]:
+    raw = git(repo, "ls-tree", "-r", "-z", "--full-tree", ref)
+    result: dict[str, str] = {}
+    for entry in raw.split(b"\0"):
+        if not entry:
+            continue
+        metadata, raw_path = entry.split(b"\t", 1)
+        mode, kind, sha = metadata.decode("ascii").split()
+        if kind == "blob":
+            result[raw_path.decode("utf-8", "surrogateescape")] = sha
+    return result
+
+
+def path_delta(base: dict[str, str], head: dict[str, str]) -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
+    for path in sorted(set(base) | set(head)):
+        before, after = base.get(path), head.get(path)
+        if before is None:
+            status = "ADDED"
+        elif after is None:
+            status = "DELETED"
+        elif before != after:
+            status = "MODIFIED"
+        else:
+            continue
+        rows.append({
+            "status": status,
+            "path": path,
+            "base_blob": before or "-",
+            "head_blob": after or "-",
+        })
+    return rows
+
+
+def overlap_delta(
+    upstream: list[dict[str, str]],
+    qaspa: list[dict[str, str]],
+    prior: dict[str, dict[str, str]],
+) -> list[dict[str, str]]:
+    up = {r["path"]: r for r in upstream}
+    qa = {r["path"]: r for r in qaspa}
+    rows: list[dict[str, str]] = []
+    for path in sorted(set(up) & set(qa)):
+        old = prior.get(path, {})
+        rows.append({
+            "path": path,
+            "upstream_status": up[path]["status"],
+            "qaspa_status": qa[path]["status"],
+            "base_blob": up[path]["base_blob"],
+            "upstream_blob": up[path]["head_blob"],
+            "qaspa_blob": qa[path]["head_blob"],
+            "review_status": old.get("review_status", "NOT_REVIEWED"),
+            "disposition": old.get("disposition", "REVIEW_REQUIRED"),
+            "evidence": old.get("evidence", ""),
+            "reviewed_at": old.get("reviewed_at", ""),
+        })
+    return rows
+
+
+def read_tsv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    if not path.exists():
+        return [], []
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        return reader.fieldnames or [], list(reader)
+
+
+def write_tsv(path: Path, fields: list[str], rows: Iterable[dict[str, str]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def commit_metadata(repo: Path, sha: str) -> dict[str, str]:
+    raw = git(repo, "show", "-s", "--format=%P%x09%aI%x09%s", sha).decode().rstrip("\n")
+    parents, date, subject = (raw.split("\t", 2) + ["", ""])[:3]
+    changed = git(
+        repo, "diff-tree", "--no-commit-id", "--name-only", "--no-renames",
+        "-r", "-m", "--root", sha,
+    ).decode().splitlines()
+    unique_paths = sorted(set(changed))
+    return {
+        "sha": sha,
+        "date": date,
+        "parents": parents,
+        "merge": "true" if len(parents.split()) > 1 else "false",
+        "subject": subject,
+        "changed_paths": str(len(unique_paths)),
+    }
+
+
+def build_commit_rows(
+    repo: Path,
+    side: str,
+    commits: list[str],
+    reviews: dict[tuple[str, str], dict[str, str]],
+) -> list[dict[str, str]]:
+    result = []
+    for sha in commits:
+        meta = commit_metadata(repo, sha)
+        review = reviews.get((side, sha), {})
+        result.append({
+            **meta,
+            "review_status": review.get("review_status", "REVIEW_REQUIRED"),
+            "disposition": review.get("disposition", "REVIEW_REQUIRED_NEW_COMMIT"),
+            "evidence": review.get("tests_evidence", ""),
+            "reviewer": review.get("reviewer", ""),
+        })
+    return result
+
+
+def compare_sets(label: str, expected: set[str], actual: set[str]) -> list[str]:
+    messages: list[str] = []
+    missing = sorted(expected - actual)
+    stale = sorted(actual - expected)
+    if missing:
+        messages.append(f"{label}: {len(missing)} commits missing from ledger: {', '.join(missing[:8])}")
+    if stale:
+        messages.append(f"{label}: {len(stale)} stale ledger commits: {', '.join(stale[:8])}")
+    return messages
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", default=".", help="Git working tree (default: current directory)")
+    parser.add_argument("--base", required=True, help="Common ancestor commit/ref")
+    parser.add_argument("--upstream", required=True, help="Pinned Rusty Kaspa commit/ref")
+    parser.add_argument("--qaspa", required=True, help="Pinned Qaspa commit/ref")
+    parser.add_argument("--ledger", default="docs/plans/sync-inventory/commit-review-ledger.tsv")
+    parser.add_argument("--overlap-ledger", default="docs/plans/sync-inventory/overlap-paths.tsv")
+    parser.add_argument("--out-dir", default=".sync-work/inventory")
+    parser.add_argument("--check", action="store_true", help="Fail on missing/stale/unreviewed ledger entries")
+    parser.add_argument("--verify-path-manifests", action="store_true",
+                        help="Also compare generated tree deltas with tracked path manifests")
+    args = parser.parse_args()
+
+    repo = Path(args.repo).resolve()
+    base, upstream, qaspa = (resolve(repo, r) for r in (args.base, args.upstream, args.qaspa))
+    assert_ancestor(repo, base, upstream)
+    assert_ancestor(repo, base, qaspa)
+
+    ledger_path = (repo / args.ledger).resolve()
+    overlap_path = (repo / args.overlap_ledger).resolve()
+    out_dir = (repo / args.out_dir).resolve()
+
+    ledger_fields, ledger_rows = read_tsv(ledger_path)
+    required = {"side", "sha", "review_status", "disposition", "tests_evidence", "reviewer"}
+    if not required.issubset(set(ledger_fields)):
+        raise RuntimeError(f"ledger is missing required columns: {sorted(required - set(ledger_fields))}")
+
+    reviews: dict[tuple[str, str], dict[str, str]] = {}
+    for row in ledger_rows:
+        key = (row["side"], row["sha"])
+        if key in reviews:
+            raise RuntimeError(f"duplicate ledger row: {key}")
+        reviews[key] = row
+
+    upstream_commits = rev_list(repo, upstream, base)
+    qaspa_commits = rev_list(repo, qaspa, base, upstream)
+    up_rows = build_commit_rows(repo, "UPSTREAM", upstream_commits, reviews)
+    qa_rows = build_commit_rows(repo, "QASPA", qaspa_commits, reviews)
+
+    base_tree = tree_map(repo, base)
+    upstream_tree = tree_map(repo, upstream)
+    qaspa_tree = tree_map(repo, qaspa)
+    up_paths = path_delta(base_tree, upstream_tree)
+    qa_paths = path_delta(base_tree, qaspa_tree)
+
+    _, prior_overlap_rows = read_tsv(overlap_path)
+    prior_overlap = {r["path"]: r for r in prior_overlap_rows}
+    overlaps = overlap_delta(up_paths, qa_paths, prior_overlap)
+
+    commit_fields = ["sha", "date", "parents", "merge", "subject", "changed_paths",
+                     "review_status", "disposition", "evidence", "reviewer"]
+    write_tsv(out_dir / "upstream-commits.tsv", commit_fields, up_rows)
+    write_tsv(out_dir / "qaspa-commits.tsv", commit_fields, qa_rows)
+    write_tsv(out_dir / "upstream-changed-paths.tsv",
+              ["status", "path", "base_blob", "head_blob"], up_paths)
+    write_tsv(out_dir / "qaspa-changed-paths.tsv",
+              ["status", "path", "base_blob", "head_blob"], qa_paths)
+    write_tsv(out_dir / "overlap-paths.tsv",
+              ["path", "upstream_status", "qaspa_status", "base_blob", "upstream_blob",
+               "qaspa_blob", "review_status", "disposition", "evidence", "reviewed_at"], overlaps)
+
+    unreviewed_commits = [
+        {"side": side, **row}
+        for side, rows in (("UPSTREAM", up_rows), ("QASPA", qa_rows))
+        for row in rows
+        if row["review_status"] in ("", "NOT_REVIEWED", "REVIEW_REQUIRED")
+        or row["disposition"] in ("", "UNDECIDED", "REVIEW_REQUIRED", "REVIEW_REQUIRED_NEW_COMMIT")
+        or not row["evidence"] or not row["reviewer"]
+    ]
+    write_tsv(out_dir / "unreviewed-commits.tsv",
+              ["side", *commit_fields], unreviewed_commits)
+
+    unreviewed_overlaps = [
+        r for r in overlaps
+        if r["review_status"] in ("", "NOT_REVIEWED", "REVIEW_REQUIRED")
+        or r["disposition"] in ("", "UNDECIDED", "REVIEW_REQUIRED")
+        or not r["evidence"] or not r["reviewed_at"]
+    ]
+    snapshot = {
+        "base": base,
+        "upstream": upstream,
+        "qaspa": qaspa,
+        "base_blob_count": len(base_tree),
+        "upstream_blob_count": len(upstream_tree),
+        "qaspa_blob_count": len(qaspa_tree),
+        "upstream_commit_count": len(upstream_commits),
+        "qaspa_only_commit_count": len(qaspa_commits),
+        "upstream_changed_path_count": len(up_paths),
+        "qaspa_changed_path_count": len(qa_paths),
+        "overlap_path_count": len(overlaps),
+        "unreviewed_commit_count": len(unreviewed_commits),
+        "unreviewed_overlap_count": len(unreviewed_overlaps),
+    }
+    (out_dir / "snapshot.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+
+    problems: list[str] = []
+    if args.check:
+        problems.extend(compare_sets("UPSTREAM", set(upstream_commits),
+                                     {r["sha"] for r in ledger_rows if r["side"] == "UPSTREAM"}))
+        problems.extend(compare_sets("QASPA", set(qaspa_commits),
+                                     {r["sha"] for r in ledger_rows if r["side"] == "QASPA"}))
+        if unreviewed_commits:
+            problems.append(f"{len(unreviewed_commits)} commit rows lack a reviewed disposition/evidence")
+        if unreviewed_overlaps:
+            problems.append(f"{len(unreviewed_overlaps)} overlap paths lack a reviewed disposition/evidence")
+        expected_overlaps = {r["path"] for r in overlaps}
+        stale_overlaps = set(prior_overlap) - expected_overlaps
+        if stale_overlaps:
+            problems.append(f"{len(stale_overlaps)} stale overlap ledger paths: {', '.join(sorted(stale_overlaps)[:8])}")
+
+    if args.verify_path_manifests:
+        manifest_dir = repo / "docs/plans/sync-inventory"
+        for name, generated in (("upstream-changed-paths.tsv", up_paths),
+                                ("qaspa-changed-paths.tsv", qa_paths)):
+            _, tracked_rows = read_tsv(manifest_dir / name)
+            tracked = {(r["status"], r["path"], r["base_blob"], r["head_blob"]) for r in tracked_rows}
+            actual = {(r["status"], r["path"], r["base_blob"], r["head_blob"]) for r in generated}
+            if tracked != actual:
+                problems.append(f"{name} differs from generated Git tree delta ({len(actual - tracked)} missing, {len(tracked - actual)} stale)")
+        tracked_overlap = {
+            (r["path"], r["upstream_status"], r["qaspa_status"], r["base_blob"], r["upstream_blob"], r["qaspa_blob"])
+            for r in prior_overlap_rows
+        }
+        actual_overlap = {
+            (r["path"], r["upstream_status"], r["qaspa_status"], r["base_blob"], r["upstream_blob"], r["qaspa_blob"])
+            for r in overlaps
+        }
+        if tracked_overlap != actual_overlap:
+            problems.append(f"overlap-paths.tsv differs from generated Git tree overlap ({len(actual_overlap - tracked_overlap)} missing, {len(tracked_overlap - actual_overlap)} stale)")
+
+    print(json.dumps(snapshot, indent=2))
+    if problems:
+        for problem in problems:
+            print(f"ERROR: {problem}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
