@@ -22,7 +22,10 @@ func newRateLimitTestServer(t *testing.T, trustedProxyCIDRs []string) *Server {
 			Burst:   1,
 		},
 	}
-	server := NewServer(cfg, zap.NewNop())
+	server, err := NewServer(cfg, zap.NewNop())
+	if err != nil {
+		t.Fatalf("NewServer() error = %v", err)
+	}
 	server.Router().Get("/rate-limit-test", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
