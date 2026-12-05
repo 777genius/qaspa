@@ -1197,3 +1197,34 @@ A silent clamp is not a safe policy for signature-operation accounting: if an ac
 
 - 66 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 75 overlap paths remain `NOT_REVIEWED`.
+
+
+## 50. Fourteenth source-level overlap batch: protobuf transaction mass, checked header conversion and RPC operations
+
+Six RPC paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `rpc/grpc/core/proto/rpc.proto` | Qaspa encodes `RpcTransaction.mass` at tag 10; upstream reuses the same varint tag as `storage_mass` and adds computeBudget/covenant fields | **Wire-semantic collision:** preserve tag-10 v0 meaning as overall mass, map it to storage_mass only for tx version ≥1, and add golden wire vectors for both versions. Never treat tag 10 as one universal mass concept |
+| `rpc/grpc/core/src/convert/optional/header.rs` | Qaspa casts optional header version with `as u16`; upstream uses checked `u16::try_from` | Port checked conversion and preserve out-of-range regression test; do not silently truncate untrusted u32 |
+| `rpc/core/src/api/ops.rs` | Qaspa adds script-version UTXO, view-tag and ML-DSA anchor/delegation ops; upstream adds block reward, covenant UTXO and accepting-block transaction queries | Preserve Qaspa operation IDs and allocate noncolliding/versioned IDs for upstream additions; update all request dispatch and generated clients |
+| `rpc/grpc/server/src/tests/rpc_core_mock.rs` | Qaspa mock implements its ML-DSA/stealth methods; upstream mock implements SeqCommit, reward and covenant/address-v2 methods | Keep the mock complete for both method sets; add parity tests so trait changes cannot be hidden behind default implementations |
+| `rpc/grpc/server/src/connection_handler.rs` | No semantic delta at pinned refs | No direct port; revalidate after handler factory and protobuf service changes |
+| `rpc/macros/src/wrpc/wasm.rs` | No semantic delta in generated request/response wrapper behavior | No functional port; verify generated wrappers for all new methods after RPC trait reconciliation |
+
+### Protobuf tag 10 must be interpreted by transaction version
+
+Both schemas use protobuf tag 10 with the same wire type, but different field meaning:
+- Qaspa v0: `mass` = overall transaction mass.
+- Upstream tx v1: `storage_mass` = storage component only; compute/transient/relay mass is calculated separately.
+
+An older Qaspa client decoding an upstream v1 response would read storage mass as if it were the legacy overall mass and could misquote fees, dust or transaction limits. Keep the wire tag for compatibility only with explicit version-aware conversion and client model fields. Golden tests must cover v0 and v1 in both directions, including nonzero compute/transient/storage values and unknown fields.
+
+### Checked conversion finding
+
+The Qaspa optional-header converter's `u32 as u16` truncates high bits. Upstream's `try_from` returns a structured conversion error for values above `u16::MAX`. Port the checked conversion and test `u16::MAX`, `u16::MAX + 1` and `u32::MAX`.
+
+### Updated overlap progress
+
+- 72 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 69 overlap paths remain `NOT_REVIEWED`.
