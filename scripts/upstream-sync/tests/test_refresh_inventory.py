@@ -92,6 +92,13 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(metadata["merge"], "true")
             self.assertEqual(json.loads(metadata["changed_path_list"]), ["qaspa.txt", "upstream.txt"])
 
+    def test_unresolved_review_required_prefix_fails(self):
+        self.assertTrue(module.needs_review("REVIEWED_SOURCE", "REVIEW_REQUIRED_PARENT_DIFF", "evidence", "reviewer"))
+        self.assertTrue(module.needs_review("NOT_REVIEWED", "DEFER", "evidence", "reviewer"))
+
+    def test_explicit_defer_with_evidence_is_a_decision(self):
+        self.assertFalse(module.needs_review("REVIEWED_SOURCE", "DEFER_UNTIL_OWNER_PROTOCOL_CHOICE", "owner choice documented", "source-review"))
+
 
 if __name__ == "__main__":
     unittest.main()
