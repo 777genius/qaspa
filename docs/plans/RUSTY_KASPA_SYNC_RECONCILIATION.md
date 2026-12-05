@@ -1563,3 +1563,28 @@ The latest live refresh supersedes §58's earlier HEAD snapshot:
 - No independent review or inline review threads are present.
 
 **Disposition:** this closes an important test gap in the cancellation path at source level, but the implementation is still not CI-qualified or independently reviewed. The full-stack devnet workflow remains development E2E, not PQ monetary E2E or mainnet readiness.
+
+
+## 62. Ninth source-level overlap batch: dependency lock, test harness and CI helper contracts
+
+The final ten previously unreviewed overlap paths were inspected at both pinned refs and dispositioned in sync-inventory/overlap-paths.tsv:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| Cargo.lock | Qaspa lock resolves ML-DSA rc.7 and a distinct dependency graph; upstream has newer versions and different workspace feature wiring | Keep the reviewed lock state visible; stable ML-DSA migration remains a separate gated task with API/zeroize/known-answer/native/WASM checks, not a blind lock refresh |
+| check | Qaspa adds macOS wasm-capable clang selection; upstream adds an explicit wasm test-crate list | Preserve compiler fallback and reconcile wasm-pack test list with Qaspa CI |
+| cli/Cargo.toml | Qaspa adds ML-DSA, zeroize, qrcode and wasm RNG dependencies | Preserve scoped CLI features and secret-handling checks |
+| clippy.toml | Qaspa threshold is 12; upstream threshold is 10 with arithmetic allowances | Keep lint policy deliberate and avoid broad arithmetic-side-effects suppressions |
+| indexes/utxoindex/Cargo.toml | Qaspa enables Tokio multi-thread testing; upstream adds zerocopy/itertools and feature flags | Add dependencies only when implementation requires them; validate index crate tests |
+| testing/integration/Cargo.toml | Qaspa includes ML-DSA/stealth/wallet test dependencies; upstream adds SeqCommit/SMT/wRPC dependencies | Preserve Qaspa-specific suites and add upstream integration dependencies only alongside implemented features |
+| testing/integration/src/common/utils.rs | Qaspa uses a rough legacy fee/mass estimate; upstream uses a fee calculator | Treat the helper as test-only approximation; PQ acceptance tests must use the actual Qaspa mass calculator |
+| testing/integration/src/daemon_integration_tests.rs | Qaspa adds stealth/ML-DSA integration tests but globally sets KASPA_DISABLE_STEALTH_POLICY for a legacy test | Isolate this process-global policy mutation with per-daemon configuration or a serialized scoped guard before relying on parallel tests |
+| testing/integration/src/lib.rs | Qaspa exports stealth_flow, mldsa_master and airgap_mldsa suites | Preserve and explicitly schedule these test modules; their existence alone is not full PQ spend E2E |
+| testing/integration/src/mempool_benchmarks.rs | Qaspa has a smaller legacy throughput harness; upstream adds fee/mass/covenant/lane workloads | Preserve the baseline and add class-aware ML-DSA verification/mixed-input benchmarks before changing resource limits |
+
+### Review completion and remaining commit-level work
+
+- All 141/141 overlap paths now have source-level dispositions; there are no NOT_REVIEWED overlap rows.
+- The commit ledger remains a separate task: 117/369 commit rows have explicit source/patch dispositions, and 252 still need parent/patch review. Completing path review does not imply all commit history has been semantically reviewed.
+- The Qaspa-only and upstream-only sidecar has six reviewed high-risk paths; the overlap count does not include them.
+- PR #18 remains Draft: this completes the source-path inventory pass, not a production merge decision or the full semantic review of all 369 commits.
