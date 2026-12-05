@@ -2011,3 +2011,37 @@ Eight additional upstream commits have been reviewed:
 - `98a4ccd8` and `a41a333b` are Risc0 Windows symbol and dynamic image-ID verifier changes. Qaspa has no Risc0 verifier dependency/source tree, so neither applies to current scope.
 
 The machine ledger now records **296/369 reviewed** (184 source/patch, 112 scope) and **73 NOT_REVIEWED** (6 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. The two arithmetic fixes are in PR #20 and require exact-head CI; the worker lifecycle/label/SPM items remain explicit follow-up candidates, not silently merged behavior changes.
+
+## 9. Reclassification audit of the NOT_REVIEWED commit bucket (2026-12-05)
+
+The current ledger has 73 rows marked NOT_REVIEWED (6 upstream, 67 Qaspa). The current category totals are 46 DOCS_OTHER and 27 MERGE_ANCESTRY, but **DOCS_OTHER is not a safe proxy for documentation-only**. A source-patch sample found runtime and test changes in that bucket. Keep all 73 rows unreviewed until each commit's actual file list and patch are dispositioned; do not bulk-close them based on category.
+
+Source-confirmed examples requiring code-aware review:
+
+- `90de5e2377ec3a5ad7dfb15db3f0d984ef18bd3c`: ML-DSA keypair doctest correction (secret-key size).
+- `b72215418c04b261a649c45b407835b102259514`: wallet, PSKB, RPC gRPC client and integration-test changes under a Clippy-fix subject.
+- `9dc43109b7d55b834cc98110ddd9ea7bfcd8a912`: documentation relocation plus a wallet transaction-generator test change.
+- `e5b53d1b0461d23ca3beb84912cb51c7d0b4fd58`: privacy/random-fee implementation across wallet account, transaction generator, API messages, storage and WASM bindings.
+- `cc6c09b8cc55a831e17905dad6b98765769291c2`: Borsh address validation, gRPC notification conversion, UTF-8 conversion and wallet derivation error handling.
+- `b21bcf836b7c59fa84b1c78dc44dd7e468a33ced`: address-tracker and wRPC resolver error-path changes.
+- `7205be67f242c475619c212e83ac2378dd4efbbf`: bounded JSON/base64 deserialization, delegation notification handling and wallet UI changes.
+- `300331312b2238dcde941bf9f3baecd5bb8904c4`: testnet Makefile, DAG REST/WebSocket handlers and Flutter DAG rendering.
+- `8d4aeb8f34e4fc046c0b70064a780e79414ab47e`: large testnet controller/admin Flutter feature; the historical commit also tracked generated `.dart_tool` files.
+- `86a53356a4967442f7476478f79cdebe526d8208`: testnet controller, Docker, DAG API/WebSocket and Flutter miner/dashboard changes.
+- `cb0531d17645267a5f1eb1a7a8a5bc0c073a9121`: miner-agent, Docker, RPC, wallet generator/PSKB and Flutter changes.
+
+This sample establishes that the remaining bucket includes real runtime behavior and cannot be treated as docs-only. The rest of the 73 commits still require per-commit inspection, including merge commits where first-parent diffs may not expose all introduced ancestry changes.
+
+### Findings carried into implementation PR #20
+
+Two concrete random-fee issues from the older wallet implementation were fixed on PR #20:
+
+- TypeScript exposed `feeRandomizationMinSompi` / `feeRandomizationMaxSompi` as `bigint`, but the WASM parser attempted `JsValue::as_f64()`. The current PR branch now reads these optional fields through the existing checked `get_u64` parser, avoiding BigInt rejection and floating-point precision loss (commit `16c35353e16bf03cb4ab450ab8b724f1e850f65f`).
+- Random priority-fee addition used `saturating_add`, silently changing the requested offset on overflow. It now uses checked addition and has sender/receiver overflow regression tests (commit `f6632a3edadafc125aa31944ab0ef99e1818581c`).
+
+These fixes are pushed but remain unqualified until the exact-head Rust/WASM CI completes.
+
+### Generated frontend artifacts
+
+The current master tree contains 55 tracked Flutter IDE/plugin artifacts (including `.iml` and `.flutter-plugins-dependencies`); no tracked `.dart_tool/` paths remain at the inspected tree. This is a repository-hygiene finding, not a reason to broaden the current security/E2E implementation PR. Assess the tracked artifacts against the current ignore policy before removing anything, because some generated files may be intentionally retained for the existing workspace.
+
