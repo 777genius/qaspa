@@ -2335,3 +2335,15 @@ A direct comparison of every `non-overlap-source-review.tsv` path against the tw
 The inventory tool now validates this sidecar against the pinned Git trees: each path must occur on exactly one side, its classification must match that side, the recorded common-base/upstream/Qaspa blob IDs must match the tree objects (including explicit `ABSENT`), and review status, disposition and evidence must be present. Unit tests cover a valid one-sided row and reject an overlapping path. The workflow passes `--non-overlap-ledger` so CI enforces the check rather than merely retaining a manually reviewed TSV.
 
 This correction supersedes earlier references to nine one-sided paths. It does not change the 372 commit rows or 141 same-path overlap count.
+
+
+## 31. Upstream HEAD dependency refresh: crate-level decisions (2026-12-05)
+
+The final pinned upstream commit `68cf8a51ff7c39a82b85d85c85eb818a51c2b6d1` is a broad dependency refresh (#1182), not a single safe lockfile bump. Its 12 changed package decisions are now recorded in `sync-inventory/dependency-refresh-review.tsv`, after comparing the exact upstream and Qaspa Cargo.lock files:
+
+- **ADAPT** URL/form encoding, HTTP/2, TLS/WebPKI and the newer `webpki-roots` 1.0 line selectively, with URL serde, gRPC/wRPC, TLS provider and trust-chain validation.
+- **KEEP** `percent-encoding` because Qaspa already resolves 2.3.2.
+- **SKIP** `pulldown-cmark` and `ruint` because they are absent from Qaspa's pinned dependency graph and have no Qaspa consumer in this sync scope.
+- **DEFER** `crossbeam-epoch`, `libz-sys` and `zstd-sys` until storage/concurrency, native platform and persisted compression fixtures are qualified.
+
+The main commit ledger row is upgraded to `REVIEWED_SOURCE_PATCH` with `ADAPT_DEPENDENCY_REFRESH_SELECTIVELY` and points to the crate table. The inventory script now validates dependency-table required fields, unique (upstream commit, crate) rows, allowed decision prefixes and that each referenced commit belongs to the pinned upstream ancestry. This records explicit decisions without blindly importing the upstream lockfile.
