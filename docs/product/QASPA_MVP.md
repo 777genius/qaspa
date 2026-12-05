@@ -3,7 +3,7 @@
 **Status:** Owner-accepted release direction; implementation and protocol qualification pending
 
 **Planning baseline:** 5 December 2026  
-**Owner update:** Transparent PQ payments first (Stage B), optional receiver unlinkability in a later update (Stage A). The other recommendations and plan structure are accepted as engineering direction, retaining their stated review/evidence conditions.
+**Owner update:** Transparent PQ payments first (Stage B), optional receiver unlinkability in a later update (Stage A). The other recommendations and plan structure are accepted as engineering direction, retaining their stated review/evidence conditions. The full B scope includes mining, explorer/services and release preparation. CLI-only or software-mining-only testnets are possible earlier milestones; they have not replaced the accepted full B scope.
 
 **Canonical repository:** `qaspa-org/qaspa`  
 **Scope owner:** Qaspa product owner  
@@ -53,7 +53,7 @@ The priority labels P0/P1/P2 below describe product scope. They are separate fro
 | PQ transaction contract | Reviewed compact PQ output for ordinary payments and rewards, versioned spend semantics, chain-bound signing domain, context/signing mode, canonical serialization and strict validation | Positive and negative consensus vectors; cross-language vectors where clients use different implementations |
 | Mempool and fees | Class-aware standardness, script/witness limits, mass, sigop cost, dust and fee estimation | Exact boundary tests; valid PQ transaction relays; legacy limits are not globally weakened |
 | Wallet | PQ account/signer, shared covered random-key inventory for receive/change/reward destinations, UTXO selection, send-all, fees, encrypted persistence and recovery | Two wallets complete a payment; restored wallet finds and spends its funds; destination keys are durable and backup-covered before exposure |
-| Upgrade compatibility | Stable shared output/verifier/relay rules, preservation of B UTXOs and a small versioned wallet/backup contract | First A works with released B nodes without policy changes; unknown versions cannot bypass authorization; incompatible protocol features remain separate future scope |
+| Upgrade compatibility | Stable shared output/verifier/relay rules, preservation of B UTXOs and a small versioned wallet/backup contract | Qualify B's ordinary fresh-key payment/change/reward paths and wallet/backup contract; unknown versions cannot bypass authorization. Actual first-A compatibility with unchanged released B binaries is qualified later in Phase 4/G6 and is not a B release prerequisite |
 | Mining rewards | Shared compact PQ reward contract across all BlockDAG reward paths, maturity and spending | Accepted reward ledger, including relevant merge-set branches, reconciles with supply/fees; mature rewards are spent with PQ authorization |
 | Mining compatibility | kHeavyHash and Stratum Bridge adapted to Qaspa identity and payout contract | At least one named physical ASIC/firmware configuration mines an accepted Qaspa block; configuration is published |
 | Explorer and services | Minimum network status, accepted transactions, exact amounts, history/balance/UTXO and explicit index coverage | Node, indexer, DB, API, socket and browser agree through mining/restart/reorg; incomplete history is not a false zero balance |
