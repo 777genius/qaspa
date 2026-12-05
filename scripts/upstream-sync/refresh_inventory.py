@@ -254,6 +254,43 @@ def validate_non_overlap_review(
     return problems
 
 
+
+def validate_dependency_review(
+    rows: list[dict[str, str]],
+    upstream_commits: set[str],
+) -> list[str]:
+    """Ensure dependency decisions are complete, unique and tied to an inventoried upstream commit."""
+    problems: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    allowed_prefixes = ("PORT", "ADAPT", "KEEP", "REPLACE", "SKIP", "DEFER", "REVIEW_REQUIRED")
+    required = (
+        "upstream_commit", "crate", "upstream_before", "upstream_after",
+        "qaspa_current", "decision", "reason", "required_validation",
+    )
+
+    for row in rows:
+        missing = [field for field in required if not row.get(field)]
+        if missing:
+            problems.append(
+                f"dependency review row is missing fields {','.join(missing)}: "
+                f"{row.get('crate', '<unknown>')}"
+            )
+            continue
+        commit = row["upstream_commit"]
+        crate = row["crate"]
+        key = (commit, crate)
+        if key in seen:
+            problems.append(f"duplicate dependency review row: {commit} {crate}")
+            continue
+        seen.add(key)
+        if commit not in upstream_commits:
+            problems.append(f"dependency review references a non-inventoried upstream commit: {commit} {crate}")
+        if not row["decision"].startswith(allowed_prefixes):
+            problems.append(f"dependency review has an unknown decision: {commit} {crate} {row['decision']}")
+
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=".", help="Git working tree (default: current directory)")
@@ -263,6 +300,7 @@ def main() -> int:
     parser.add_argument("--ledger", default="docs/plans/sync-inventory/commit-review-ledger.tsv")
     parser.add_argument("--overlap-ledger", default="docs/plans/sync-inventory/overlap-paths.tsv")
     parser.add_argument("--non-overlap-ledger", default="docs/plans/sync-inventory/non-overlap-source-review.tsv")
+    parser.add_argument("--dependency-review", default="docs/plans/sync-inventory/dependency-refresh-review.tsv")
     parser.add_argument("--out-dir", default=".sync-work/inventory")
     parser.add_argument("--check", action="store_true", help="Fail on missing/stale/unreviewed ledger entries")
     parser.add_argument("--verify-path-manifests", action="store_true",
@@ -277,6 +315,7 @@ def main() -> int:
     ledger_path = (repo / args.ledger).resolve()
     overlap_path = (repo / args.overlap_ledger).resolve()
     non_overlap_path = (repo / args.non_overlap_ledger).resolve()
+    dependency_review_path = (repo / args.dependency_review).resolve()
     out_dir = (repo / args.out_dir).resolve()
 
     ledger_fields, ledger_rows = read_tsv(ledger_path)
@@ -306,6 +345,11 @@ def main() -> int:
     required_non_overlap = {"path", "classification", "common_base_sha", "qaspa_head_sha", "upstream_head_sha", "review_status", "disposition", "evidence"}
     if not required_non_overlap.issubset(set(non_overlap_fields)):
         raise RuntimeError(f"non-overlap ledger is missing required columns: {sorted(required_non_overlap - set(non_overlap_fields))}")
+
+    dependency_fields, dependency_rows = read_tsv(dependency_review_path)
+    required_dependency = {"upstream_commit", "crate", "upstream_before", "upstream_after", "qaspa_current", "decision", "reason", "required_validation"}
+    if not required_dependency.issubset(set(dependency_fields)):
+        raise RuntimeError(f"dependency review is missing required columns: {sorted(required_dependency - set(dependency_fields))}")
 
     _, prior_overlap_rows = read_tsv(overlap_path)
     prior_overlap = {r["path"]: r for r in prior_overlap_rows}
@@ -358,6 +402,7 @@ def main() -> int:
         problems.extend(validate_non_overlap_review(
             non_overlap_rows, up_paths, qa_paths, base_tree, upstream_tree, qaspa_tree
         ))
+        problems.extend(validate_dependency_review(dependency_rows, set(upstream_commits)))
         problems.extend(compare_sets("UPSTREAM", set(upstream_commits),
                                      {r["sha"] for r in ledger_rows if r["side"] == "UPSTREAM"}))
         problems.extend(compare_sets("QASPA", set(qaspa_side_commits),
