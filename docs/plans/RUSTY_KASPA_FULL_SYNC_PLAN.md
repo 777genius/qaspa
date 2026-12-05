@@ -6596,3 +6596,16 @@ The first implementation trial is [PR #23 — spin 0.9.9 + hashes package archiv
 - `24854ef83998a6da29f4012fb6d2a8e225685702`: include `src/**/*.asm` so the Windows MSVC Keccak assembly source is present in the published `kaspa-hashes` crate.
 
 The slice deliberately excludes upstream release version metadata, Toccata activation/mempool mass policy, and unrelated packaging changes. It is isolated from consensus/network identity and does not alter ML-DSA or wallet behavior. Acceptance requires exact-HEAD Linux and Windows package checks plus the root Rust workflow; queued checks are not PASS. PR #23 remains Draft until those checks complete and the package contents/build are verified.
+
+
+### Repeatable inventory refresh and review preservation
+
+The repository now includes `scripts/upstream-sync/refresh_inventory.py` and the `Upstream Sync Inventory` workflow. The tool:
+- verifies that the pinned common base is an ancestor of both source refs;
+- derives upstream commits and Qaspa-only commits separately (excluding already-imported upstream ancestry from the Qaspa count);
+- records every merge commit with its full parent list;
+- rebuilds tracked-blob deltas and path overlaps;
+- carries human decisions forward by commit SHA/path and marks every new commit/overlap as `REVIEW_REQUIRED`;
+- fails CI if commit rows are missing/stale, any decision lacks evidence, or the tracked path manifests differ from Git trees.
+
+It never merges, cherry-picks, pushes, or changes the ledger. The inventory output is uploaded as a CI artifact. The pinned CI snapshot currently validates 375 commit rows (172 upstream, 203 Qaspa-only). Any future upstream update must refresh refs deliberately and review all new rows before implementation.
