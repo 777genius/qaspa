@@ -2211,3 +2211,27 @@ This batch reviews 15 Qaspa history entries. Evidence is recorded in the machine
 - `940c297a` developer docs and `a2574719` TypeDoc configuration are documentation/tooling only; validate against current repo paths and commands.
 
 The current Qaspa master tree has no tracked `.dart_tool` files, confirming the cleanup sequence. This batch reduces unreviewed rows from 37 to 22. Next, review the remaining 22 Qaspa commits, many of which are upstream merge ancestry and later testnet/service updates.
+
+
+## 24. Qaspa-history source-review batch 4 (22 commits)
+
+The final 22 previously unreviewed Qaspa-side commits have been source-reviewed at commit/parent/path level. Their individual dispositions are in `commit-review-ledger.tsv`.
+
+Important merge ancestry and dependency results:
+
+- PR #6 / `77edeb0c` imports four upstream commits (Crescendo Cleanup Part 4, wRPC/WASM network ID/current URL, P2P mismatch log severity) across 27 paths. This includes consensus/header/merkle/coinbase/pruning, P2P and wRPC. Keep as an existing merge; Qaspa activation/mass parameters remain independently owned.
+- PR #8 / `0116bbcd` wraps the Crescendo Part 6 final bundle and two Qaspa fixes (RPC parameter use and TooManyOutputs reported limit), 5 commits / 62 paths. Treat consensus, mempool, mass and P2P changes as one activation package.
+- PR #9 / `6159ec8f` imports nine upstream commits / 72 paths: higher relations, pruning proof, compressed headers/parents, RocksDB presets/WAL, RPC and tests. DB migration, P2P protocol and pruning proof are coupled.
+- PR #10 / `2a8d6532` adds Qaspa integration fixes for fd-budget contention, WAL/pruning points, optional headers, Simnet, getrandom and stealth tests. Preserve with PR #9 as its integration adaptation.
+- Jan 25 sync / `e4e4d4f8` imports the Stratum Bridge binary and related relay, pruning-proof, UTXO resync, Docker and optional-RPC changes. Preserve the upstream bridge baseline, but keep Qaspa's later 64-KiB Stratum line/connection/cardinality bounds and do not copy upstream version bumps/toolchain settings blindly.
+- Feb 14 sync / `c895b013` imports pruning-proof reachability-per-level and build/CI changes. `da3bf6f2` is the final PR wrapper with Qaspa Rust 1.88/MSRV compatibility and log-level adaptations. Preserve the ancestry and validate pruning proof/IBD on current Qaspa code.
+- `3306e991` is the initial fork/common-ancestor merge (second parent `3be6630`), not the later upstream update. It is the baseline anchor, not a cherry-pick candidate.
+
+Other Qaspa-specific findings:
+- `30033131` corrects testnet DAG REST/WS data by using consensus `verbose_data` for chain membership, selected parent and blue score.
+- `cb0531d1` adds stealth-aware Rothschild outputs and an explicit `--burn-stealth` option. The option is deliberately destructive/unrecoverable and must remain opt-in; Docker images in that commit use floating `rust:alpine` and need pinning for reproducible builds.
+- `db8ea8ac` fixes miner-agent fixed-size hash conversion without unwrap and updates MSRV-sensitive arithmetic.
+- `d89aa7c2` changes only CONTRIBUTING.md; adapt it to Qaspa's governance rather than copying upstream org instructions.
+- `32f913a7` removes temporary `.tmp/upstream` files; keep source/recovery bundles outside the tracked source tree.
+
+The 22 rows complete the Qaspa-side commit disposition pass. The combined ledger now has 372 reviewed rows and 0 remaining. The remaining work is no longer commit-ledger triage; it is cross-package validation and implementation: reconcile imported merge ancestry with upstream commit membership, refresh exact baseline manifests from a recoverable common-base Git bundle, qualify the trial PR #23, and run one consensus-sensitive integration slice with differential tests.
