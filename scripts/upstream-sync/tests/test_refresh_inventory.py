@@ -1,4 +1,7 @@
 import importlib.util
+import json
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -7,6 +10,10 @@ spec = importlib.util.spec_from_file_location("refresh_inventory", SCRIPT)
 module = importlib.util.module_from_spec(spec)
 assert spec and spec.loader
 spec.loader.exec_module(module)
+
+
+def run_git(repo: Path, *args: str) -> str:
+    return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
 
 
 class InventoryTests(unittest.TestCase):
@@ -50,6 +57,40 @@ class InventoryTests(unittest.TestCase):
         rows = module.overlap_delta(upstream, qaspa, {})
         self.assertEqual(rows[0]["review_status"], "NOT_REVIEWED")
         self.assertEqual(rows[0]["disposition"], "REVIEW_REQUIRED")
+
+    def test_upstream_ancestry_is_not_double_counted_as_qaspa_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            run_git(repo, "init", "-b", "main")
+            run_git(repo, "config", "user.name", "Sync Inventory Test")
+            run_git(repo, "config", "user.email", "sync-inventory@example.invalid")
+
+            (repo / "base.txt").write_text("base\n", encoding="utf-8")
+            run_git(repo, "add", "base.txt")
+            run_git(repo, "commit", "-m", "base")
+            base = run_git(repo, "rev-parse", "HEAD")
+
+            run_git(repo, "checkout", "-b", "upstream")
+            (repo / "upstream.txt").write_text("upstream\n", encoding="utf-8")
+            run_git(repo, "add", "upstream.txt")
+            run_git(repo, "commit", "-m", "upstream change")
+            upstream_commit = run_git(repo, "rev-parse", "HEAD")
+
+            run_git(repo, "checkout", "-b", "qaspa", base)
+            (repo / "qaspa.txt").write_text("qaspa\n", encoding="utf-8")
+            run_git(repo, "add", "qaspa.txt")
+            run_git(repo, "commit", "-m", "Qaspa change")
+            qaspa_commit = run_git(repo, "rev-parse", "HEAD")
+            run_git(repo, "merge", "--no-ff", "upstream", "-m", "merge upstream")
+            qaspa_head = run_git(repo, "rev-parse", "HEAD")
+
+            self.assertEqual(module.rev_list(repo, upstream, base), [upstream_commit])
+            qaspa_only = module.rev_list(repo, qaspa_head, base, upstream)
+            self.assertEqual(set(qaspa_only), {qaspa_commit, qaspa_head})
+
+            metadata = module.commit_metadata(repo, qaspa_head)
+            self.assertEqual(metadata["merge"], "true")
+            self.assertEqual(json.loads(metadata["changed_path_list"]), ["qaspa.txt", "upstream.txt"])
 
 
 if __name__ == "__main__":
