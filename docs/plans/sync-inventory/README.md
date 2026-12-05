@@ -24,7 +24,7 @@ The addendum clarifies that the PR #19 one-time ML-DSA invoice proposal is a can
 - `upstream-changed-paths.tsv`: complete upstream tree delta relative to common base, with blob SHAs.
 - `qaspa-changed-paths.tsv`: complete Qaspa tree delta relative to common base, including PR #17 restored services and Qaspa-only additions.
 - `overlap-paths.tsv`: exact paths changed on both sides, with both statuses and blob SHAs, plus review status/disposition/evidence columns. Eighty-seven high-risk consensus/script/address/signer/mempool/wallet/RPC/IBD/indexer/storage/Kaspad/WASM/notification paths have source-level dispositions; the remaining 54 are `NOT_REVIEWED`. These are a reconciliation queue, not proof of textual conflicts.
-- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 88 high-impact upstream commits and 13 Qaspa PQ/privacy/E2E/FFI/service-restoration history commits now have explicit review status/disposition/evidence notes; 101 of 369 rows are reviewed and 268 remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
+- `commit-review-ledger.tsv`: all 172 upstream-side and 197 Qaspa-side commits, including parent SHAs. The first 88 high-impact upstream commits and 21 Qaspa PQ/privacy/E2E/FFI/service-restoration history commits now have explicit review status/disposition/evidence notes; 109 of 369 rows are reviewed and 260 remain unreviewed or require parent/patch review. Inventory coverage is not semantic review.
 - `non-overlap-source-review.tsv`: a separate source-review sidecar for high-risk paths that changed on only one side and therefore do not appear in the 141-path overlap ledger. Six non-overlap paths are reviewed (wallet mass estimator, PSKT conversion, Qaspa's generic signer, test-only stealth notification helper, Qaspa ML-DSA master wallet/delegation and ML-DSA BIP39 entropy provenance); these do not inflate overlap or commit review counts.
 
 Method: GitHub Git Trees API recursive tree responses for all three exact refs; all responses reported `truncated=false`. Entries were filtered to `type=blob`, then path and blob SHA compared. A path is classified as ADDED, MODIFIED or DELETED. Rename detection is intentionally not inferred from matching blob SHAs; Git rename detection is a separate review step.
@@ -41,7 +41,7 @@ These manifests correct the earlier capped Compare API view. GitHub Compare retu
 
 ## Semantic review progress
 
-The reconciliation addendum records sixteen bounded source-inspected upstream batches (88 commits) and three Qaspa-history batches (13 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
+The reconciliation addendum records sixteen bounded source-inspected upstream batches (88 commits) and four Qaspa-history batches (21 commits). This is a first pass, not a completed audit of the ledger. In particular, the Toccata/covenant/SeqCommit/multidimensional-mass changes remain coherent deferred bundles, the upstream hard-fork activation value is not adopted, and the explicit coinbase mempool rejection is a generic port candidate with Qaspa ingress regression tests required. See [reconciliation addendum](../RUSTY_KASPA_SYNC_RECONCILIATION.md) §12.
 
 
 The first overlap review batch is recorded in the reconciliation addendum §17. It preserves the Qaspa-specific network identity and mass model, and explicitly rejects a blind copy of upstream Toccata script/mempool limits.
@@ -127,3 +127,5 @@ The seventeenth overlap batch covers strict wallet key-data ID validation, Qaspa
 The eighteenth overlap batch traces the RPC service's bounded ML-DSA anchor/stealth surface and the WRPC WASM client methods alongside upstream reward/SeqCommit/covenant endpoints; safe-RPC privacy and cursor limits remain mandatory (§54).
 
 The nineteenth overlap batch closes the RPC operation mapping path through protobuf tags, gRPC client/server dispatch, WRPC router/client and model tests; see reconciliation addendum §55.
+
+The fourth Qaspa-history batch confirms that the original `e2e_comprehensive.rs` was VM-level only, not monetary/network E2E; it also records the early `0xc5` opcode assignment, the 2,500-byte pushed-element bound and versioned stealth coinbase metadata (§56).
