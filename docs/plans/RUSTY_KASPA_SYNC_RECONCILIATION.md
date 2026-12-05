@@ -1262,3 +1262,25 @@ The upstream rename touches consensus transaction fields, txid hashing, JSON/Ser
 - 97 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 272 rows remain unreviewed.
 - The 72/141 overlap count is unchanged; this batch adds commit-patch review and two clarifications to already reviewed overlap paths.
+
+
+## 52. Sixteenth bounded upstream review batch: block reward RPC and WASM script-builder flags
+
+Four more upstream commits were inspected and assigned dispositions:
+
+| Upstream commit | Patch finding | Disposition |
+|---|---|---|
+| `770e3e9d` — GetBlockRewardInfo RPC | Adds a reward query using merged-block context, coinbase output and block color; registers CLI/WASM/gRPC/protobuf routes | Add as an additive Qaspa API after resolving the existing protobuf tag collisions; define unknown, pruned, not-yet-merged and selected-parent semantics and test blue/red/unknown reward cases |
+| `36126503` — remove GetCurrentBlockColor | Removes the legacy color API after adding GetBlockRewardInfo/MergedBlockContext | Do not remove Qaspa's existing endpoint abruptly; add the replacement, migrate clients and retain the old method through a compatibility window |
+| `c1d81893` — WASM ScriptBuilder flags | Adds optional `covenantsEnabled` and `sigopScriptUnits` options and propagates flags into P2SH signature-script generation | Preserve default covenant-disabled behavior and strict JS argument parsing; expose explicit opt-in only for testnet/activated v1 workflows |
+| `90dbf074` — Toccata upgrade guide | Documents upstream activation score/date, relay fee, one-way DB upgrade and pool/Stratum requirements | Use only as a generic checklist reference; do not copy upstream activation, fee or DB migration values into Qaspa |
+
+### Block reward RPC has a known protobuf collision
+
+Upstream allocates GetBlockRewardInfo request/response at fields 1116/1117 in `messages.proto`. Qaspa already uses those exact tags for `GetBlockViewTagsRequest/Response`. Therefore this RPC cannot be copied with upstream's field numbers. Allocate a new Qaspa field pair or version the service/package, regenerate every client and add golden wire tests. This is another concrete manifestation of the gRPC collision register in §§22 and 50.
+
+### Updated commit ledger progress
+
+- 101 of 369 commit rows now have explicit reviewed status, disposition and evidence.
+- 268 rows remain unreviewed.
+- The overlap manifest remains 72/141 source-reviewed; the four commits above add patch-level review, not new overlap paths.
