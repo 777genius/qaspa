@@ -147,7 +147,7 @@ The migration must remain one controlled integration campaign in the Qaspa repos
 
 ### Not proven
 
-- Semantic review of all 369 commits and all 141 overlaps.
+- Semantic review of all 172 upstream-side and 200 Qaspa-side commits and all 141 overlaps.
 - Current production-ready PQ receive/send or miner payout.
 - Full consensus/mempool acceptance of the PR #19 candidate.
 - Wallet key lifecycle, normal CLI signing, fees/mass/dust correctness or peer propagation.
@@ -1586,7 +1586,7 @@ The final ten previously unreviewed overlap paths were inspected at both pinned 
 - All 141/141 overlap paths now have source-level dispositions; there are no NOT_REVIEWED overlap rows.
 - The commit ledger remains a separate task: 117/369 commit rows have explicit source/patch dispositions, and 252 still need parent/patch review. Completing path review does not imply all commit history has been semantically reviewed.
 - The Qaspa-side and upstream-only sidecar has six reviewed high-risk paths; the overlap count does not include them.
-- PR #18 remains Draft: this completes the source-path inventory pass, not a production merge decision or the full semantic review of all 369 commits.
+- PR #18 remains Draft: this completes the source-path inventory pass, not a production merge decision or the full semantic review of all 372 current commit rows (172 upstream-side + 200 Qaspa-side).
 
 
 ## 65. Eighth source-level overlap batch: notification compounding and index dependencies
@@ -1643,7 +1643,7 @@ The mempool-size distinction is explicitly corrected: Qaspa's VM caps each pushe
 
 ### What is not established
 
-- A complete semantic review of all 369 commits and every merge-parent topology.
+- A complete semantic review of all 372 current commit rows and every merge-parent topology.
 - The final owner-approved Qaspa chain ID/genesis lineage, PQ spend policy, ML-DSA suite/context/opcode, activation schedule, economics and privacy threat model.
 - An independent cryptographic/protocol review of the PQ invoice design and ZK/covenant packages.
 - A production ML-DSA wallet receive/spend path, coinbase maturity, peer relay, backup/restore and reorg E2E.
