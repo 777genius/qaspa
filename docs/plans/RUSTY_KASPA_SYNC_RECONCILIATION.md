@@ -1124,3 +1124,27 @@ The notification merge must be treated as one event-contract package: EventType 
 - 48 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 93 overlap paths remain `NOT_REVIEWED`.
 - Six one-sided high-risk paths remain separately tracked and are not included in the 141-path denominator.
+
+
+## 47. Eleventh source-level overlap batch: wallet key storage, payment conversion and WASM signing
+
+Six additional wallet overlap paths were inspected at both pinned refs and assigned explicit dispositions:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `wallet/core/src/storage/keydata/data.rs` | Qaspa adds ML-DSA master payload (level, anchor, XChaCha20-Poly1305 encrypted seed), re-encryption and zeroization; upstream baseline has no ML-DSA variant | Preserve the versioned payload and encrypted seed, but separately qualify the authenticated wallet-secret envelope, wrong-password/tamper rejection, backup/restore and no plaintext seed serialization/logging |
+| `wallet/core/src/settings.rs` | Qaspa adds `EnableMldsaMaster` (default true) and delegation warning window | Keep it as explicit user-visible wallet behavior; a local setting is not consensus activation or a first-class spend account |
+| `wallet/core/src/tx/payment.rs` | Qaspa rejects stealth addresses in generic payment-output conversion; upstream adds optional covenant binding to payment outputs | Preserve fail-closed rejection so ephemeral stealth metadata is not silently dropped; add a separate typed ML-DSA key-hash invoice output class only after protocol freeze |
+| `wallet/core/src/wasm/signer.rs` | Qaspa uses fallible `try_sign_input` and zeroizes temporary private-key buffers; upstream uses `sign_input` | Preserve error propagation and buffer wiping; this is still a Schnorr-only API, not an ML-DSA signer |
+| `wallet/core/src/wasm/utxo/processor.rs` | Qaspa maturity setters return `Result` and propagate invalid network/setting errors; upstream drops the return | Preserve explicit WASM failure reporting and test invalid network IDs/maturity settings |
+| `wallet/core/src/utxo/sync.rs` | Qaspa logs task-stop signal errors and returns without panicking; upstream uses `expect` | Preserve non-panicking/idempotent shutdown; test double-stop, closed channel and shutdown race |
+
+### Key custody vs spend capability
+
+The ML-DSA master payload is encrypted seed custody and delegation scaffolding. It does not establish a normal transaction signer. The WASM `signTransaction` and `createInputSignature` paths still sign Schnorr inputs. The generic payment conversion currently has no compact ML-DSA key-hash invoice class, and deliberately rejects classical stealth addresses rather than silently converting them to an ordinary output.
+
+### Updated overlap progress
+
+- 54 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 87 overlap paths remain `NOT_REVIEWED`.
+- Six one-sided high-risk paths remain separately tracked.
