@@ -4,7 +4,11 @@
 
 **Parent:** [QASPA_MVP.md](QASPA_MVP.md)
 
+**Execution:** [Phase map](README.md), [critical decision register](DECISION_REGISTER.md), [B-to-A compatibility contract](UPGRADE_COMPATIBILITY.md).
+
 Scores are engineering judgments, not cryptographic proofs. Reliability is the expected robustness if implemented correctly (10 = strongest); confidence is confidence in the recommendation/evidence (10 = strongest); complexity is implementation/maintenance difficulty (10 = hardest). LOC is a rough incremental handwritten production + test/configuration estimate. Overlapping estimates must not be summed.
+
+The tables preserve the original marginal comparisons between alternatives. Use the phase work packages for the current delivery estimates and count shared output/signing/storage/recovery work once. A table's LOC figure is neither the total cost of a release nor an additional amount to add to every phase estimate.
 
 On 5 December 2026, the owner accepted the recommended choices and plan structure, with one sequencing change: **Stage B — transparent PQ payments first; Stage A — optional one-time receiver unlinkability in a later update.** The privacy goal is retained, but it is no longer a Genesis v1 launch requirement.
 
@@ -50,6 +54,8 @@ The recommendations below record the accepted engineering direction, including t
 
 **Recommendation: A for the first Stage A invoice release.** It avoids inventing a new HD derivation scheme. Atomic ordering is mandatory: persist and fsync encrypted private key + metadata before exposing/exporting invoice. Backup, rollback, crash, duplicate and wrong-password cases must be tested. Deterministic derivation may be revisited after a formal cross-device/rollback design. Invoice-specific behavior is deferred; durable key storage and working backup/restore for ordinary PQ funds remain required in Stage B.
 
+Use the shared ordinary PQ key inventory from Phase 1: a small batch of independently random keys is durably stored and covered by a verified encrypted backup before use. A adds invoice reservation/journal semantics, so users do not perform a manual backup for each payment. Exhaustion or failed backup stops new issuance until coverage is restored; it does not disable access to existing funds. Distinguish funds-key coverage from later invoice-label/history coverage. On restoring a stale issuance journal, retain and watch every batch key, including unpaid destinations, and retire that batch from new issuance rather than inferring that no payment means no prior disclosure. [Phase 4](phases/PHASE_4_PRIVATE_RECEIVE.md) defines the simple single-writer and recovery behavior; an old seed/backup cannot recover independent keys created later.
+
 ## 5. Stage A invoice expiry
 
 | Option | Design | Reliability | Confidence | Complexity | LOC |
@@ -80,6 +86,8 @@ The recommendations below record the accepted engineering direction, including t
 
 **Recommendation: A, delivered in stages.** Stage B needs the reviewed compact address and exact network-binding rules; Stage A adds the separately versioned invoice format. Add a strictly parsed `qaspa:` URI wrapper only if interoperability/UX requires it. The later invoice must bind exact chain ID, suite and version; address prefix alone may not distinguish all network instances.
 
+Resolve this together with decision 13 before B. Standard Bech32m retains the 90-character bound; a raw 64-byte commitment already requires 103 base32 symbols before the prefix, version and checksum. A full 32-byte Chain ID plus a 32-byte digest has the same problem. The [current codec](https://github.com/qaspa-org/qaspa/blob/66aef64f3830a4b5bdc5431bdf27c54f59c43fca/crypto/addresses/src/bech32.rs) uses an eight-symbol checksum, so its filename is not evidence that the accepted standard codec is already implemented. Define the exact network mapping plus independent Chain ID/signing checks and test the complete address layout. Do not truncate a commitment or silently extend the standard. [BIP 173](https://bips.dev/173/) and [BIP 350](https://bips.dev/350/) describe the generic encoding; their Bitcoin witness-version rules do not automatically become Qaspa consensus rules.
+
 ## 8. Genesis lineage and initial allocation
 
 | Option | Design | Reliability | Confidence | Complexity | LOC |
@@ -100,7 +108,7 @@ The recommendations below record the accepted engineering direction, including t
 
 **Accepted sequence: B for Genesis v1; A in a later update.** Stage B delivers complete transparent PQ payments, rewards and wallet recovery. Stage A adds one-time invoices and their reviewed receiver-unlinkability claim. C remains outside the planned releases. The asterisk means reliability is conditional on independent protocol review; the proposal or PoC establishes no production security rating.
 
-Preserve one chain, genesis and asset across the upgrade. The preferred foundation is the same reviewed compact PQ output and signing contract for B payments/rewards and future A invoice payments. If A uses exactly that accepted contract, its invoice workflow can be added at the wallet/service layer. A change to validation semantics requires a separately specified coordinated consensus upgrade; a wallet-only update must not be promised before compatibility is demonstrated. Existing B funds must remain spendable, and old backups must retain access to those funds. New invoice keys require their own current backup. A does not erase B's public transaction history or hide links created when old outputs are spent.
+Preserve one chain, genesis and asset across the upgrade. First A must use the same reviewed compact output, signing, validation and relay contract as released B; it is a wallet/service update with no node activation requirement. Prove this with unchanged released B binaries and normal policy. A design requiring different consensus or admission semantics is separate future scope, not a fallback inside first A. Existing B funds remain spendable and old backups retain access to the keys they contain. New independent keys require current backup coverage. Users do not need a replacement account, mandatory sweep or full reindex to enable invoices. A does not erase B's public history or hide old-to-new transaction edges. The [compatibility contract](UPGRADE_COMPATIBILITY.md) defines the release constraint and evidence.
 
 The **0–400 LOC** estimate is marginal privacy-specific work for choosing B, not the total cost of a functioning PQ network. The **2,900–6,450 LOC** estimate for A includes shared output/signing/recovery work that B still needs. Do not subtract that entire range from the combined project estimate or count it again as wholly additional A work; re-estimate by deliverable after the shared foundation is designed.
 
@@ -113,6 +121,8 @@ The **0–400 LOC** estimate is marginal privacy-specific work for choosing B, n
 | C — Classical coinbase then migration | Classical reward outputs are later converted to PQ | 5 | 7 | 9 | 600–1,400 |
 
 **Recommendation: A, subject to a concrete script/consensus proof.** The compact enforceably-PQ output is part of Stage B's payment/reward foundation, even though invoice privacy is deferred. A generic script hash is not enough if arbitrary classical scripts remain spendable under a strict-PQ claim. B may exceed existing coinbase script size/serialization constraints. C conflicts with the strongest PQ ownership claim.
+
+Qualify every reward-producing branch, including applicable merge-set and aggregated reward/fee paths, with the same shared output contract. Validating only the current miner's payout address is insufficient. Accepted-state accounting, maturity, restart/reorg and restored-wallet reward spending are explicit obligations in [Phase 2](phases/PHASE_2_MINING_NETWORK.md).
 
 ## 11. Signing mode, context and RNG
 
@@ -134,6 +144,8 @@ The **0–400 LOC** estimate is marginal privacy-specific work for choosing B, n
 
 **Recommendation: A.** A new opcode/template gives the clearest compatibility boundary and avoids silently changing the meaning of an existing opcode. The candidate opcode byte identified in PR #19 is not reserved. Reconcile PR #18/#19 and review the complete opcode map against the selected upstream baseline before allocating an encoding; a free byte in an older table is insufficient evidence. Keep old direct-P2PK ML-DSA and legacy stealth paths explicitly classified; they must not bypass the selected strict-PQ Genesis policy. Freeze the Stage B contract and define compatible version allocation and activation rules for later changes.
 
+Specify the supported monetary output/script versions at consensus creation and spending boundaries. An unknown version or inherited generic script path must not bypass the selected authorization contract. Classify legacy paths explicitly as supported under that contract, isolated to a named non-release profile or prohibited in B; mempool classification alone is not this proof. First A allocates no new spending version/opcode and changes no B validation rule. More general future activation belongs to a separately scoped protocol change, not a generic framework required for invoices.
+
 ## 13. Public-key commitment digest size and construction
 
 | Option | Design | Reliability | Confidence | Complexity | LOC |
@@ -143,6 +155,8 @@ The **0–400 LOC** estimate is marginal privacy-specific work for choosing B, n
 | C — Reviewed alternative commitment | Select a construction after formal threat analysis and independent cryptographic review | 9.5 | 6 | 9 | 250–700 |
 
 **Recommendation: C as the review process; A or B only after the reviewer signs off.** Do not assign a NIST security category to BLAKE2b-256/512 or equate digest length directly with ML-DSA's category. The trade-off affects script size, address format, mass, wallet and indexer compatibility; freeze it before genesis.
+
+The digest and address choices are coupled: the 64-byte option does not fit an ordinary standard-length Bech32m address as a raw payload. Evaluate the compact candidate against the reviewed security target and the complete encoding; if the target needs a different length/format, document that concrete tradeoff before B. This plan does not choose a digest unilaterally, compress away security assumptions or introduce another cryptographic algorithm. [Decision D03](DECISION_REGISTER.md#d03--commitment-security-address-encoding-and-length) records the closure work and common vectors.
 
 ## 14. Stage B mempool standardness for the proposed compact PQ witness
 
@@ -196,6 +210,8 @@ There is a material specification mismatch to reconcile before Stage A invoice i
 
 **Recommendation: option B for Stage A's first receiver-unlinkability release.** This table's option B means invoice key-hash discovery; it is distinct from the transparent Stage B release in section 9. It avoids introducing ML-KEM and AEAD into the first invoice payment path and is closer to the current PR #19 proposal. It must not be described as implementing the ML-KEM discovery design from the saved spec. Moving to option A would require a separate formal design and independent review of KEM key lifecycle, ciphertext validation, AEAD, metadata privacy, scan performance and backup. Option C is not recommended without a formal key-anonymity and unlinkability argument.
 
+First A must reuse B's released output and relay behavior. Any discovery design requiring a new on-chain field or changed node validation/policy is a separate future protocol proposal, not an alternative implementation route within this A release.
+
 The `*` reliability rating is conditional on the threat model and independent cryptographic review; it is not a security proof.
 
 ## 19. Remaining protocol freeze and release qualification
@@ -215,10 +231,9 @@ The owner has accepted the engineering direction; the remaining work is to speci
 ### Before Stage A enablement
 
 1. Reconcile the invoice-key-hash specification with the older ML-KEM proposal and freeze the separate invoice format and exact receiver-privacy claim.
-2. Qualify random invoice-key persistence, private delivery assumptions, advisory expiry, reuse handling, recovery and wallet migration from B.
-3. Demonstrate that A uses B's existing consensus contract, or specify and qualify the required coordinated activation if it changes that contract.
+2. Qualify random invoice-key persistence, private delivery assumptions, advisory expiry, reuse handling, recovery and the ordinary B wallet update, with a minimal schema migration only where the stored data actually changes.
+3. Demonstrate first A with unchanged released B consensus and relay policy, including actual old node/service binaries; incompatible protocol ideas are deferred to separate future scope.
 4. Verify that B UTXOs remain spendable, B backups still recover B funds, and updated backups recover the newly generated A keys and payments.
 5. Complete independent receiver-privacy review and the Stage A acceptance gates, including the explicit limits on historical and transaction-graph privacy.
 
-Independent cryptographic review and reproducible release evidence remain required; owner selection or AI review does not replace them. Deferred invoice features do not block Stage B, while shared PQ security, consensus, wallet recovery and mining requirements do.
-
+Independent cryptographic review and reproducible release evidence remain required; owner selection or AI review does not replace them. Deferred invoice features do not block Stage B, while shared PQ security, consensus, wallet recovery and mining requirements do. Use [DECISION_REGISTER.md](DECISION_REGISTER.md) for exact remaining fields/closure evidence and the [phase map](README.md) for implementation order and estimates.

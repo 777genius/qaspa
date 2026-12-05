@@ -10,7 +10,7 @@ The codebase already spans ML-DSA cryptography, transaction scripts and addresse
 
 **Stage:** active development and end-to-end qualification. [Explore the release milestones](#current-work-and-pull-requests).
 
-[Get started](#quick-start) · [Explore the implementation](#implemented-components) · [MVP plan](docs/product/QASPA_MVP.md) · [Follow the roadmap](#current-work-and-pull-requests) · [Build with us](#open-source-research-and-collaboration) · [Services](services/README.md)
+[Get started](#quick-start) · [Explore the implementation](#implemented-components) · [MVP execution plan](docs/product/README.md) · [Follow the roadmap](#current-work-and-pull-requests) · [Build with us](#open-source-research-and-collaboration) · [Services](services/README.md)
 
 ## Why post-quantum, why now?
 
@@ -59,7 +59,7 @@ Library support for three ML-DSA parameter sets is distinct from the current dir
 
 **Development phase: implementation and end-to-end qualification.** The next release milestones are independent network/genesis identity; post-quantum coinbase and normal wallet spending with recovery; compatible relay, fee and resource accounting; and independent review of the finalized security design.
 
-**Accepted release sequence:** first **Stage B — transparent PQ payments**, then **Stage A — optional one-time PQ receiver invoices** on the same chain. The [MVP plan](docs/product/QASPA_MVP.md) separates the shared PQ foundation required at genesis from the later privacy lifecycle and upgrade qualification. This is a delivery plan, not a claim that either release is ready.
+**Accepted release sequence:** first **Stage B — transparent PQ payments**, then **Stage A — optional one-time PQ receiver invoices** on the same chain. The [execution plan](docs/product/README.md) breaks the work into five phases with source evidence, dependencies and end-to-end qualification. B includes the common compact payment/reward contract and safe key recovery; first A reuses the released B transaction and relay rules. This is a delivery plan, not a claim that either release is ready.
 
 These milestones build on the code already present. An open PR or a test definition establishes engineering progress; successful release qualification requires completed results for the relevant commit. The current repository is intended for development and controlled test networks, not custody of real assets.
 
@@ -69,7 +69,7 @@ Optional privacy is part of Qaspa's product vision. The existing code already im
 
 [PR #19](https://github.com/qaspa-org/qaspa/pull/19) develops a separate post-quantum receiving design based on fresh, one-time payment invoices. Its privacy objective is to make a recipient's persistent identity harder to link to individual received outputs, with **transparent amounts**. This depends on private invoice delivery, no invoice reuse and careful wallet behavior; combining inputs can link separate received payments. Full transaction-graph anonymity, hidden amounts and network/IP privacy are separate properties. The invoice proposal and its VM proof of concept still require protocol integration and independent cryptographic review.
 
-Genesis v1's Stage B scope is transparent PQ payments; the invoice privacy workflow follows in Stage A. The plan uses a reviewed compact PQ payment/reward contract from B so A can reuse it. A wallet/service-only update is possible if transaction semantics and relay policy remain the same; otherwise a coordinated node upgrade must be specified and qualified. Existing funds and chain history must remain usable. Later privacy does not erase earlier public links or hide transfers from old addresses to new ones.
+Genesis v1's Stage B scope is transparent PQ payments; the invoice privacy workflow follows in Stage A. The [compatibility contract](docs/product/UPGRADE_COMPATIBILITY.md) requires the first A release to work with unchanged released B nodes and relay rules. Existing funds and declared history/recovery capabilities remain usable, with no mandatory coin conversion or full reindex. Features requiring different consensus are separate future scope. Later privacy does not erase earlier public links or hide transfers from old addresses to new ones.
 
 ## Open-source research and collaboration
 
@@ -340,4 +340,3 @@ The inherited [Simpa framework](simpa/) supports network simulation and validati
 Qaspa builds on the engineering of [Rusty Kaspa](https://github.com/kaspanet/rusty-kaspa). GHOSTDAG, the inherited Rust node and upstream release history remain attributable to Kaspa; Qaspa's network configuration, cryptographic extensions and release qualification are maintained here.
 
 The root code is covered by the [ISC license](LICENSE). Restored service components retain their own licenses and notices, including GPL-3.0 for the indexer and MIT for the socket service. See the [monorepo provenance guide](docs/monorepo.md#source-preservation-and-provenance) and component license files before reuse.
-

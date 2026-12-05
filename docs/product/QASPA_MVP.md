@@ -11,6 +11,8 @@
 
 This document is the product-level source of truth for the first Qaspa network release and its receiver-privacy follow-up. The protocol specification, research reports and implementation PRs remain supporting sources. Accepted direction does not settle unspecified protocol constants or establish implementation, audit or launch readiness. Record the remaining freeze items in [OPEN_DECISIONS.md](OPEN_DECISIONS.md); do not ask the owner to reapprove the accepted release sequence.
 
+Use the [execution map](README.md) to navigate the detailed implementation phases. The [compatibility contract](UPGRADE_COMPATIBILITY.md) fixes the first A boundary, the [decision register](DECISION_REGISTER.md) defines remaining closure obligations, and the [qualification plan](QUALIFICATION_PLAN.md) maps work to observable E2E evidence. These documents expand this scope; they do not claim that the planned implementation exists.
+
 ## 1. Product definition
 
 Qaspa is an independent proof-of-work BlockDAG L1 based on the Rusty Kaspa codebase. Its first usable release must demonstrate a real post-quantum payment lifecycle on Qaspa's own network, not merely ML-DSA library support, a VM proof of concept, a service stack, or a renamed Kaspa network.
@@ -34,9 +36,11 @@ Performance is a product objective, not a claim. Publish measured throughput, la
 | Stage | Product scope | Release boundary |
 |---|---|---|
 | B — Genesis v1 | Transparent PQ payments, spendable PQ mining rewards, wallet recovery and a working independent network | Complete the shared PQ foundation and all Stage B acceptance gates; no invoice-privacy requirement |
-| A — Later update on the same chain | Optional one-time PQ receive invoices, durable per-invoice keys, discovery, reuse warnings and reviewed receiver unlinkability | Qualify G6 and B-to-A compatibility; rerun every gate affected by the update |
+| A — Later update on the same chain | Optional one-time PQ receive invoices, durable per-invoice keys, discovery, reuse warnings and reviewed receiver unlinkability | Qualify G6 over the exact released B output/verifier/relay contract, using unchanged B binaries; requalify affected wallet/service behavior |
 
 The stage letters refer to the privacy alternatives in decision 9; they are not version numbers. A remains the product direction after B. Neither stage includes confidential amounts or sender/graph/network anonymity. This sequence does not itself authorize a public mainnet launch or promise a release date.
+
+The priority labels P0/P1/P2 below describe product scope. They are separate from the numbered implementation Phases 0–4 in the execution map; the implementation phases may overlap where their dependencies permit.
 
 ### P0 — required before the Stage B public Genesis v1 launch
 
@@ -46,11 +50,11 @@ The stage letters refer to the privacy alternatives in decision 9; they are not 
 | Genesis and consensus | Independently reproducible genesis, explicit consensus parameters, DAA/emission schedule and activation policy | Independent builds produce identical genesis and parameters; consensus tests cover boundary conditions |
 | PQ transaction contract | Reviewed compact PQ output for ordinary payments and rewards, versioned spend semantics, chain-bound signing domain, context/signing mode, canonical serialization and strict validation | Positive and negative consensus vectors; cross-language vectors where clients use different implementations |
 | Mempool and fees | Class-aware standardness, script/witness limits, mass, sigop cost, dust and fee estimation | Exact boundary tests; valid PQ transaction relays; legacy limits are not globally weakened |
-| Wallet | PQ account/signer, ordinary address creation, UTXO selection, change, send-all, fee handling, encrypted persistence and recovery | Two wallets complete a payment; restored wallet finds and spends its funds; key state is durable before a receive address is exposed |
-| Upgrade compatibility | Explicit version allocation and activation rules, preservation of existing UTXO validation and a versioned wallet data/backup contract | Specification states the conditions for a wallet-only A release or a coordinated node upgrade; unknown versions cannot bypass PQ authorization |
-| Mining rewards | PQ-compatible coinbase output, maturity and spend path | A block reward is accepted, matures and is spent with the required PQ authorization |
+| Wallet | PQ account/signer, shared covered random-key inventory for receive/change/reward destinations, UTXO selection, send-all, fees, encrypted persistence and recovery | Two wallets complete a payment; restored wallet finds and spends its funds; destination keys are durable and backup-covered before exposure |
+| Upgrade compatibility | Stable shared output/verifier/relay rules, preservation of B UTXOs and a small versioned wallet/backup contract | First A works with released B nodes without policy changes; unknown versions cannot bypass authorization; incompatible protocol features remain separate future scope |
+| Mining rewards | Shared compact PQ reward contract across all BlockDAG reward paths, maturity and spending | Accepted reward ledger, including relevant merge-set branches, reconciles with supply/fees; mature rewards are spent with PQ authorization |
 | Mining compatibility | kHeavyHash and Stratum Bridge adapted to Qaspa identity and payout contract | At least one named physical ASIC/firmware configuration mines an accepted Qaspa block; configuration is published |
-| Explorer and services | Minimum network status, blocks, transactions/acceptance, address history/balance/UTXO; indexer/API/Socket.IO consistency | Explorer agrees with node and indexed DB after mining, restart and reorg scenarios |
+| Explorer and services | Minimum network status, accepted transactions, exact amounts, history/balance/UTXO and explicit index coverage | Node, indexer, DB, API, socket and browser agree through mining/restart/reorg; incomplete history is not a false zero balance |
 | Release operations | Reproducible binaries/configuration, secure RPC exposure, monitoring, backups, runbook and rollback/recovery procedure | Clean-machine rehearsal succeeds; release artifacts and parameters are reproducible |
 | Fair launch | Published genesis, supply/emission rules, no premine, mining software/bridge and start procedure available under equal conditions | Independent reviewer can reproduce genesis and calculate supply from public rules |
 
@@ -86,11 +90,27 @@ The previously identified mismatch between the saved ML-KEM discovery design and
 
 Use the same reviewed compact PQ output and signing contract for B's transparent payments/rewards and A's later fresh invoice destinations. This shared foundation is required in B; the invoice workflow can be deferred. Ordinary B addresses do not force users to reuse keys, and fresh change addresses remain sound wallet behavior without a receiver-unlinkability product claim.
 
-If A changes only key issuance, invoice transport, scanning of already-supported destinations and wallet behavior, it can be a wallet/service update without a consensus change. If it changes output/script semantics, commitment format, signing suite/domain, consensus limits or on-chain payload rules, it needs a separately specified coordinated consensus activation. Do not promise a wallet-only update until this equivalence is demonstrated. A new genesis, new asset, snapshot or mandatory token swap is not part of the accepted B-to-A plan.
+The first A release is required to change only key issuance, invoice transport, scanning of already-supported destinations and the necessary wallet/service behavior. Its transactions must use the exact released B output/script, commitment, signing domain and normal relay rules. Demonstrate this with unchanged released B node binaries. A feature needing different consensus or standardness is excluded from first A and becomes a separately scoped future proposal; it is not a hidden coordinated-upgrade fallback. No new genesis, replacement asset, snapshot, mandatory sweep/token swap or unconditional chain reindex is part of B-to-A.
 
 Preserve validation and spending of B UTXOs after A, and preserve access to B funds when migrating/restoring wallets. New independently generated invoice keys require updated backups; an old backup cannot recover keys it never contained. Version the wallet schema, make migration recoverable and explicitly document downgrade support. Never make unknown outputs/scripts spendable as a shortcut to future compatibility.
 
+B already needs a shared covered inventory of random keys for ordinary receive, change and mining-reward destinations. Phase 1 owns small pre-backed batches and safe issuance; A reuses the same mechanism and adds invoice lifecycle metadata. This avoids manual backup after every payment without pretending that a static seed derives future independent keys. A stale restored snapshot retains/scans potentially issued keys and does not recycle an uncertain destination into new issuance. See [Phase 1](phases/PHASE_1_PQ_WALLET.md) and [Phase 4](phases/PHASE_4_PRIVATE_RECEIVE.md): local durability and independent backup coverage are distinct guarantees, and exhaustion blocks operations needing a fresh key until coverage is restored without deleting access to existing funds.
+
 Freeze the shared chain ID, suite, signing domain, commitment construction, address/output versions and resource policy before B. Reconcile opcode allocation with the selected upstream baseline before assigning bytes; PR #19 reports a candidate-opcode collision with the PR #18 Toccata work. This is a concrete compatibility dependency, not a requirement to finish all upstream migration first. See the [PR #19 design snapshot](https://github.com/qaspa-org/qaspa/blob/3696ea1683149d370ec1a84a90e84235a77f0592/docs/plans/PQ_STEALTH_RECEIVE_V1.md).
+
+### Critical details covered by the expanded plan
+
+| Boundary to settle | Concrete requirement | Detailed owner |
+|---|---|---|
+| Commitment and destination codec | Resolve security target, digest length, address-length budget and actual codec together; an inherited prefix alias is not the chosen wire format | [Phase 0](phases/PHASE_0_PROTOCOL_FREEZE.md), D02–D03 |
+| Monetary script/version policy | Enforce supported PQ semantics in consensus creation/spend/reward paths; mempool rejection alone is insufficient | [Phase 0](phases/PHASE_0_PROTOCOL_FREEZE.md), D04 |
+| Shared wallet and backup inventory | B receive/change/reward keys are durable and backup-covered before exposure; A reuses the inventory. Recoverable migration and stale restore never recycle uncertain issued keys | [Phase 1](phases/PHASE_1_PQ_WALLET.md), reused by [Phase 4](phases/PHASE_4_PRIVATE_RECEIVE.md), D08–D10 |
+| BlockDAG rewards | Qualify all applicable merge-set reward paths, fee allocation, maturity and actual spending | [Phase 2](phases/PHASE_2_MINING_NETWORK.md), D07 |
+| History availability | Define pruning/archive/index completeness and actionable partial recovery; do not force historical reindex merely to add invoices | [Phases 2](phases/PHASE_2_MINING_NETWORK.md) and [3](phases/PHASE_3_SERVICES_RELEASE.md), D10–D12 |
+| Cross-language values/state | Exact atomic amounts, canonical destination parsing and accepted/reverted state agree from node through browser | [Phase 3](phases/PHASE_3_SERVICES_RELEASE.md), D11–D12 |
+| Actual B-to-A compatibility | Preserve released B artifacts and a populated fixture; prove A with those unchanged binaries and existing funds/backups | [Phase 4](phases/PHASE_4_PRIVATE_RECEIVE.md), D16 and [qualification](QUALIFICATION_PLAN.md) |
+
+The D-identifiers refer to the [decision register](DECISION_REGISTER.md). Each records a closure obligation rather than pretending that the remaining research or implementation is complete.
 
 Required claim boundaries:
 
@@ -106,30 +126,32 @@ Required claim boundaries:
 
 The work is dependency-driven; independent service hardening can proceed in parallel, but no downstream payment claim can pass before its prerequisites.
 
+G0 has two boundaries: an **implementation-ready candidate** with exact deterministic contract rules, and the **final release freeze** after implementation measurements, genesis evidence and required review. Downstream work consumes the candidate and supplies the evidence needed for final G0 PASS; it does not wait for its own runtime results before starting. [Phase 0](phases/PHASE_0_PROTOCOL_FREEZE.md) and the [qualification join](QUALIFICATION_PLAN.md#4-first-integrated-slice-and-dependency-joins) define this order.
+
 | Gate | Required outputs | Depends on |
 |---|---|---|
-| G0 — Product freeze | Record accepted B-first direction; freeze the shared/B protocol, transparent threat model and upgrade contract | Accepted direction plus remaining protocol freeze items |
-| G1 — Independent chain | Chain identity, genesis, network defaults, seeds and address/signing binding | G0 |
-| G2 — Consensus contract | PQ output class, spend opcode/template, chain-bound sighash, signing mode and versioning | G0, G1 |
+| G0 — Contract and release freeze | Candidate contract enables implementation; final B freeze closes measured values, genesis parameters and required review | Accepted direction and P0 definitions; downstream evidence closes final PASS |
+| G1 — Independent chain | Chain identity, genesis, network defaults, seeds and address/signing binding | G0 candidate identity/construction; final evidence feeds G0 release freeze |
+| G2 — Consensus contract | PQ output class, spend opcode/template, chain-bound sighash, signing mode and versioning | G0 candidate semantics and G1 identity |
 | G3 — Relay and resource policy | Mempool class rules, size limits, mass/fees/dust/sigop calibration and DoS tests | G2 |
-| G4 — Wallet money path | PQ signer, UTXO selection, send/change, durable key storage and backup/restore | G2, G3 |
+| G4 — Wallet money path | PQ signer, UTXO selection, send/change, durable keys, covered backup and restore | G2, G3 and minimal valid dev reward funding from P2-03; no need to wait for physical-ASIC qualification |
 | G5 — Mining reward path | Compact PQ coinbase, maturity, reward spend and Stratum payout integration | G1, G2, G3 |
-| G6 — Stage A privacy lifecycle | One-time invoice issue, pay, scan, consume/warn, restore, spend and B-to-A migration | Qualified B; reviewed A protocol and affected G2–G5 behavior |
-| G7 — Multi-node qualification | Payment and reward scenarios across nodes, restart, reorg, wrong-network and negative tests | G1–G5 for B; repeat affected scenarios with G6 for A |
+| G6 — Stage A privacy lifecycle | One-time invoice issue, pay, scan, consume/warn, restore, spend and B-to-A migration | Released B artifacts/contract; reviewed A workflow and unchanged-node proof |
+| G7 — Multi-node qualification | Payment and reward scenarios across nodes, restart, reorg, wrong-network and negative tests | G1–G4 and local reward path; G5 hardware remains a separate B release requirement; repeat affected A scenarios |
 | G8 — Explorer/operator qualification | Indexer/API/Explorer reflect canonical node state and recover after reorg/restart | G1, G7 |
 | G9 — Launch rehearsal | Clean install, hardware, monitoring, backup, supply audit, public parameters and runbook | G0–G5, G7, G8 for B; include G6 and upgrade rehearsal for A |
 
-G6 is explicitly outside the Stage B release scope, not a skipped test counted as PASS. All B gates remain required. Before A, requalify the changed wallet, network, service and, if applicable, consensus behavior against the same-chain upgrade contract.
+G6 is explicitly outside Stage B scope, not a skipped test counted as PASS. Public B requires final G0 plus G1–G5 and G7–G9. Before A, requalify affected wallet/service behavior and prove compatibility against unchanged B consensus, relay and mining; no automatic node/miner rollout is introduced. Local/demo/hardware/public-release evidence stays distinct as specified in [Phase 3](phases/PHASE_3_SERVICES_RELEASE.md).
 
 Upstream synchronization is a separate workstream. This MVP plan consumes an explicitly selected, reviewed upstream baseline; it does not require completing every upstream commit before product work can proceed. The other agent owns PR #18 and its migration ledger.
 
 ## 5. Estimates and planning assumptions
 
-The earlier MVP audit estimated roughly 5–10k changed handwritten LOC for a narrower transparent-PQ CLI MVP and roughly 7–14k including a single Flutter native target. The later one-time receiver-unlinkability specification separately estimates 1.35–3.25k production LOC plus 1.55–3.2k tests/integration for its PQ stealth subsystem.
+The earlier MVP audit estimated roughly 5–10k changed handwritten LOC for a narrower transparent-PQ CLI MVP and roughly 7–14k including a single Flutter native target. The later one-time receiver-unlinkability specification separately estimated 1.35–3.25k production LOC plus 1.55–3.2k tests/integration for its PQ stealth subsystem. These are historical planning references.
 
-These estimates overlap and must not be added or subtracted mechanically. The prior **8–16.5k changed handwritten LOC including tests/configuration** is a provisional envelope for the combined B+A direction, not the Stage B estimate. The earlier 5–10k transparent-CLI range is a historical planning reference, not a newly validated forecast. Compact outputs, PQ signing, relay/fees and ordinary wallet recovery belong in B even when earlier estimates placed them in the invoice subsystem. The decision-table figure of 0–400 LOC for transparent payments means incremental privacy-specific work only; it is not the cost of a usable PQ network.
+The prior **8–16.5k combined B+A envelope** is also historical and is superseded for current planning by the phase breakdown in the [execution map](README.md). Do not add or subtract the old overlapping subsystem ranges. Compact outputs, PQ signing, relay/fees and ordinary wallet recovery belong in B even when earlier estimates placed them in the invoice subsystem. The decision-table figure of 0–400 LOC for transparent payments means incremental privacy-specific work only; it is not the cost of a usable PQ network.
 
-Re-estimate B and A separately after mapping the shared foundation and first working slice. Estimate confidence remains **5/10**, with no launch-date commitment. Exclude copied upstream code, generated bindings, lockfile churn and mass formatting. Flutter native UI remains a separate optional estimate of approximately 1.6–3.4k LOC.
+The current phase documents state their own ranges, confidence and ownership so the shared foundation is counted once. Phase 0 specification/fixture work is distinct from production code; Phase 1 owns the shared signer/storage/policy implementation; later phases own mining/service qualification and invoice additions. Use the execution map's reconciled totals and re-estimate after the integrated slice. Exclude copied upstream code, generated bindings, lockfile churn and mass formatting. Optional Flutter remains separately scoped, with the older 1.6–3.4k range only a provisional reference.
 
 LOC is a capacity estimate, not an acceptance criterion. Re-estimate each work package after source-level design and the first working vertical slice. Do not use the older 7–15 working-day estimate as a launch commitment; it was a low-confidence estimate for a narrower CLI candidate.
 
@@ -160,6 +182,15 @@ The owner's accepted direction is recorded here and in the decisions document. U
 
 ## 8. Supporting documents
 
+- [Execution map and current phase estimates](README.md)
+- [B-to-A compatibility contract](UPGRADE_COMPATIBILITY.md)
+- [Critical decision register](DECISION_REGISTER.md)
+- [Detailed E2E qualification and evidence plan](QUALIFICATION_PLAN.md)
+- [Phase 0: shared protocol freeze](phases/PHASE_0_PROTOCOL_FREEZE.md)
+- [Phase 1: ordinary PQ wallet and shared foundation](phases/PHASE_1_PQ_WALLET.md)
+- [Phase 2: mining, rewards and network](phases/PHASE_2_MINING_NETWORK.md)
+- [Phase 3: services and release](phases/PHASE_3_SERVICES_RELEASE.md)
+- [Phase 4: first compatible invoice update](phases/PHASE_4_PRIVATE_RECEIVE.md)
 - [Monorepo and component development guide](../monorepo.md)
 - [Privacy and quantum strategy](../PRIVACY_AND_QUANTUM_STRATEGY.md) — historical strategy; where it conflicts with this plan or the Genesis v1 spec, reconcile before implementation.
 - [PR #19 Genesis v1 proposal](https://github.com/qaspa-org/qaspa/pull/19) — Draft proposal and test-only PoC; not merged implementation.
@@ -169,4 +200,3 @@ The owner's accepted direction is recorded here and in the decisions document. U
 - [MVP acceptance and E2E contract](MVP_ACCEPTANCE.md)
 - [Open Genesis decisions](OPEN_DECISIONS.md)
 - [Implementation evidence matrix](IMPLEMENTATION_MATRIX.md)
-
