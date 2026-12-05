@@ -1416,3 +1416,35 @@ This is a wallet UX/policy choice, not a consensus activation. Do not infer a ma
 
 - 117 of 369 commit rows now have explicit reviewed status, disposition and evidence.
 - 252 rows remain unreviewed.
+
+
+## 58. Latest PR #20 refresh after delegation watcher fixes (2026-12-05)
+
+The latest live refresh supersedes the earlier PR #20 snapshots in §§20 and 31:
+
+- PR #20 remains open, non-Draft and mergeable, based on Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`.
+- Current HEAD: `834bfb245e0946438691d81afd08a0b86119c7e5`.
+- 71 changed files; 315 commits in the PR.
+- Five exact-head workflows are queued, with no PASS/FAIL yet:
+  - Services explorer: `47517357872`
+  - Services API: `47517357856`
+  - Services Python: `47517357944`
+  - Services Explorer Full-Stack E2E: `47517357939`
+  - root Tests: `47517357971`
+- No independent review or inline review threads are present.
+
+### New wallet lifecycle fixes in this HEAD
+
+The delegation expiry watcher introduced in the earlier ML-DSA master iteration held `Arc<Wallet>`, while `Wallet` also retained `Arc<DelegationExpiryWatcher>`, forming a strong-reference cycle. The current PR now stores `Weak<Wallet>` and upgrades only while handling a DAA event. It also replaces unchecked `current_daa_score + warn_window` with `saturating_add` and adds normal-boundary and `u64::MAX` regression tests.
+
+These fixes are present in the branch but remain unverified until the current root Rust workflow completes. Independent lifecycle review should still verify watcher task shutdown/restart, no duplicate watchers after repeated wallet start/close, and no notification after wallet destruction.
+
+### Remaining open gates
+
+- CI remains queued; no test success is inferred.
+- The six RPC cursor serializer/request-decoder unit tests are present, but a live malformed wRPC frame test and a wider dynamic-length decoder allocation audit remain open.
+- The full-stack browser E2E still does not prove the Genesis v1 PQ invoice → coinbase/miner payout → maturity → ML-DSA spend → peer confirmation → restore → second spend path.
+- Mainnet chain identity, strict PQ spend policy, owner-approved activation, pool payout and reorg recovery remain independent gates.
+- Automatic ML-DSA master derivation currently proceeds when RPC activation status is unavailable; the offline fail-open vs fail-closed policy remains unresolved as described in §57.
+
+**Status:** PR #20 contains the fixes and stronger development E2E in source, but none is marked verified or merged while these exact-head workflows are queued and independent review is absent.
