@@ -1630,7 +1630,7 @@ The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has
 
 - **141/141 same-path overlaps** have non-empty source review status, disposition, evidence and review timestamp. No overlap row remains `NOT_REVIEWED`.
 - **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
-- **195/369 commit rows** have explicit patch/scope review status (112 upstream and 83 Qaspa); **174 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
+- **210/369 commit rows** have explicit patch/scope review status (112 upstream and 98 Qaspa); **159 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
 - All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
 - PR #18's latest exact-head root CI run `47520304546` has eight jobs queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
 - PR #20's latest exact HEAD is `475b3d89dda49e336021dbdff96542af284fc216`; its five workflows are queued and no independent review is present.
@@ -1748,9 +1748,9 @@ Commit-history progress is now 158/369 reviewed (111 source/patch reviews and 47
 
 The previous section's count was stale relative to the committed machine-readable ledger. Recounting all 369 data rows in `commit-review-ledger.tsv` on PR #18 branch `docs/rusty-kaspa-full-sync-plan` gives:
 
-- 195 reviewed: 144 `REVIEWED_SOURCE_PATCH` and 51 `REVIEWED_SCOPE`.
-- 112 upstream reviewed (70 source/patch, 42 scope) and 83 Qaspa reviewed (74 source/patch, 9 scope).
-- 174 remain `NOT_REVIEWED` (60 upstream, 114 Qaspa).
+- 210 reviewed: 159 `REVIEWED_SOURCE_PATCH` and 51 `REVIEWED_SCOPE`.
+- 112 upstream reviewed (70 source/patch, 42 scope) and 98 Qaspa reviewed (89 source/patch, 9 scope).
+- 159 remain `NOT_REVIEWED` (60 upstream, 99 Qaspa).
 - 141/141 overlapping paths remain dispositioned; nine high-risk one-sided paths remain separately reviewed.
 
 This is a consistency correction, not a claim that the remaining commits have been semantically reviewed. The PR #20 source branch has advanced to `812ae49b5cc37c9048e86d78c947c6cbb46b7ac2`; its 13 exact-head checks were queued at refresh time. PR #18 is at `ae62394fe3017162bb5e9abf1655a8447164e7e0`; its 16 exact-head checks were queued. Neither queued state is PASS, and neither PR has an independent APPROVED review recorded at this refresh. Refresh both HEADs and check runs again before any merge decision.
@@ -1801,7 +1801,7 @@ A deeper read of the wallet storage path found that the 1561707 delegation/expir
 
 PR #20 now loads and authenticates the disk snapshot before replacing memory. If the file is absent, stale in-memory entries are still cleared intentionally; if read/decode/decrypt fails, the existing memory and modified flag are preserved. The unlock caller logs the error. A regression test covers corrupt storage preserving an existing entry. Commits: `144af8ba6c1350bf78e139a5d122156e0727cb4d`, `7a300b93b3db3afce5beabdc83c881b6ae81d0bc`. This fix is not yet CI-qualified.
 
-Ledger status: **195/369 reviewed** (144 source/patch, 51 scope); **174 remain NOT_REVIEWED** (60 upstream, 114 Qaspa). The remaining wallet/RPC/PQ commits still need patch-level review.
+Ledger status: **210/369 reviewed** (159 source/patch, 51 scope); **159 remain NOT_REVIEWED** (60 upstream, 99 Qaspa). The remaining wallet/RPC/PQ commits still need patch-level review.
 
 
 ## 74. Address construction and wallet error-handling audit (2026-12-05)
@@ -1814,4 +1814,13 @@ Five additional Qaspa wallet/address commits were reviewed and recorded:
 - The RPC converter now emits null for unrepresentable/nonstandard script addresses. This is acceptable for optional display metadata but must never be reused as an authorization or validity check; extraction failures remain intentionally non-fatal for block display.
 - Wallet builder methods now avoid panics but silently discard setter errors because the fluent API returns Self. Keep this as best-effort convenience only; production configuration should use fallible setters or verify the final configuration. Shutdown/cancel paths now log or return errors instead of panicking; callers must not interpret best-effort stop as confirmed shutdown.
 
-Ledger status: **195/369 reviewed** (144 source/patch, 51 scope): 112 upstream and 83 Qaspa; **174/369 remain NOT_REVIEWED** (60 upstream, 114 Qaspa). This remains a partial audit; the outstanding 114 Qaspa rows still include wallet/RPC/PQ and merge ancestry.
+Ledger status: **210/369 reviewed** (159 source/patch, 51 scope): 112 upstream and 98 Qaspa; **159/369 remain NOT_REVIEWED** (60 upstream, 99 Qaspa). This remains a partial audit; the outstanding 114 Qaspa rows still include wallet/RPC/PQ and merge ancestry.
+
+
+## 75. gRPC stealth notification parity and remaining cross-cutting review (2026-12-05)
+
+Patch-level review of `89c9d6782994bdd203b6777996291d09d8ecc2d1` found that the gRPC server intentionally converts `StealthUtxosChanged` and `MasterDelegationExpiringSoon` to an empty payload and drops them in `send()`, because the current gRPC protobuf protocol has no corresponding payload. This prevents a gRPC wallet client from receiving event-driven stealth UTXO changes and delegation-expiry warnings. It may be acceptable only if stealth wallets are explicitly constrained to wRPC; otherwise gRPC protobuf support and client decoding are required. Add transport-specific E2E proving stealth UTXO discovery, confirmation, reorg and expiry behavior over every supported transport. Do not infer parity from wRPC-only tests.
+
+Related reviewed changes: WASM/WASI system dependencies and sysroot are build-only; ML-DSA keypair deserialization now rejects public/secret level mismatch; stealth key generation exposes a fallible RNG API; AccountKind Borsh decoding bounds length before slicing; integration daemons use ephemeral ports to avoid parallel collisions; RPC ML-DSA activation reads the updated Params API; Protobuf compiler setup is explicit; FFI Result<bool> fallback preserves false-on-error behavior; math errors propagate through consensus-client; crate-wide Clippy allows are overly broad and should be narrowed when practical; Rust 1.85/clang/Stratum compatibility changes are build/runtime neutral; per-UTXO logs are reduced to trace.
+
+Ledger status: **210/369 reviewed** (159 source/patch, 51 scope): 112 upstream and 98 Qaspa; **159/369 remain NOT_REVIEWED** (60 upstream, 99 Qaspa). The highest-priority outstanding work is the remaining Qaspa wallet/RPC/PQ/consensus/storage source, then merge ancestry and dependency/docs rows. The gRPC transport gap is an explicit launch gate if gRPC is a supported stealth-wallet transport.
