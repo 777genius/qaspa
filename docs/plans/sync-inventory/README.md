@@ -51,3 +51,13 @@ This is not yet a completed migration. First implementation trial: a bounded non
 ## Repeatable refresh tool
 
 Use `scripts/upstream-sync/refresh_inventory.py` to rebuild commit ancestry and path manifests from pinned Git refs. It preserves human decisions by SHA/path and marks newly discovered changes REVIEW_REQUIRED. The `Upstream Sync Inventory` workflow runs the tool with `--check --verify-path-manifests` and uploads a reproducible artifact. See [tool usage](../../../scripts/upstream-sync/README.md).
+
+
+## Final review status
+
+- Unique commit rows: 372 (172 upstream-side + 200 Qaspa-only).
+- Reviewed with explicit status/disposition/evidence/reviewer marker: 372/372.
+- Unreviewed commit rows: 0.
+- Reviewed path overlaps: 141.
+- First implementation trial: PR #23, Draft, exact-HEAD CI pending.
+- Repeatable refresh: scripts/upstream-sync/refresh_inventory.py; CI must pass before this snapshot is considered mechanically verified.
