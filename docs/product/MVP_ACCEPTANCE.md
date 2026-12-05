@@ -98,7 +98,7 @@ Negative vectors:
 - If a larger cap is approved, it is class-aware: the PQ class gets its reviewed bound. Public B rejects unsupported legacy monetary classes at any size; preserving code/tests does not enable them.
 - If the proposed 4,000/2,500 policy is adopted, test the roughly 3,739-byte PQ witness and 4,001 rejection on B. Test retained legacy bounds in explicitly supported development/compatibility profiles or focused policy tests; rejection for an unsupported class alone does not prove its size limit.
 - Per-element limits remain distinct from whole signature-script limits.
-- Script class, dust, fee, mass, sigop and transaction-size estimators use actual serialized PQ sizes.
+- Script class, dust, fee, mass and sigop calculations use the finalized PQ shape and selected protocol formulas. Record actual transport bytes separately from the deterministic size meter; wallet/generator/node paths agree on every applicable compute/transient/storage component and script storage plurality.
 - Boundary tests cover 1–7 PQ inputs and realistic change/output shapes.
 - ML-DSA verification cost is measured on minimum supported hardware; sigop mass is calibrated and DoS-tested.
 - Invalid transactions are rejected before expensive work where possible.

@@ -4,6 +4,8 @@
 
 **Parent:** [Product plan](QASPA_MVP.md). **Protocol work:** [Phase 0](phases/PHASE_0_PROTOCOL_FREEZE.md). **Release evidence:** [Acceptance contract](MVP_ACCEPTANCE.md).
 
+[Protocol boundary detail](details/PROTOCOL_BOUNDARIES.md) maps these invariants to actual validation callers, authoritative inputs, identifier/sighash dependencies and resource calculations. It is a design input to the planned single normative contract, not another wire specification.
+
 ## 1. Required outcome
 
 Stage B launches usable transparent PQ payments. Its ordinary payment, change and mining-reward destinations use one reviewed compact PQ output and spend contract. The first Stage A release adds fresh private receive invoices through wallet and service behavior **over that exact released B contract**.
@@ -16,7 +18,7 @@ The accepted invoice path is interactive delivery of a one-time key-hash destina
 
 ## 2. Source baseline and actual gaps
 
-The source-inspection baseline for this plan is `master` at **`66aef64f3830a4b5bdc5431bdf27c54f59c43fca`**; Phase 0 selects and records the actual integration/release baseline. PR #19 at `3696ea1683149d370ec1a84a90e84235a77f0592` is a design/PoC and hardening source, not proof of the final B contract. PR #18 at `5d69f4dda4e50a9b5aa02dc6814118d1461a4a5a` is a separate upstream workstream. These are distinct refs; a PR's base is not evidence of the default branch head.
+The source-inspection baseline for this plan is `master` at **`66aef64f3830a4b5bdc5431bdf27c54f59c43fca`**; Phase 0 selects and records the actual integration/release baseline. PR #19 at `3696ea1683149d370ec1a84a90e84235a77f0592` is a design/PoC and hardening source, not proof of the final B contract. PR #18 is a separate upstream workstream, currently inspected at `637ac1dc971b67a5d8cc6205c9a091fc3aa175f2`; `5d69f4dda4e50a9b5aa02dc6814118d1461a4a5a` is the earlier snapshot. These are distinct refs; a PR's base is not evidence of the default branch head.
 
 | Observed source behavior | Consequence for B and A |
 |---|---|
@@ -92,7 +94,7 @@ The allowlist must cover output creation, validation of spent UTXOs, reward payl
 
 | Record or path | B policy to make concrete in Phase 0 | Boundary that must agree |
 |---|---|---|
-| Ordinary spendable output, including payment, change and any allowed zero-value output | Only the frozen shared compact PQ contract | Creation, populated-input validation, script execution and block acceptance |
+| Ordinary spendable payment/change output | Only the frozen shared compact PQ contract; preserve baseline rejection of zero-valued outputs | Creation, populated-input validation, script execution and block acceptance |
 | Miner payout destination and every accepted BlockDAG reward output | Same contract; normal reward amount/maturity rules still apply | Miner payload parser, reward construction and consensus acceptance |
 | Inherited classical, generic-script and legacy ML-DSA path | Excluded from B spendable monetary eligibility; any retained development profile is explicit and separate | Production profile cannot inherit a development default or relay-only exemption |
 | Genesis metadata/coinbase record that creates no output | Exact reproducible no-premine genesis construction, with no spendable allocation hidden in an exception | Genesis generation and initial-state/supply checks |
@@ -134,6 +136,8 @@ Phase 0 must produce one consistent combination. If the reviewed 32-byte commitm
 
 An exact configured HRP-to-network mapping can keep the raw address compact. It is a configuration binding, **not cryptographic chain authentication**. The wallet must also verify the intended Chain ID/genesis through its configured trust model, and the signed preimage must contain the immutable Chain ID. The expected identity comes from the selected trusted release/configuration; it must not be learned by automatically accepting whichever identity the connected RPC advertises. An ambiguous HRP, unsupported custom network or conflicting mapping fails closed. A custom network cannot silently inherit the production identity because its display prefix matches. This needs an explicit configuration check, not a new identity-discovery service or PKI.
 
+Matching RPC identity fields does not authenticate a dishonest endpoint or prove its reported UTXOs, maturity, acceptance or history. Online clients use the declared trusted own-node/approved-RPC transport model; offline signers have explicit trusted coordinator/prevout assumptions. Recheck identity, readiness and coverage on source changes, while preserving this limitation. No light-client proof system is implied by these checks.
+
 The generic Bech32m codec specification does not imply that Qaspa adopts Bitcoin's SegWit witness-program semantics. Qaspa's application payload, supported versions and output mapping require their own explicit contract.
 
 ### 5.2 Cross-language requirements
@@ -157,6 +161,8 @@ Hardware-wallet and airgap UI support are optional unless included in the select
 ### 5.4 Deterministic verification and transaction identity
 
 Production hedged signing uses approved randomness; consensus verification must be deterministic for the same public inputs on every supported target. A verifier must not depend on wallet RNG availability, local clock, invoice status or a service response. Freeze the exact accepted sighash modes for the B verifier and the smaller set, if any, that the B wallet produces. Each accepted mode needs its own binding definition and vectors. Add no extra mode solely to anticipate a future application.
+
+Hedging and RNG assurance are requirements for the official signer and its supported-platform qualification; the signature alone does not prove them to consensus. Specify the actual ML-DSA interface and application-message construction rather than treating an application digest passed to ordinary signing as automatically equivalent to standardized HashML-DSA. The detailed crypto/API closure is in [protocol boundaries](details/PROTOCOL_BOUNDARIES.md#6-crypto-dependency-and-platform-assurance).
 
 At the inspected baseline, [non-coinbase transaction ID][src-tx-hash] excludes signature-script bytes, sigop counts and the mass commitment, while full transaction hashing includes the applicable serialized fields. Coinbase handling is defined separately. Phase 0 must reconcile and freeze this behavior against the selected upstream baseline rather than redesign identity as an incidental PQ change. The first A release preserves the resulting B rules.
 

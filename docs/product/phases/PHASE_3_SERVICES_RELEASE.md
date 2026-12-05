@@ -6,9 +6,11 @@
 
 **Parent:** [Product plan](../QASPA_MVP.md). Dependencies: [Phase 0](PHASE_0_PROTOCOL_FREEZE.md), [Phase 1](PHASE_1_PQ_WALLET.md), [Phase 2](PHASE_2_MINING_NETWORK.md), [upgrade compatibility](../UPGRADE_COMPATIBILITY.md), [acceptance](../MVP_ACCEPTANCE.md).
 
+**Detailed data/control contract:** [Chain, reward and service accounting](../details/CHAIN_ACCOUNTING.md) defines canonical rows, accepted delta/cursor units, SQL/wire ranges, current UTXOs versus historical receipts, query budgets and capability readiness. It includes the refreshed PR #20 reuse boundary.
+
 ## 1. Result and minimal architecture
 
-The existing node → indexer → PostgreSQL → REST API/Socket.IO → browser path must show the same chain, accepted transactions, balances and UTXOs as the wallet/node. Restore, restart and reorganization must repair that view without duplicate balances or silent history gaps. Release artifacts and operator instructions must reproduce the qualified configuration.
+The existing node → indexer → PostgreSQL → REST API/Socket.IO → browser path must show consistent chain, accepted transactions, balances and UTXOs for the same declared view and accounting category as the wallet/node comparison. Current virtual UTXOs, a closed selected-chain acceptance prefix and wallet-available funds are distinct views; label their authority and lag rather than assuming a matching tip makes them equal. Restore, restart and reorganization must repair the declared view without duplicate balances or silent history gaps. Release artifacts and operator instructions must reproduce the qualified configuration.
 
 Reuse these existing components. Do not add a new message bus, payment service, invoice registry, blockchain gateway, migration platform or second explorer. The node owns consensus and acceptance; the indexer stores/reconciles it; API/socket/browser expose that result. Services never need invoice private keys, invoice-to-owner mappings or a new public "private transaction" type for Stage A.
 
@@ -62,7 +64,7 @@ Keep artifacts in existing module tests/configuration and the shared evidence ma
 5. Specify integer ranges and wire representation for amounts, DAA/blue scores and counters. Use an exact representation across Rust, Go, Python, SQL and JavaScript; never route money through a floating-point JSON number. Formatting/units belong at display boundaries.
 6. Give timestamps an explicit unit/time basis, hashes/outpoints a canonical encoding and pagination/cursors stable ordering semantics. Test large values and round trips, not just small balances.
 7. Define observed-in-block, accepted, pending and removed states from authoritative node data. Document the selected confirmation/maturity policy; an explorer label does not redefine consensus.
-8. Keep required-field failures explicit. An unsupported class may be displayed as unsupported where legitimate, but never decoded as a classical address or shown as a spendable PQ balance by fallback.
+8. Keep required-field failures explicit. An unsupported class may be displayed as unsupported where legitimate, but never decoded as a classical address or shown as a spendable PQ balance by fallback. Actual script version/bytes, a script-type label and a canonical address are separate fields; the inspected DTO's script-type-to-`scriptPublicKey` assignment is a concrete correction described in the detailed contract.
 
 **Contract details to resolve before adapters diverge:** for each monetary field, declare atomic unit, permitted range, canonical wire form and SQL storage/aggregate type. Check the selected unsigned protocol range against SQL signed integer capacity; use a sufficient exact representation where needed, including sums. Browser code retains exact integers until display formatting and never round-trips a formatted balance into payment amounts. Cover zero, maximum supported value, aggregate boundaries, fractional/exponent/malformed input and negative values where forbidden. Do not infer full-width support from a small-value smoke test.
 
@@ -135,7 +137,7 @@ Prefer correcting an accepted-state query or replaying the affected retained ran
 
 **Inputs:** Phase 1 money path, Phase 2 local reward/network fixture and P3-01–P3-04.
 
-1. Reuse the existing PR #20 full-stack harness and testnet controller. Replace assumed readiness and echo-only seeding with explicit preparation and verification of actual fixture IDs/state.
+1. Reuse the relevant PR #20 full-stack harness and testnet controller. Its inspected head already uses a bounded Compose wait and live indexed data instead of no-op seeding; preserve that improvement. Add explicit preparation/verification of actual PQ reward/payment/restore fixture IDs and state, correcting any remaining assumed readiness at the chosen integrated revision.
 2. Pin node/service builds and the B configuration. Set the final immutable identity, address codec/output class and transparent feature scope; inherited `kaspadev`/stealth settings do not qualify B.
 3. Start a clean controlled network and services. Mine valid PQ rewards, reach maturity and fund two real PQ wallets; do not substitute the existing classical faucet.
 4. Execute receive, spend, multiple-input/change, restart and clean-wallet restore flows. Save exact transaction/outpoint IDs and expected balances for service assertions.

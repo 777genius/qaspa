@@ -4,6 +4,8 @@
 
 **Start:** [Execution map](README.md). **Risks:** [Risk register](RISK_REGISTER.md). **Evidence:** [Qualification plan](QUALIFICATION_PLAN.md).
 
+For implementation-level input/output ordering, use [detailed H0–H7 handoffs](details/DELIVERY_HANDOFFS.md). Its full package map covers the same 49 tasks, with logical data/validation/accounting contracts and composed-failure checks linked by responsibility. It is not another backlog or an instruction to create a PR per handoff.
+
 ## 1. Scope and starting a package
 
 B ships first; A reuses released B money semantics. The existing 49 work packages remain the scope. Handoffs subdivide them; they do not create a second backlog or require 49 PRs.
@@ -143,3 +145,5 @@ This documentation update applies these rounds to planning/traceability only. Th
 Keep one such table in the coordinated implementation workstream. Record Defined, Implemented and Qualified separately. Name queued jobs, missing ASIC/review or incomplete history with the affected gate. Continue unrelated work; do not duplicate jobs or weaken requirements for a green status.
 
 A handoff is complete when the consumer can reproduce the relevant result from supplied revisions/fixtures, knows its limits and can name the remaining join. No extra reporting hierarchy is needed.
+
+When a task needs deeper review, inspect its source inputs, logical data ownership, atomic ordering, composed failures, consumer use and integrated evidence impact. Treat these as six focused questions; repeat only the affected checks when an answer changes. One source owner resolves a shared rule, then all consumers adopt the same revision.

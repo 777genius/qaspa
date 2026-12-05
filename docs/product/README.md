@@ -31,6 +31,18 @@ Read the product scope and compatibility contract before a phase. Resolve its ap
 
 For a teammate handoff, read the relevant phase plus its D-items/risk rows and copy the task brief from the team document. For a release review, read the risk/qualification documents and actual evidence. Do not require every contributor to reread the entire plan before a bounded task.
 
+### Contract-level implementation detail
+
+| Question to resolve | Detail document | Boundary |
+|---|---|---|
+| What exact data/context does each validation stage consume? | [Protocol boundaries](details/PROTOCOL_BOUNDARIES.md) | Source/rule/consumer mapping, logical interfaces, signing/hash/resource dependencies and assurance evidence |
+| Which state must survive a crash, stale restore or cancelled operation? | [Wallet recovery](details/WALLET_RECOVERY.md) | Minimal existing-storage records, atomic operation boundaries, writer/retry scope, backup/retention and key-versus-history guarantees |
+| Which accepted money effects and progress can services truthfully publish? | [Chain accounting](details/CHAIN_ACCOUNTING.md) | DAG reward ledger, canonical identities, durable update units, derived views, readiness, recovery and exact numeric representation |
+| What if failures happen together? | [Composed failures](details/COMPOSED_FAILURES.md) | 18 bounded combinations mapped to existing B/A cases, independent expected results and a worked integer-accounting example |
+| What should an agent deliver next, and who consumes it? | [Detailed handoffs](details/DELIVERY_HANDOFFS.md) | Ordered H0–H7 slices, explicit early joins and a complete map of all 49 packages |
+
+These notes are implementation proposals within the accepted scope. Logical record/operation names do not mandate a new service or type for each row. Exact wire constants still belong in the one planned protocol specification/corpus after their D-items close. The notes expose unresolved choices and knowledge limits rather than claiming that prose establishes runtime safety.
+
 ## 2. Architecture and user journey
 
 The node validates the shared PQ money contract. The wallet owns keys, covered key inventory and optional invoice metadata. The indexer/explorer describes public chain data and its acceptance state. A does not create a second spending authority, asset or public invoice registry.
@@ -131,10 +143,13 @@ Re-estimate after shared storage/coverage and signer prototypes, joint address/s
 | Qaspa default branch | [66aef64f](https://github.com/qaspa-org/qaspa/tree/66aef64f3830a4b5bdc5431bdf27c54f59c43fca) | Current-code evidence and implementation gaps |
 | Product plan before expansion, PR #24 | [8227c418](https://github.com/qaspa-org/qaspa/commit/8227c4181dd5808430f064f5afc0001ba3a6d3e4) | Accepted staged scope and prior gates |
 | PR #18 upstream plan | [5d69f4dd](https://github.com/qaspa-org/qaspa/tree/5d69f4dda4e50a9b5aa02dc6814118d1461a4a5a) | Relevant opcode/resource/network reconciliation, not a blanket wait for all upstream work |
+| PR #18 latest inspection refresh | [637ac1dc](https://github.com/qaspa-org/qaspa/tree/637ac1dc971b67a5d8cc6205c9a091fc3aa175f2) | One subsequent inventory workflow/docs/scripts/test commit; inspected comparison adds no runtime protocol change |
 | PR #19 PQ proposal/PoC | [3696ea16](https://github.com/qaspa-org/qaspa/tree/3696ea1683149d370ec1a84a90e84235a77f0592) | Candidate compact contract; older Genesis-invoice timing needs alignment |
 | PR #20 implementation/security | [30b16d0f](https://github.com/qaspa-org/qaspa/tree/30b16d0f6f046d64e62fb3314b1798cad66faa85) | Reusable work and service E2E foundation, subject to actual integration/results |
 
 These are independent branch snapshots, not interchangeable baselines or proof that a change is merged. Re-read live heads/relevant differences before intake. Preserve existing workstream ownership and consume overlapping changes once.
+
+The contract-level refinement begins from product-plan commit [46c0c2b](https://github.com/qaspa-org/qaspa/commit/46c0c2b69d30b52dc9f604c33798a05a33b98aa8). Current inspected runtime master remains `66aef64f`; the updated PR #18 inventory does not itself freeze a new monetary protocol or complete a synchronization campaign.
 
 Do not mechanically create a PR per phase. Keep one coordinated implementation workstream for this product scope while the existing upstream/security workstreams retain their owners. This PR changes plans; it does not merge, deploy or launch those branches.
 
@@ -143,6 +158,8 @@ Do not mechanically create a PR per phase. Keep one coordinated implementation w
 Each numbered phase package records dependencies, touched source areas, ordered steps, artifacts, expected behavior, evidence and responsible role. On implementation, add its exact commit, relevant D-items and qualification cases. One package owner assembles evidence even when multiple contributors participate; role labels do not introduce new teams or services.
 
 Use four review passes: contract/scope, failure boundaries, independent consumer handoff, then combined integration/change impact. Resolve concrete findings and recheck the changed boundary; do not repeat expensive checks without a changed input or remaining risk. The team document supplies shared-file rules, task templates and team-size options without adding tooling or a reporting hierarchy.
+
+For the deeper implementation slices, also inspect logical data ownership and composed failure ordering explicitly. Use the detail documents to resolve a concrete ambiguity, then update the owning contract/phase and affected assertions. The provisional LOC envelopes are not revalidated by adding detail; re-estimate affected packages from actual storage, signing, indexing and recovery prototypes before a delivery commitment.
 
 Report Defined, Implemented and Qualified separately. A detailed plan does not raise implementation-completion percentage. A VM test, a restored source directory or service-only E2E retains its actual evidence boundary.
 

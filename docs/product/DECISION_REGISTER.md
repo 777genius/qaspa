@@ -6,6 +6,8 @@
 
 [Team execution](TEAM_EXECUTION.md) assigns shared-file ownership and H0–H7 handoffs. [Risk controls](RISK_REGISTER.md) map these decisions to failure behavior and qualification. The 16 D-items remain exact closure obligations, not additional product scope.
 
+Use the [protocol](details/PROTOCOL_BOUNDARIES.md), [wallet](details/WALLET_RECOVERY.md) and [accounting](details/CHAIN_ACCOUNTING.md) details for source inputs, logical records and atomic boundaries. Their proposals map into existing code; exact adopted fields/bytes still close here and in the one normative specification/corpus. [Composed failures](details/COMPOSED_FAILURES.md) make information limits and combined interruptions observable.
+
 ## 1. Decisions already accepted
 
 On 5 December 2026 the owner accepted transparent PQ payments first (Stage B), receiver unlinkability later (Stage A), the other recommended engineering directions with their existing evidence conditions, and the requirement to build the common compact payment/reward format into B.
@@ -58,6 +60,8 @@ Each handoff identifies the contract/corpus revision and exact producer artifact
 Define the Chain ID construction and how genesis commits to it without circular hashing. Define distinct chain identity for each supported network instance, which identifiers appear in signed messages, how RPC/P2P expose or validate them, and which local configuration identifies the expected genesis.
 
 Concrete qualification networks can be instantiated from the settled construction before final production genesis values exist. Pin those actual test values and overrides; never present them as production qualification. Compare remote identity with trusted expected configuration on startup and endpoint change; discovering an identity from RPC does not authorize trusting it.
+
+Record the actual source/transport trust model. A matching Chain ID/genesis response is not proof that a malicious endpoint reports correct state. An own validated node or explicitly approved remote source is a declared assumption; do not add an unplanned light-client proof system or imply one exists. Offline signing must identify which prevout/amount/network facts are trusted or independently verified.
 
 Define the exact address HRP/namespace-to-network mapping together with D03. A displayed Qaspa name or inherited Kaspa alias is insufficient. Wallets and offline signers must know the expected chain contract; online signers also verify the node's identity and application readiness. Reject ambiguous or unsupported custom-network mappings instead of silently selecting a generic devnet.
 
@@ -119,6 +123,8 @@ Offline/PSKT/native/WASM paths either use the same finalized contract and pass v
 
 Freeze witness element lengths, full witness length, canonical pushes, transaction framing, signature cost, compute/transient/storage mass, transaction/block limits, fee rounding, dust and supported input counts against the selected upstream baseline.
 
+Keep actual transport serialization and the protocol's deterministic size meter as distinct quantities. The inspected core computes compute/transient/storage components; wallet and generator helpers need agreement with the selected core formula, including actual script storage plurality and the final signed shape. A scalar fee-selection convenience must not replace independent consensus dimensions. The [protocol detail](details/PROTOCOL_BOUNDARIES.md) maps these consumers and measurement obligations.
+
 The current 3,739-byte witness and 4,000/2,500 policy are candidates, not timeless constants. If the format changes during P0, regenerate estimates and boundaries from the final bytes. A requirement to reject legacy B monetary paths is separate from preserving bounded legacy policy for profiles/tests that still support them.
 
 Wallet preflight, node admission and miner selection must agree. Explain an over-limit send and provide a bounded, explicitly priced plan; do not split payments or consolidate privacy-sensitive inputs invisibly.
@@ -130,6 +136,8 @@ Wallet preflight, node admission and miner selection must agree. Explain an over
 **Direction:** Fresh independent genesis, published emission/DAA parameters and open participation, using the existing PoW direction.
 
 Specify supply units, maximum arithmetic ranges, emission/subsidy schedule, DAA and maturity parameters, fee aggregation and every BlockDAG reward construction path. Validate merge-set reward distribution and aggregate paths, not only the block producer's requested payout script.
+
+The [reward/accounting detail](details/CHAIN_ACCOUNTING.md) separates source contribution, constructed reward outpoint, authoritative acceptance and actual UTXO entry metadata. Maturity uses that entry's score and the validator's point of view under the selected predicate; the raw containing-header score is not an interchangeable input. Freeze an independent expected ledger including excluded/fees-only branches and zero-output cases, then compare the same monetary category at a declared view.
 
 Do not copy a block-rate, launch difficulty or slow-start policy without recording the selected parameters and their consequences. A slow-start or permissioned-mining change is outside the accepted default unless a concrete later decision changes it.
 
@@ -144,6 +152,8 @@ Freeze stable account/key/chain/suite/output identifiers. Keep ownership indepen
 Specify atomic durable writes, fsync/replace behavior per supported platform, single-writer/concurrency rules, interruption recovery, encryption/authentication and schema version handling. Local durable storage and a recoverable independent backup are different properties.
 
 The same writer boundary includes background receive/change/reward allocation, signing/submission and later invoice reservations. Before first broadcast, persist original signed bytes, contract-defined identity, payment intent, inputs/change and pending state. Serialize cancellation with first submission. An ambiguous timeout never authorizes a replacement payment or automatic reservation recycling; reconcile the original transaction through its actual state.
+
+Specify authority and lifetime per logical record: fund-control material, coverage/allocation state, original pending operation and rebuildable history/cache are not interchangeable. A late signing/background result rechecks the current operation/profile state before submission. A valid older snapshot cannot silently establish that newer exposed keys never existed; preserve recovery candidates and report incomplete state. Do not attempt a distributed transaction across unrelated files/services when one authoritative wallet record plus rebuildable projections suffices.
 
 Use an explicit small migration for a real schema change. Avoid a migration framework, plugin registry or separate wallet database solely for A. A change that requires no schema migration should not manufacture one.
 
@@ -161,6 +171,8 @@ Use a small backed-up batch for B and A instead of manual backup after each paym
 
 Bind coverage to the exact immutable key set, chain/suite interpretation and verified recovered contents. Reconcile a lost export acknowledgement against that identity. A transport/file-write success alone does not prove the right keys are recoverable. Intentionally configured repeated mining rewards may use one already covered payout address; the plan does not require a fresh key or backup for every block. Fresh destination allocation still uses the shared boundary.
 
+Define artifact-specific credentials and retention. Changing the live password does not re-encrypt prior exports or revoke keys already contained in them. Bound snapshot/backup/scan and pending-operation work from measured costs; eligible journal compaction must preserve keys, unresolved original sends and the ability to reject expired retry scopes safely. No silent key deletion, future-key derivation claim or automatic coin sweep is introduced to control growth.
+
 A restored snapshot can have keys but stale issuance metadata. Retain and scan those keys, including keys for invoices that have not yet been paid. Do not infer from zero chain activity that a key is safe to reuse for a new invoice. Retiring a restored batch from new issuance is a small, understandable alternative to distributed multi-device reservation.
 
 **Closure:** Verify a B backup, use newly exposed receive/change/reward keys from its covered inventory, lose local wallet state, restore and spend all expected funds. Add crash/stale-journal scenarios with no automatic reissue from uncertain inventory and recoverability of late payments. State explicit limits for simultaneous cloned wallets. A can consume already-covered unexposed B inventory; a newer backup is needed only for keys/metadata not already covered.
@@ -172,6 +184,8 @@ Define what information is needed to rediscover B and A funds, how scans resume,
 A checkpoint must bind chain identity and have a documented completeness boundary. A service starting from a recent tip cannot silently claim history from genesis. A restored wallet must not mark a partial scan complete or permanently miss a late invoice payment.
 
 Bind scan/subscription handoff to a stated observation point and reconcile the boundary without missing late outputs. On endpoint change, recheck trusted chain identity and resume/history capability. Funds keys, invoice metadata and outgoing transaction journals have separate coverage: a key-only stale backup can recover owned funds but cannot reconstruct a lost pending intent or prove an unobserved transaction never propagated. Never automatically recreate such sends.
+
+Current unspent discovery also cannot reconstruct already spent invoice receipts or missing business terms. State current-funds, historical-payment and metadata completeness separately. Batch retained independent destinations within declared RPC/memory limits; absence of payment or expiry never makes a possibly disclosed key safe to drop.
 
 **Closure:** Clean rescan against the supported data source, interrupted/restarted scans, reorg reconciliation and an actionable incomplete-history result.
 
@@ -185,6 +199,8 @@ All exposed paths must agree: node RPC, native/WASM client, indexer, API, socket
 
 Specify complete supported ranges and overflow/rejection behavior through SQL and external representations. Compare accounting at a common checkpoint and expose lag/unavailable state. Present historical accepted receipts separately from current UTXOs/spendable balance; spending a received output does not erase its receipt history.
 
+The range proof distinguishes individual values, current unspent stock and cumulative received/turnover. Page ordering, totals and the advertised view must be coherent; request-count limits alone do not bound a reused payout address's response. Map actual script version/bytes separately from display labels and expose source/readiness capabilities through existing responses. No automatic whole-schema widening or new snapshot service is implied.
+
 **Closure:** Shared fixtures, live application-level identity checks, exact amount round trips and consistent accepted/reverted transaction state.
 
 ### D12 — Indexing, storage changes and events
@@ -192,6 +208,8 @@ Specify complete supported ranges and overflow/rejection behavior through SQL an
 Specify complete initial ingestion, restart cursor, idempotence, acceptance/reorg updates and late/replayed notification handling. Record whether an index is complete from genesis or a declared checkpoint. Validate both the database and what the browser actually presents.
 
 Define the backfill/live cutover, durable effects/checkpoint boundary and progress of required derived views. Test a quiet final batch, missing referenced outputs, interruption/replay and consistent backup/restore. Publish readiness only for the range/views actually complete. Existing database transactions, entity keys and bounded catch-up are sufficient; no new event platform is required.
+
+Map canonical monetary identity, block appearances and raw-byte provenance to distinct logical roles; one transaction can have multiple appearances without multiple credits. Define the smallest accepted-effect/progress unit and which prerequisites must already be durable. Source selection, history range, finality/acceptance observations and derived-view freshness are separate facts, not one universal synced flag.
 
 Changing wallet invoice metadata does not itself require changing the public chain schema, storing customer/invoice identifiers in the explorer or rebuilding the entire index. Add fields or migrations only for a demonstrated service need. Rollout must protect old data and make unsupported downgrade explicit.
 

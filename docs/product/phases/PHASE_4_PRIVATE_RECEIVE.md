@@ -6,6 +6,8 @@
 
 **Parents:** [Product scope](../QASPA_MVP.md), [acceptance](../MVP_ACCEPTANCE.md), [upgrade compatibility](../UPGRADE_COMPATIBILITY.md), [shared wallet foundation](PHASE_1_PQ_WALLET.md).
 
+**Implementation detail:** [Wallet ownership, durable operations and recovery](../details/WALLET_RECOVERY.md) specifies invoice-record placement, late asynchronous results, scoped retries, retention, credentials and recovery limits without adding another storage system.
+
 ## 1. Product outcome and hard boundary
 
 An existing B user updates the wallet and can optionally issue a fresh one-time receiving invoice. The same account, funds, chain and ordinary payment flow continue to work. There is no mandatory new wallet, token swap, transfer of all coins, new genesis or full chain reindex just to enable A.
@@ -73,7 +75,7 @@ The parser consumes untrusted local text and produces a validated request with e
 7. When the covered inventory is exhausted, invoke Phase 1's batch replenishment/verified backup path or ask for one batch export. If coverage cannot be confirmed, stop new private-invoice issuance with a clear recovery action. Existing funds, scanning and ordinary B operations needing no new key remain usable; B fresh-key operations retain their existing coverage requirements.
 8. Do not label a background copy “backed up” before it succeeds. A backup in the same failure domain has limited protection; make that visible. An acknowledged backup of the batch covers funds keys; it does not automatically cover invoice records created afterward.
 
-Use the smallest local journal scope needed for safe retries. A restored/stale journal starts a new local issuance scope; old retry handles return an explicit history-unavailable/superseded result instead of being mistaken for new requests. This is a local recovery boundary, not a multi-device coordination protocol or a new field in transaction bytes. A user may explicitly issue a new request in the current scope, using a new covered key while all old keys remain watched.
+Use the smallest local journal scope needed for safe retries. A restored/stale journal starts a new local issuance scope; old retry handles return an explicit history-unavailable/superseded result instead of being mistaken for new requests. A deliberately compacted record similarly returns retired/unavailable while its key remains retained; the [retention contract](../details/WALLET_RECOVERY.md#9-bounded-retention-without-deleting-money-authority) does not require eternal full invoice journals. This is a local recovery boundary, not a multi-device coordination protocol or a new field in transaction bytes. A user may explicitly issue a new request in the current scope, using a new covered key while all old keys remain watched.
 
 | Ordered transition | Input and durable result | Outward behavior |
 |---|---|---|

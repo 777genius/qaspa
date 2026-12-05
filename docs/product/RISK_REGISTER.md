@@ -12,6 +12,8 @@ This file explains why the critical steps exist and what to do when they fail. T
 
 A stop condition blocks the affected step or release claim. It does not automatically block unrelated implementation, a properly labeled local experiment or a demonstration with a narrower declared profile. No mitigation may silently weaken an accepted claim.
 
+The [contract-level details](README.md#contract-level-implementation-detail) assign logical data/validation/accounting boundaries. [CF-01–CF-18](details/COMPOSED_FAILURES.md) combine the existing risks into bounded ordered scenarios; they are refinements of current gates, not a new release or platform. An expected safe refusal during an injected fault does not substitute for successful healthy-path qualification.
+
 ## 2. Risk-to-work-to-evidence map
 
 | ID / priority | Failure and consequence | Minimum control / owner | Qualification and stop boundary |
@@ -36,6 +38,19 @@ A stop condition blocks the affected step or release claim. It does not automati
 | R18 / High | Agents duplicate foundation code, mutate shared files or create circular prerequisites | One owner per shared surface, H0–H7 receipts, early funding and candidate/final-freeze distinction. [Team execution](TEAM_EXECUTION.md) | Consumer review and integrated H4/H6/H7; no fake stubs counted as a completed join, no whole-team wait for an unrelated missing artifact |
 
 Every row has an implementation owner and an observable closure. The exact cryptographic design, measurements and runtime results remain to be produced; this register does not convert them into settled facts.
+
+### Knowledge and retention limits carried into implementation
+
+| Existing risk | Additional precise boundary | Required observable result |
+|---|---|---|
+| R03/R12 | Expected chain metadata and transport trust do not prove arbitrary remote state | Declare own-node/approved-source assumptions; no false trustless-client claim |
+| R06/R08 | A cancelled/locked operation can receive a late signing completion | Recheck authoritative current state before any possible-submission transition |
+| R07 | Older valid snapshots and old passwords do not erase newer state or revoke old copies | Preserve recovery candidates; report actual artifact coverage/credentials |
+| R08/R14 | A retry promise depends on surviving operation history and its scope | Unavailable/retired handles refuse without allocating or rebuilding a payment |
+| R11/R13 | Multiple appearances/raw witnesses are distinct from monetary effect | Keep provenance correct while counting canonical accepted effects once |
+| R12/R14 | Current UTXOs do not reveal complete spent-receipt/business history | Separate current balance, received history and missing metadata status |
+| R05/R07 | Retained unpaid keys and unresolved journals consume storage/scan budget | Measure bounded supported work; fail affected new allocation safely without deleting required keys |
+| R10/R16 | A locally obsolete job may still produce a valid same-chain block | Classify against actual consensus and retain old covered payout keys |
 
 ## 3. Failure response: smallest safe action
 
@@ -115,3 +130,30 @@ Three reviewers read across protocol, wallet, network/service and coordination b
 | Shared-workspace rule conflicted with nonoverlapping ownership | Permit explicit owned files; prohibit changing/resetting others' uncommitted work |
 
 The four planning passes are source/contract scope, ordered failure behavior, independent consumer review, and integrated consistency/change impact. The PR's final validation record identifies exact committed files and document checks. Source/runtime risks still require implementation evidence; these reviews do not qualify a public chain or replace independent cryptographic review.
+
+## 7. Contract-detail refinement record
+
+**Starting plan:** `46c0c2b69d30b52dc9f604c33798a05a33b98aa8`. **Runtime source:** the same pinned master `66aef64f`; PR #18's later inventory-only change is recorded in the execution map. These findings refine the existing 49 packages, 16 D-items and 18 risk areas. Source inspection and logical examples are separate from runtime qualification.
+
+| Deeper finding | Concrete correction / existing owner |
+|---|---|
+| A key-containing backup cannot reconstruct absent outgoing intent or spent-receipt history | Separate key, journal and history coverage; preserve unknown states and avoid automatic duplicate payments; P1/P4, R07/R08/R14 |
+| A valid older local copy is not proof of complete current ownership | Explicit snapshot authority, recovery provenance and retained candidate copies; P1-04/P1-06, R06/R07 |
+| Cancellation can race a late signer completion and first submission | Serialized operation-state check before the possible-submission boundary; distinguish local cancellation from recall of a possible network effect; P1-05, R08 |
+| Transport byte size can be mistaken for the deterministic mass meter or one scalar for every consensus limit | Separate transport, compute/transient/storage components and script plurality; compare the actual generator with core rules over final signed shapes; P0-10/P1-03/P2-04, R05 |
+| Current UTXOs, closed historical acceptance, mature ownership and available funds are distinct | Compare equivalent views at recorded observations; close target fixtures and isolate unrelated housekeeping rewards; P2/P3, R09/R11/R13 |
+| The inspected raw queue is cleared before later UTXO deletion, while raw inputs already set spent flags | Derive accepted effects from durable canonical facts; one bounded accepted-effect/cursor transaction or an equivalent concrete recovery proof; P3-02, R11 |
+| Reward maturity metadata can be mistaken for the containing block's header score | Independent source/contribution/outpoint ledger with actual UTXO entry and validation context; P2-03/P2-07, R09 |
+| Numeric and script representation can be wrong despite a successful JSON response | Actual script bytes/version, whole-path exact ranges, cumulative-flow bounds and coherent pages/totals; P3-01–P3-04, R13 |
+| Large retained inventories and reused payout addresses stress different limits | Measure key/open/export cost, address batching, response size and pending-journal bounds; preserve keys and unresolved operations under compaction; P1/P3/P4, R05/R07/R12 |
+| A local mining configuration change cannot recall submitted work or rewrite payout ownership | Exact job/configuration identity, original-block reconciliation and retained old payout keys; P2-05/P2-06, R10/R16 |
+
+The [detail handoffs](details/DELIVERY_HANDOFFS.md) map every existing package to a producer, consumer join and concrete result. [CF-01–CF-18](details/COMPOSED_FAILURES.md) turn the interacting failures into ordered scenarios with independent oracles. Their six-view integer example was checked as arithmetic only; it is not an executed chain fixture. Required cryptographic decisions, resource measurements, implementation and release qualification remain explicit obligations.
+
+### Consumer corrections in this refinement
+
+The network/service consumer pass found a remaining publication cycle in the B10 matrix wording: it required a released bridge for pre-release qualification. B10 now uses the exact candidate node/bridge/wallet set, followed by publication of that same qualified set. CF-16 likewise separates a controlled distribution rehearsal from later authorized real publication and actual B release references. Candidate qualification and A's old-release comparison retain their distinct inputs.
+
+Protocol and wallet consumer review also distinguished a fresh recovery scope from a restored sequence: repeating restoration of the same stale artifact must not recreate a namespace in which an old handle becomes a new request. Retry never allocates from an unknown/future handle, and loss of the caller's handle has its own recovery limit. CF-06 now exercises repeated restoration explicitly. Candidate resource bounds/methods unblock implementation; final measured wallet limits close release qualification, avoiding a measurement-before-code cycle.
+
+The reverse wallet-to-protocol pass found that generator intermediate transactions had resource recipes but only a single-transaction send lifecycle. The included profile now decides that boundary explicitly: unsupported sequences stop before first broadcast; a declared existing multi-step flow applies durable bytes/attempt/reconciliation to each step, preserves dependencies and reports accepted-prefix costs. CF-03/B07 and H4 cover that distinction without adding a mandatory payment engine or automatic sequence restart.

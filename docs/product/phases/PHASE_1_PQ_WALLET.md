@@ -6,6 +6,8 @@
 
 **Parents:** [Product scope](../QASPA_MVP.md), [acceptance](../MVP_ACCEPTANCE.md), [upgrade compatibility](../UPGRADE_COMPATIBILITY.md).
 
+**Implementation detail:** [Wallet ownership, durable operations and recovery](../details/WALLET_RECOVERY.md) defines minimal records, authenticated storage placement, writer/commit boundaries, coverage receipts, snapshot selection and bounded retention for these same packages.
+
 ## 1. Required outcome
 
 A user creates a PQ wallet, receives ordinary transparent payments and mining rewards, sends payments with correct fees and change, restarts the application, restores an encrypted backup on a clean installation, and spends the recovered funds. Transactions pass real consensus, ordinary mempool policy and P2P relay.
@@ -134,6 +136,8 @@ A configured mining destination may intentionally receive multiple rewards. Cove
 
 **Deliver:** a persisted ordinary send operation with a bounded retry/reconciliation procedure and explicit user-visible outcomes. Reuse the wallet's records; do not add a distributed outbox, scheduler or replacement-payment protocol.
 
+Keep the minimum authoritative send/reservation record inside the authenticated wallet snapshot, independent of optional transaction-history files/export. The [storage detail](../details/WALLET_RECOVERY.md#2-what-the-inspected-storage-actually-provides) documents why the inspected separate history store and export options do not establish the required pre-broadcast durability or backup coverage.
+
 1. Implement create/open/unlock, ordinary receive, balance/UTXOs, send, send-all and status through one backend path.
 2. Select mature, eligible, owned PQ UTXOs on the expected chain. Reserve them under the same profile writer used by background wallet operations; two sends cannot independently commit the same input set.
 3. Allocate durable, backup-covered fresh change keys through P1-04. B's transparent scope does not force address reuse or a manual backup on every send.
@@ -142,6 +146,8 @@ A configured mining destination may intentionally receive multiple rewards. Cove
 6. Track prepared, possibly submitted, observed, accepted, rejected/conflicted and reorged results against actual node evidence. Serialize cancellation and the first-submission transition under the profile writer, then persist a possibly-submitted marker before invoking the send RPC; a crash between that marker and the call is conservatively ambiguous. A committed pre-submission cancellation cannot race with an unchecked later broadcast. Release the writer while waiting on network I/O. A timeout or lost reply never means a payment failed.
 7. Reconcile by the original identity and outpoints; if rebroadcast is appropriate, use the original bytes. Do not re-sign, change inputs/fees or build a second payment automatically. Only a new explicit user confirmation can authorize a different transaction, with unresolved earlier submission disclosed.
 8. Define reservation release for never-submitted cancellation, definitive rejection/conflict and reorg reconciliation. A missing transaction at one endpoint, a disconnected peer or rejection of one retry does not prove that an earlier broadcast never propagated. Keep the original change key retained in every case.
+
+Reject a shape requiring an unsupported intermediate flow before the first broadcast. If the selected existing generator flow explicitly includes intermediate transactions, persist each step's original bytes/identity, inputs, covered change and attempt state; apply the same cancellation/reconciliation rules per step. Make dependencies, confirmed total cost and partial completion explicit. Do not automatically restart the chain or call an accepted prefix cancelled. Reuse the existing generator/journal; a new multi-step engine is outside this requirement.
 
 | Ordered state | Durable record and next permitted action |
 |---|---|
@@ -164,7 +170,7 @@ A configured mining destination may intentionally receive multiple rewards. Cove
 | A retry endpoint rejects or cannot find the transaction | Preserve ambiguity about prior propagation until the documented reconciliation rule resolves it. Never allocate another change key or pay a second time merely to obtain success. |
 | Inputs become unavailable or accepted state reorganizes | Reconcile actual spent/unspent state, retain history and keys, and show the resolved conflict/pending state. No hidden fee bump, split or replacement. |
 
-**Acceptance:** ordinary, multiple-input, change and send-all flows succeed through the user-facing entry point. Interrupt after each durable state and before/after the RPC call, lose the acknowledgement, then restart/retry. The persisted attempt retains identical transaction bytes, original inputs and change; it does not generate a second payment. Distinct concurrent sends cannot consume the same reservation. Verify cancellation messages and balances against the actual accepted state, not just a mocked send response.
+**Acceptance:** ordinary, multiple-input, change and send-all flows succeed through the user-facing entry point. Interrupt after each durable state and before/after the RPC call, lose the acknowledgement, then restart/retry. The persisted attempt retains identical transaction bytes, original inputs and change; it does not generate a second payment. Distinct concurrent sends cannot consume the same reservation. Verify cancellation messages and balances against the actual accepted state, not just a mocked send response. An unsupported intermediate shape fails before any submission; for an explicitly supported flow, interrupt between steps and verify truthful partial completion, preserved original transactions and no automatic restart of its accepted prefix.
 
 ### P1-06 — Close backup, restore and discovery
 

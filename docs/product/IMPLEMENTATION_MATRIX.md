@@ -7,6 +7,8 @@ This matrix distinguishes default-branch implementation, draft proposals and unv
 
 **Evidence baseline:** default branch `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`, PR #19 `3696ea1683149d370ec1a84a90e84235a77f0592`, PR #18 `5d69f4dda4e50a9b5aa02dc6814118d1461a4a5a`, PR #20 `30b16d0f6f046d64e62fb3314b1798cad66faa85`. These refs are distinct. The expanded [execution map](README.md), [decision register](DECISION_REGISTER.md) and [qualification plan](QUALIFICATION_PLAN.md) assign remaining work; they do not supply runtime results. P1 in the scope column is product priority, not implementation Phase 1.
 
+**Contract-detail refresh:** PR #18 subsequently moved to `637ac1dc971b67a5d8cc6205c9a091fc3aa175f2`; the inspected delta changes inventory workflow/docs/scripts/tests and no runtime protocol files. The runtime master and inspected PR #19/#20 heads above remain unchanged. The new [protocol](details/PROTOCOL_BOUNDARIES.md), [wallet](details/WALLET_RECOVERY.md) and [accounting](details/CHAIN_ACCOUNTING.md) source maps deepen the obligations below without changing their implementation status.
+
 | Requirement | Release scope | Current source evidence | Status | What remains to qualify |
 |---|---|---|---|---|
 | Rust BlockDAG/PoW foundation | B; preserve/requalify in A | Rusty Kaspa core, GHOSTDAG, P2P, storage and RPC in repository root | Implemented | Independent Qaspa network/genesis configuration |
@@ -46,6 +48,21 @@ These rows refine wallet/service requirements; they are not implemented features
 | Index checkpoint, derived views and endpoint continuity | Pinned processor/commit/readiness observations in [Phase 3](phases/PHASE_3_SERVICES_RELEASE.md) | Partial | Backfill/live/cursor consistency, quiet-tail/reference recovery, trusted endpoint and common checkpoint; B12–B14 |
 | Durable invoice retry and receipt accounting | First A implementation remains planned | Missing | Same current-scope request returns same bytes; changed terms conflict; uncertain keys retained; receipts/reorg/spends reconciled; A02/A04–A06 |
 | Public-chain recovery and release provenance | Release/upgrade runbooks remain planned | Missing | Qualify candidate then publish same artifacts; A uses released B; recovery preserves keys/identity/history; B15/A10 |
+
+### Source gaps made concrete by the contract-detail review
+
+These observations are tied to the pinned source in the linked detail documents. They identify work within existing packages, not additional products or executed failure tests.
+
+| Boundary | Inspected gap or missing proof | Required closure within existing scope |
+|---|---|---|
+| Resource quantities and real transaction construction | Core mass uses a deterministic size estimate and compute/transient/storage dimensions; wallet/generator helpers still require final-class and script-plurality agreement | P0-10/P1-03/P2-04 freeze the actual meter and consumer rules, measure transport separately, and qualify generated signed shapes under all applicable limits; B05/B06 |
+| Accepted spending versus raw ingestion | The current block processor marks observed inputs spent; it clears transaction/input queues before a later UTXO-deletion loop consumes them | P3-02 owns accepted monetary effects derived from durable canonical facts and a coherent effect/cursor unit; B13/B14 and CF-09/10 |
+| Contextual reward maturity and public balances | Reward ownership depends on accepted DAG branches; the UTXO entry's processing score is distinct from the raw containing-header score | P2-03/P2-07 produce the independent source/contribution/outpoint ledger; P3 compares matching virtual/history/maturity categories; B09/B11/B13 and CF-12 |
+| Service representation and query continuity | Address normalization, script-label/byte representation, SQL aggregates and pagination each need the frozen B contract | P3-01–P3-04 resolve exact fields/ranges, stable page/view semantics and capability-specific readiness; B03/B05/B12–B14 and CF-14 |
+| Export and pending-send authority | Current export passes no separate history to the wallet snapshot; `PendingTransaction` has an in-memory one-shot flag and one RPC-error cancellation branch | P1-04–P1-06 keep the minimal authoritative outgoing record in the encrypted snapshot before possible submission, classify ambiguous outcomes and state exact export coverage; B07/B08 and CF-03/04/05 |
+| Recovery knowledge and growing retained state | Existing key storage alone does not prove current-journal recovery, newest-copy authority, bounded scans or safe compaction | P1-04–P1-06/P4-02/P4-05 define record authority/lifetime and actual coverage; B07/B08/B12 and CF-01–CF-08/CF-15/CF-17/CF-18 |
+
+The smallest corrections reuse the existing writer, relational transactions, exact parsers, query paths and qualification harness. A full event platform, universal migration engine, trustless RPC proof system or second wallet database is not implied.
 
 ## PR responsibility boundaries
 

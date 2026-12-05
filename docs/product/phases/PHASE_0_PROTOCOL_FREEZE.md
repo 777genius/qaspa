@@ -4,6 +4,8 @@
 
 **Parent:** [Qaspa MVP](../QASPA_MVP.md). **Accepted choices:** [Decision record](../OPEN_DECISIONS.md). **Compatibility target:** [B-to-A contract](../UPGRADE_COMPATIBILITY.md). **Gates:** [G0–G9 acceptance](../MVP_ACCEPTANCE.md).
 
+The [protocol boundary detail](../details/PROTOCOL_BOUNDARIES.md) supplies source-to-consumer contracts, concrete validation callers, signer/RPC trust limits, identity/sighash dependencies and the resource-measurement recipe. It expands these existing tasks; the planned normative spec remains the single byte-level authority.
+
 ## 1. Outcome and scope
 
 Produce one concrete contract that Phase 1 can implement for ordinary Stage B payment/change/reward outputs and that the first Stage A invoice release can reuse without changing released B consensus or relay policy. Freeze the deterministic encoding and security decisions early, then finalize measured resource values and release parameters with implementation evidence before B launch.
@@ -21,7 +23,7 @@ G0's final PASS requires the release-applicable contract to be frozen. An implem
 
 ## 2. Baseline, responsibilities and evidence
 
-The source-inspection baseline is `master` at **`66aef64f3830a4b5bdc5431bdf27c54f59c43fca`**. The product-plan branch was at `9d9ba8a19fdf90a2ad78a56f7de864ae5dde0afa` when this deeper review began. PR #19 reference: `3696ea1683149d370ec1a84a90e84235a77f0592`. PR #18 reference: `5d69f4dda4e50a9b5aa02dc6814118d1461a4a5a`. P0-01 selects the actual integration baseline; inspected source is not an instruction to abandon a deliberate upstream integration. Re-read changed relevant source at that selected baseline; never substitute an unrelated PR base for `master`.
+The source-inspection baseline is `master` at **`66aef64f3830a4b5bdc5431bdf27c54f59c43fca`**. The current contract-detail pass began at PR #24 `46c0c2b69d30b52dc9f604c33798a05a33b98aa8`; the earlier detailed pass used `9d9ba8a19fdf90a2ad78a56f7de864ae5dde0afa`. PR #19 reference: `3696ea1683149d370ec1a84a90e84235a77f0592`. Current PR #18 inspection reference: `637ac1dc971b67a5d8cc6205c9a091fc3aa175f2`; the earlier `5d69f4dda4e50a9b5aa02dc6814118d1461a4a5a` snapshot remains historical. P0-01 selects the actual integration baseline; inspected source is not an instruction to abandon a deliberate upstream integration. Re-read changed relevant source at that selected baseline; never substitute an unrelated PR base for `master`.
 
 | Responsibility | Who resolves it | Boundary |
 |---|---|---|
@@ -129,7 +131,7 @@ For a blocked item, record the missing decision/evidence, its owner, the affecte
 
 1. List ordinary outputs, change, miner payload destinations, accepted reward outputs, spent UTXOs, legacy direct-P2PK ML-DSA, classical signatures/stealth, generic ScriptHash, arbitrary scripts and unknown versions.
 2. For each, state allowed/rejected status on B and the exact consensus boundary enforcing it. The shared compact approved template is the normal B path. Do not retain an old empty-context/unbound path under the same PQ claim.
-3. Distinguish spendable monetary outputs, the exact no-premine genesis record and any genuinely required provably unspendable output. [The baseline genesis builder][src-genesis] creates a payload-bearing coinbase with no outputs; its metadata is not a spendable reward. Exclude general data outputs unless a concrete B use requires one, then specify exact encoding and value/supply behavior. A invoices need no special data output. A zero amount alone does not exempt a spendable script from the policy.
+3. Distinguish spendable monetary outputs and the exact no-premine genesis record. [The baseline genesis builder][src-genesis] creates a payload-bearing coinbase with no outputs; its metadata is not a spendable reward. [Current isolation validation][src-isolation] rejects zero-valued outputs; preserve that rule instead of inventing a zero-value exception. General data outputs are excluded unless a concrete B requirement and reviewed encoding/value/supply treatment are recorded. A invoices need no special data output.
 4. Preserve development-network distinctions without allowing flags or inherited stealth defaults to weaken the production policy.
 5. Place any activation-dependent rule in the proper contextual validation layer. [The isolation validator][src-isolation] explicitly warns about moving such checks to header context; [header-context validation][src-header] and [UTXO validation][src-utxo] must be considered alongside the VM.
 6. Specify bounded rejection behavior for unsupported versions/templates. [The current VM][src-vm] has a forward-version success path; [mempool classification][src-class] is not consensus enforcement. Address this explicitly in the new Qaspa policy and its acceptance tests.
@@ -200,7 +202,7 @@ For a blocked item, record the missing decision/evidence, its owner, the affecte
 
 1. Derive exact output/witness/input sizes from P0-07/P0-08, including push framing, signature type byte and transaction serialization. Keep element limits distinct from whole-script, transaction and block limits.
 2. Define the contextual class check used by mempool policy. [Current standardness][src-mempool] rejects nonstandard outputs and caps the whole signature script at the element limit. A new class must be supported correctly, not admitted by a global policy relaxation.
-3. Map node mass, wallet unsigned estimation, dust, change/send-all and fee selection to the same canonical size/cost model. Specify how missing prevout context is handled before accepting a class-dependent witness.
+3. Map node mass, wallet unsigned estimation, dust, change/send-all and fee selection to the same specified quantities. Distinguish canonical field/witness bytes, deterministic consensus-meter size and actual transport bytes; they need not be equal. Reconcile compute/transient/storage dimensions and the active generator's incremental helpers with actual script plurality and core formula branches. Specify missing-prevout handling before class-dependent admission. Use the [source-backed measurement recipe](../details/PROTOCOL_BOUNDARIES.md#8-resource-budget-and-transaction-shape-closure).
 4. Define minimum-hardware verification/serialization benchmarks, realistic multi-input/change/reward shapes and per-transaction/block/mempool resource budgets. Include supported-target differences and the cost of rejected malformed data at a defensive acceptance level.
 5. Record which values are fixed by serialization and which depend on measurements. The candidate 4,000-byte PQ / 2,500-byte legacy policy is conditional on the final witness and safe contextual classification; it is not frozen by this plan.
 6. Assign Phase 1 to produce measurements and update the normative resource table before release. First A must remain inside the resulting released B contract, including standardness; it cannot depend on a new relay cap.
