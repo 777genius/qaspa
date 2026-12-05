@@ -1103,3 +1103,24 @@ The RPC additions must be treated as a full stack: core trait → protobuf messa
 - 43 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 98 overlap paths remain `NOT_REVIEWED`.
 - The six one-sided high-risk paths in `non-overlap-source-review.tsv` remain separate and do not inflate this count.
+
+
+## 46. Tenth source-level overlap batch: notification semantics and script/client errors
+
+Five additional overlap paths were inspected at both pinned refs and assigned explicit dispositions:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `consensus/client/src/error.rs` | Qaspa retains JS/WASM, address/network, transaction and script-builder error conversions; upstream adds `PopulateGenesisCovenantsError` | Add the covenant error without dropping Qaspa client/WASM conversion behavior; test native and WASM error mapping |
+| `crypto/txscript/errors/src/lib.rs` | Qaspa has its existing script and ML-DSA verification errors; upstream adds covenant, script-unit, ZK precompile and authorization errors | Merge both error domains; preserve Qaspa error mapping and add RPC/WASM serialization compatibility tests |
+| `notify/src/address/tracker.rs` | Qaspa adds Prefix/Version-aware fallible address extraction; upstream adds an insertion-mutation contract and checked index/refcount operations but uses expect/unwrap for retro-convertible scripts | Preserve Qaspa fallible handling; adapt mutation contract and checked arithmetic with refcount, recycling and non-address-script tests |
+| `notify/src/events.rs` | Qaspa adds `StealthUtxosChanged` event type and event-array mapping | Preserve event mapping and update every typed event array/name serialization test atomically; do not rely on enum ordinal stability without vectors |
+| `notify/src/subscription/single.rs` | Qaspa adds script-version-filtered stealth UTXO subscriptions and stealth BlockAdded scope; upstream adds mutation-aware UTXO subscription behavior, counter underflow protection and expanded tests | Preserve stealth subscription semantics while adapting compatible counter/index mutation fixes; test join/update/stop, dedup/hash, concurrent subscribe/unsubscribe and classical behavior |
+
+The notification merge must be treated as one event-contract package: EventType mapping, subscription Scope, mutation state machine, per-address index tracker, listener counter and gRPC notification payloads must agree. Keeping the stealth event enum but dropping its subscription state machine (or vice versa) is not a partial feature; it is a broken contract.
+
+### Updated overlap progress
+
+- 48 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 93 overlap paths remain `NOT_REVIEWED`.
+- Six one-sided high-risk paths remain separately tracked and are not included in the 141-path denominator.
