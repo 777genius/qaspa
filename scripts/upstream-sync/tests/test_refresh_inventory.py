@@ -100,5 +100,48 @@ class InventoryTests(unittest.TestCase):
         self.assertFalse(module.needs_review("REVIEWED_SOURCE", "DEFER_UNTIL_OWNER_PROTOCOL_CHOICE", "owner choice documented", "source-review"))
 
 
+    def test_non_overlap_review_validates_one_sided_path_and_blob_evidence(self):
+        rows = [{
+            "path": "upstream-only.txt",
+            "classification": "UPSTREAM_ONLY_DELTA",
+            "common_base_sha": "base-blob",
+            "upstream_head_sha": "upstream-blob",
+            "qaspa_head_sha": "base-blob",
+            "review_status": "REVIEWED_SOURCE",
+            "disposition": "PORT",
+            "evidence": "source reviewed",
+        }]
+        problems = module.validate_non_overlap_review(
+            rows,
+            [{"path": "upstream-only.txt"}],
+            [],
+            {"upstream-only.txt": "base-blob"},
+            {"upstream-only.txt": "upstream-blob"},
+            {"upstream-only.txt": "base-blob"},
+        )
+        self.assertEqual(problems, [])
+
+    def test_non_overlap_review_rejects_overlap_and_stale_blob(self):
+        rows = [{
+            "path": "shared.txt",
+            "classification": "QASPA_ONLY_DELTA",
+            "common_base_sha": "base",
+            "upstream_head_sha": "upstream",
+            "qaspa_head_sha": "qaspa",
+            "review_status": "REVIEWED_SOURCE",
+            "disposition": "KEEP_QASPA",
+            "evidence": "source reviewed",
+        }]
+        problems = module.validate_non_overlap_review(
+            rows,
+            [{"path": "shared.txt"}],
+            [{"path": "shared.txt"}],
+            {"shared.txt": "base"},
+            {"shared.txt": "upstream"},
+            {"shared.txt": "qaspa"},
+        )
+        self.assertTrue(any("actually an overlap" in problem for problem in problems))
+
+
 if __name__ == "__main__":
     unittest.main()
