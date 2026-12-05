@@ -80,6 +80,7 @@ jobs:
           grep -Fq 'target_node:$target_node' /tmp/qaspa-up-dag.plan
           make -n -C services/e2e-tests/explorer testnet-down > /tmp/qaspa-testnet-down.plan
           grep -Fq 'name=qaspa_miner_e2e_miner_' /tmp/qaspa-testnet-down.plan
+          grep -Fq "let container_name = format!(\"qaspa_miner_{}\", name.replace('-', \"_\"));" testnet/controller/src/docker/client.rs
 
       - name: Start devnet and mining agents
         run: make -C services/e2e-tests/explorer testnet-up
