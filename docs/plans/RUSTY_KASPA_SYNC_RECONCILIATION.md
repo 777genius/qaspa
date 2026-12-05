@@ -1556,10 +1556,9 @@ Upstream introduces `indexes/core/src/indexed_utxos.rs` as a new shared data mod
 The latest live refresh supersedes §58's earlier HEAD snapshot:
 
 - PR #20 remains open, non-Draft and mergeable, based on Qaspa master `d32b0316c63b20b87f9bd3341f498c777317cc72`.
-- Current HEAD: `475b3d89dda49e336021dbdff96542af284fc216`; 71 changed files and 318 commits.
-- The only change since §58's `f93c4d93` HEAD is a new integration-style gRPC test in `services/api/internal/platform/kaspad/client_test.go`.
-- The test creates a real bufconn RPC server, sends a request through the active stream, cancels the request context, and asserts: `send()` returns `context.Canceled`; the client marks the stream disconnected; the active response channel and cancel function are cleared; and the server observes stream cancellation.
-- Exact-head workflow runs are all queued: Services explorer `47518390546`, Services API `47518390548`, Services Python `47518390557`, Full-Stack E2E `47518390550`, root Tests `47518390636`. No PASS/FAIL is claimed.
+- Current HEAD at this point-in-time snapshot: `475b3d89dda49e336021dbdff96542af284fc216`; 71 changed files and 318 commits.
+- This snapshot added an active-stream cancellation integration test in `services/api/internal/platform/kaspad/client_test.go`; it uses a bufconn server and asserts `context.Canceled`, stream disconnect, response-channel/cancel cleanup and server-side cancellation.
+- These run IDs are historical; the latest exact-head status is recorded in §68.
 - No independent review or inline review threads are present.
 
 **Disposition:** this closes an important test gap in the cancellation path at source level, but the implementation is still not CI-qualified or independently reviewed. The full-stack devnet workflow remains development E2E, not PQ monetary E2E or mainnet readiness.
@@ -1709,3 +1708,17 @@ Upstream commit `ecb9b1f5` corrects Qaspa's exact bug in `OpTxOutputAmount` and 
 
 - 162 of 369 commit rows now have explicit patch/scope review status (112 upstream, 50 Qaspa).
 - 207 commit rows remain unreviewed, including merge-parent topology and lower-priority docs/build/maintenance history.
+
+
+## 68. Latest PR #20 refresh: output-index diagnostics and current verification (2026-12-05)
+
+PR #20 has advanced beyond the §64 snapshot:
+
+- Current HEAD: `e5f8ea54ed847f064bc3376fa57770e11f41a0ae`.
+- 75 changed files and 322 commits; open, non-Draft and mergeable, based on Qaspa master `d32b0316`.
+- A source-level review found Qaspa's `OpTxOutputAmount` and `OpTxOutputSpk` report `tx.inputs().len()` when an output index is invalid. Upstream commit `ecb9b1f5` corrects this to `tx.outputs().len()`. PR #20 now carries the two-line fix and a regression test with three inputs and two outputs, covering both opcodes.
+- The branch also includes the request-context cancellation integration test, WASM sighash mapping correction, per-config mining test isolation and wasm-opt reference-types setting described above.
+- Exact-head workflows are all queued: Full-Stack E2E `47519983176`, Explorer `47519983245`, API `47519983174`, Services Python `47519983183`, root Tests `47519983263` (eight jobs). No PASS/FAIL is claimed.
+- No independent review or inline review threads are present.
+
+**Disposition:** the output-index change is a bounded diagnostic correctness fix, not a consensus rule change. It is implemented but unverified until root Tests pass. The broader PR remains unmerged and not production-qualified.
