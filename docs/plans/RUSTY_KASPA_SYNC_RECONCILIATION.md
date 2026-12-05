@@ -1630,7 +1630,7 @@ The live inventory at PR #18 HEAD `363f26984a48bad6991e4b77b8652ecfe186464f` has
 
 - **141/141 same-path overlaps** have non-empty source review status, disposition, evidence and review timestamp. No overlap row remains `NOT_REVIEWED`.
 - **9 one-sided high-risk source paths** are recorded in `non-overlap-source-review.tsv`; they are separate from the overlap count.
-- **174/369 commit rows** have explicit patch/scope review status (112 upstream and 62 Qaspa); **195 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
+- **176/369 commit rows** have explicit patch/scope review status (112 upstream and 64 Qaspa); **193 commit rows remain unreviewed**. Commit inventory and overlap coverage are different dimensions. The live TSV was recounted directly: 123 `REVIEWED_SOURCE_PATCH`, 51 `REVIEWED_SCOPE`, and 195 `NOT_REVIEWED` rows.
 - All 669 upstream and 2,475 Qaspa changed paths are inventoried for the pinned refs. This does not prove that every commit's semantic effect, merge parent or transitive consumer has been reviewed.
 - PR #18's latest exact-head root CI run `47520304546` has eight jobs queued; no PASS is claimed. PR #18 remains Draft with no independent review or inline threads.
 - PR #20's latest exact HEAD is `475b3d89dda49e336021dbdff96542af284fc216`; its five workflows are queued and no independent review is present.
@@ -1748,9 +1748,21 @@ Commit-history progress is now 158/369 reviewed (111 source/patch reviews and 47
 
 The previous section's count was stale relative to the committed machine-readable ledger. Recounting all 369 data rows in `commit-review-ledger.tsv` on PR #18 branch `docs/rusty-kaspa-full-sync-plan` gives:
 
-- 174 reviewed: 123 `REVIEWED_SOURCE_PATCH` and 51 `REVIEWED_SCOPE`.
-- 112 upstream reviewed (70 source/patch, 42 scope) and 62 Qaspa reviewed (53 source/patch, 9 scope).
-- 195 remain `NOT_REVIEWED` (60 upstream, 135 Qaspa).
+- 176 reviewed: 125 `REVIEWED_SOURCE_PATCH` and 51 `REVIEWED_SCOPE`.
+- 112 upstream reviewed (70 source/patch, 42 scope) and 64 Qaspa reviewed (55 source/patch, 9 scope).
+- 193 remain `NOT_REVIEWED` (60 upstream, 133 Qaspa).
 - 141/141 overlapping paths remain dispositioned; nine high-risk one-sided paths remain separately reviewed.
 
 This is a consistency correction, not a claim that the remaining commits have been semantically reviewed. The PR #20 source branch has advanced to `812ae49b5cc37c9048e86d78c947c6cbb46b7ac2`; its 13 exact-head checks were queued at refresh time. PR #18 is at `ae62394fe3017162bb5e9abf1655a8447164e7e0`; its 16 exact-head checks were queued. Neither queued state is PASS, and neither PR has an independent APPROVED review recorded at this refresh. Refresh both HEADs and check runs again before any merge decision.
+
+
+## 70. Additional Qaspa wallet/API history review and RPC error propagation (2026-12-05)
+
+Two previously unreviewed Qaspa commits were inspected at full patch level and dispositioned in `sync-inventory/commit-review-ledger.tsv`:
+
+- `99aabc225fc8ee3cda37df8e14c1d8b878632038` (delegation ID and store reload): the account's `delegation_id` is a local reference, not the authority itself. Missing or invalid local references are cleared; subsequent metadata resolution falls back through the master anchor and validates the stored record's anchor, account ID, public keys, active status and validity window. The `current_daa=0` case is treated as unknown rather than expired. The patch adds missing-record and repeated-storage-reload tests. Preserve this behavior only with the existing fail-closed spend checks; do not treat a local ID as proof of delegation authority.
+- `c3e0e4523074a850fa83ee0329ac3901e697005f` (stealth address handling): generic address-to-script and miner/RPC paths now reject Stealth addresses that require ephemeral output data; native and RPC regression tests cover the boundary. The historical commit also carried temporary log/cache artifacts, which are absent from the current PR #20 tree.
+
+The second review exposed a remaining API correctness issue in the current branch: address UTXO and balance RPC helpers converted UTXO-index read failures into successful empty results via `unwrap_or_default()`. This can report a zero balance when the index is unavailable or faulty. PR #20 now propagates these failures as RPC errors in commit `c120f2fdf54914d3002581b502ded68af9d49103`. This is a narrow error-semantics correction; it does not alter consensus or wallet policy and must pass the exact-head Rust/API checks before acceptance.
+
+Ledger recount after these reviews: **176/369 reviewed** (125 source/patch, 51 scope), with **193/369 still unreviewed** (60 upstream, 133 Qaspa). The 141/141 overlap-path dispositions remain unchanged. This is not completion of the 369-commit audit.
