@@ -1847,7 +1847,7 @@ The implementation remains classical secp256k1 ECDH/Schnorr and is **not post-qu
 
 ## 78. Exact ledger recount and current integration state (2026-12-05)
 
-The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **238/369 reviewed**: 170 source/patch reviews and 68 scope dispositions; **131/369 remain NOT_REVIEWED**. By source, upstream has 115 reviewed (71 source/patch, 44 scope) and 57 unreviewed; Qaspa has 123 reviewed (99 source/patch, 24 scope) and 74 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
+The machine-readable `commit-review-ledger.tsv` was recounted directly from its 369 data rows at PR #18 HEAD `861f3d7e55c311c2fc8f61f2e3a7e036a7f23e87`. The latest count is **245/369 reviewed**: 175 source/patch reviews and 70 scope dispositions; **124/369 remain NOT_REVIEWED**. By source, upstream has 115 reviewed (71 source/patch, 44 scope) and 57 unreviewed; Qaspa has 130 reviewed (104 source/patch, 26 scope) and 67 unreviewed. The older 217/369 figures in §§74–76 are historical snapshots, not the current ledger state. The separate overlap ledger remains 141/141 reviewed.
 
 Current PR #20 advanced to HEAD `3f6a7721836c567317109b460c3cf603650d4562` (82 changed files). A concrete Services API test inconsistency was found and corrected on that branch: `Config.Validate` uses `netip.ParsePrefix`, but its test had treated an IPv4 host string without a prefix length as valid. The test now explicitly expects that malformed CIDR to be rejected. Exact-HEAD workflows were triggered for this commit; at the time of this update all 13 check runs were queued/pending, so no PASS is claimed.
 
@@ -1856,3 +1856,18 @@ The current integration base is not yet aligned: PR #20, #18 and #19 still targe
 The remaining audit is not merely a row-count exercise. The 131 unreviewed rows currently consist of 57 upstream and 74 Qaspa entries, mostly merge ancestry and documentation, but each merge parent relationship and any non-documentation patch still needs a recorded disposition. PR #19 remains Draft/dirty and is a proposal plus legacy VM PoC, not a wallet/mempool/coinbase PQ payment implementation. Unresolved owner choices in its decision matrix must remain explicit; they must not be silently converted into consensus defaults.
 
 One additional durability boundary remains visible in the existing classical stealth wallet store: `save_to_storage` currently writes the encrypted snapshot directly with `fs::write`, while the new reload logic only protects in-memory state from read/decrypt failures. No atomic temp-file replacement or crash-safe write is shown in this method. Qualify this persistence path (including interruption during write and backup/restore) before claiming durable stealth-key recovery; this is distinct from the ML-DSA secret zeroization work and does not make classical stealth PQ-safe.
+
+
+## 79. Seven additional commit dispositions (2026-12-05)
+
+A further patch-level pass closed seven Qaspa ledger rows without broadening implementation scope:
+
+- `38e3de3f`: removing `.clone()` from `Option<StealthAddress>` is semantics-preserving because the type is `Copy`.
+- `c71aefab`: removing the tracked `.tmp` consensus-source snapshot is safe; the canonical consensus module remains in its workspace path, and `.tmp/` is now ignored.
+- `95828dfb`: timestamp `Option` combinators preserve the prior behavior of ignoring invalid timestamps; the node-port release guard still releases ports only after the node is removed from state.
+- `bfcd631d`: the local Clippy allow is a historical Rust 1.85 workaround. It is not a runtime change and should be removed only in a dedicated lint cleanup after the current Rust 1.88 toolchain is considered.
+- `fff94f46`: let-chain refactors preserve the original nested conditions and side effects, but require the later Rust 1.88 MSRV/toolchain baseline; they must not be described as Rust 1.85-compatible.
+- `ba914431`: removes only an unused logging-macro import.
+- `a1702cfc`: service restoration adds CI entry points and ignore rules; Pool/Faucet workflows are manual development checks, not payout/production qualification. Later PR #20 expands the API and Explorer E2E gates.
+
+The ledger now records **245/369 reviewed** (175 source/patch, 70 scope) and **124 NOT_REVIEWED** (57 upstream, 67 Qaspa); 141/141 overlap paths remain reviewed. These are source/patch dispositions, not a substitute for exact-HEAD CI. PR #20's current HEAD `3f6a7721` has queued/pending exact-HEAD checks, and the stale-base/PR #22 reconciliation described in §78 remains open.
