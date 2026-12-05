@@ -883,3 +883,6 @@ Revalidated the `RpcScriptVersionCursor` path highlighted by the sync reconcilia
 ### BIP32 extended-private-key equality correction
 
 Cross-checked the independent BIP32 finding from the sync reconciliation review against the current PR branch. `ExtendedPrivateKey::ct_eq` previously initialized both secret-key buffers with `self.to_bytes()`, so different private keys with identical metadata could compare equal. The second buffer now comes from `other.to_bytes()`, and both temporary buffers continue to be zeroized after the constant-time comparison. Added a regression test that checks equality for identical keys and inequality when only the private-key bytes differ while all extended-key attributes remain identical. CI is pending.
+### E2E miner cleanup container-name mismatch
+
+Rechecked cleanup against `DockerManager::create_miner`: the controller creates actual Docker container names as `qaspa_miner_{requested_name.replace('-', '_')}`. The earlier E2E cleanup filter `name=e2e-miner-` therefore matched no containers and leaked the three harness-created miners. Corrected the filter to `name=qaspa_miner_e2e_miner_`, while retaining both cluster and miner-role labels so unrelated miners remain untouched. Added a CI dry-run assertion for the exact controller-generated prefix.
