@@ -1,0 +1,50 @@
+name: Upstream Sync Package Trial
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crypto/hashes/**'
+      - '.github/workflows/upstream-sync-package-trial.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hashes-package:
+    name: kaspa-hashes package and build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Verify dependency graph is locked
+        run: cargo tree -i spin --locked
+
+      - name: Verify package file list
+        shell: pwsh
+        run: |
+          $files = cargo package --list -p kaspa-hashes --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo package --list failed" }
+          if (-not ($files -match 'src/asm/keccakf1600_x86-64-msvc.asm')) {
+            throw "MASM source is missing from the kaspa-hashes package archive"
+          }
+
+      - name: Build package archive
+        run: cargo package -p kaspa-hashes --no-verify --locked
+
+      - name: Compile and test hashes crate
+        run: cargo test -p kaspa-hashes --locked
