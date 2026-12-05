@@ -307,10 +307,10 @@ impl Address {
     pub fn new(prefix: Prefix, version: Version, payload: &[u8]) -> Self {
         // Stealth prefixes must only be used with Stealth addresses (and vice versa).
         // This prevents ambiguous / misleading address strings such as `qs:` with a legacy version byte.
-        debug_assert!(prefix.is_stealth() == (version == Version::Stealth), "invalid stealth prefix/version combination");
-        // В debug-сборках проверяем, что размер payload соответствует версии адреса.
+        assert!(prefix.is_stealth() == (version == Version::Stealth), "invalid stealth prefix/version combination");
+        // Keep payload invariants enforced in release builds as well.
         if version == Version::PubKeyMLDSA || !prefix.is_test() {
-            debug_assert_eq!(payload.len(), version.public_key_len());
+            assert_eq!(payload.len(), version.public_key_len());
         }
         Self { prefix, payload: PayloadVec::from_slice(payload), version }
     }
@@ -676,6 +676,18 @@ mod tests {
         assert_eq!(Err(AddressError::BadChecksum), address);
         // cspell:enable
     }
+    #[test]
+    #[should_panic(expected = "invalid stealth prefix/version combination")]
+    fn new_rejects_stealth_prefix_version_mismatch_in_all_builds() {
+        Address::new(Prefix::Mainnet, Version::Stealth, &[0u8; 64]);
+    }
+
+    #[test]
+    #[should_panic]
+    fn new_rejects_invalid_mldsa_payload_length_in_all_builds() {
+        Address::new(Prefix::Mainnet, Version::PubKeyMLDSA, &[0u8; 32]);
+    }
+
     #[test]
     fn borsh_decode_rejects_stealth_prefix_version_mismatch() {
         // Construct an invalid address instance (bypassing Address::new invariants) and ensure

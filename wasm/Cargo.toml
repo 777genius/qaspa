@@ -75,7 +75,7 @@ folder = "setup"
 # This optimization configuration requires "-Ctarget-cpu=mvp" Rustflag (only enable W3C MVP feature set)
 # This flag is automatically used either via (release optimized) build script at root
 #   or via .cargo/config.toml when executing the build from /wasm
-wasm-opt = ["-O","--enable-bulk-memory"]
+wasm-opt = ["-O","--enable-bulk-memory","--enable-reference-types"]
 
 [lints]
 workspace = true

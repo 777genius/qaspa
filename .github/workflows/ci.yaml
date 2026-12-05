@@ -2,14 +2,18 @@ name: Tests
 
 on:
   push:
+    branches: [master]
     paths-ignore:
       - 'services/**'
-      - 'docs/monorepo.md'
   pull_request:
+    branches: [master]
     paths-ignore:
       - 'services/**'
-      - 'docs/monorepo.md'
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -454,14 +458,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-musl-
 
-      - name: Cache OpenSSL for musl
+      - name: Cache verified OpenSSL for musl
         uses: actions/cache@v4
         with:
           path: |
-            ~/openssl-musl
-          key: ${{ runner.os }}-openssl-musl-3.2.1
-          restore-keys: |
-            ${{ runner.os }}-openssl-musl-
+            ~/openssl-musl-3.5.10
+          key: ${{ runner.os }}-openssl-musl-3.5.10-${{ hashFiles('musl-toolchain/build.sh') }}
       - name: Build RK with musl toolchain
         if: runner.os == 'Linux'
         run: |

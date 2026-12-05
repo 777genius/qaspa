@@ -2499,6 +2499,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1b229d73f5803b562cc26e4da0396c8610a4ee209f4fac8fa4f8d709166dc45"
 dependencies = [
  "typenum",
+ "zeroize",
 ]
 
 [[package]]
@@ -5178,6 +5179,7 @@ dependencies = [
  "rand_core 0.10.0",
  "sha3 0.11.0-rc.7",
  "signature 3.0.0-rc.10",
+ "zeroize",
 ]
 
 [[package]]
@@ -5194,6 +5196,7 @@ checksum = "42f053ae0c0c619f9d9e145edd3a06785e21d340a28967f4ebbdf60df88ee548"
 dependencies = [
  "hybrid-array",
  "num-traits",
+ "zeroize",
 ]
 
 [[package]]

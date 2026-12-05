@@ -7,9 +7,25 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::io::AsyncReadExt;
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch, Semaphore};
 use tracing::{debug, error, info, warn};
+
+const MAX_STRATUM_LINE_BYTES: usize = 64 * 1024;
+const MAX_ACTIVE_STRATUM_CONNECTIONS: usize = 4096;
+static ACTIVE_STRATUM_CONNECTION_SLOTS: std::sync::OnceLock<Arc<Semaphore>> = std::sync::OnceLock::new();
+
+fn active_stratum_connection_slots() -> Arc<Semaphore> {
+    ACTIVE_STRATUM_CONNECTION_SLOTS
+        .get_or_init(|| Arc::new(Semaphore::new(MAX_ACTIVE_STRATUM_CONNECTIONS)))
+        .clone()
+}
+
+/// Return true when any complete or partial Stratum line exceeds the byte limit.
+/// Splitting on newlines keeps batches of many small messages valid while
+/// bounding a peer that streams an unterminated JSON-RPC frame.
+fn has_oversized_stratum_line(buffer: &str) -> bool {
+    buffer.split('\n').any(|line| line.len() > MAX_STRATUM_LINE_BYTES)
+}
 
 /// Event handler function type
 pub type EventHandler = Arc<
@@ -92,6 +108,8 @@ impl StratumListener {
         let disconnect_tx_clone = disconnect_tx.clone();
         let on_disconnect = Arc::clone(&self.config.on_disconnect);
         let stats = self.stats.clone();
+        // One process-wide limit bounds concurrent sockets across multi-instance listeners.
+        let connection_slots = active_stratum_connection_slots();
 
         let mut disconnect_shutdown_rx = shutdown_rx.clone();
         tokio::spawn(async move {
@@ -137,6 +155,17 @@ impl StratumListener {
                     result = listener.accept() => {
                         match result {
                             Ok((stream, addr)) => {
+                            let connection_permit = match Arc::clone(&connection_slots).try_acquire_owned() {
+                                Ok(permit) => permit,
+                                Err(_) => {
+                                    warn!(
+                                        "[SECURITY] Rejecting Stratum connection: process limit of {} active clients reached",
+                                        MAX_ACTIVE_STRATUM_CONNECTIONS
+                                    );
+                                    drop(stream);
+                                    continue;
+                                }
+                            };
                             let remote_addr = addr.ip().to_string();
                             let remote_port = addr.port();
 
@@ -174,6 +203,7 @@ impl StratumListener {
                             let ctx_clone = ctx.clone();
                             let handler_map = self.config.handler_map.clone();
                             tokio::spawn(async move {
+                                let _connection_permit = connection_permit;
                                 debug!("[CONNECTION] Client listener task started for {}:{}", ctx_clone.remote_addr, ctx_clone.remote_port);
                                 Self::spawn_client_listener(ctx_clone, &handler_map).await;
                                 debug!("[CONNECTION] Client listener task ended");
@@ -196,6 +226,17 @@ impl StratumListener {
             } else {
                 match listener.accept().await {
                     Ok((stream, addr)) => {
+                        let connection_permit = match Arc::clone(&connection_slots).try_acquire_owned() {
+                            Ok(permit) => permit,
+                            Err(_) => {
+                                warn!(
+                                    "[SECURITY] Rejecting Stratum connection: process limit of {} active clients reached",
+                                    MAX_ACTIVE_STRATUM_CONNECTIONS
+                                );
+                                drop(stream);
+                                continue;
+                            }
+                        };
                         let remote_addr = addr.ip().to_string();
                         let remote_port = addr.port();
 
@@ -223,6 +264,7 @@ impl StratumListener {
                         let ctx_clone = ctx.clone();
                         let handler_map = self.config.handler_map.clone();
                         tokio::spawn(async move {
+                            let _connection_permit = connection_permit;
                             debug!(
                                 "[CONNECTION] Client listener task started for {}:{}",
                                 ctx_clone.remote_addr, ctx_clone.remote_port
@@ -468,6 +510,17 @@ impl StratumListener {
                     }
 
                     line_buffer.push_str(&String::from_utf8_lossy(&data));
+
+                    // Bound both complete and unterminated frames before parsing or logging.
+                    // The socket read is only 1 KiB, so temporary overshoot is bounded too.
+                    if has_oversized_stratum_line(&line_buffer) {
+                        warn!(
+                            "[SECURITY] Stratum line from {}:{} exceeded {} bytes; disconnecting",
+                            ctx.remote_addr, ctx.remote_port, MAX_STRATUM_LINE_BYTES
+                        );
+                        ctx.disconnect();
+                        break;
+                    }
 
                     // Process complete lines
                     while let Some(newline_pos) = line_buffer.find('\n') {
@@ -897,5 +950,44 @@ impl StratumListener {
         } else {
             Ok(())
         }
+    }
+}
+
+
+#[cfg(test)]
+mod line_buffer_tests {
+    use super::*;
+
+    #[test]
+    fn active_connection_slots_are_bounded_and_released() {
+        let slots = Arc::new(Semaphore::new(1));
+        let permit = Arc::clone(&slots).try_acquire_owned().unwrap();
+        assert!(Arc::clone(&slots).try_acquire_owned().is_err());
+        drop(permit);
+        assert!(Arc::clone(&slots).try_acquire_owned().is_ok());
+    }
+
+    #[test]
+    fn accepts_maximum_complete_line() {
+        let line = format!("{}\n", "x".repeat(MAX_STRATUM_LINE_BYTES));
+        assert!(!has_oversized_stratum_line(&line));
+    }
+
+    #[test]
+    fn rejects_oversized_complete_line() {
+        let line = format!("{}\n", "x".repeat(MAX_STRATUM_LINE_BYTES + 1));
+        assert!(has_oversized_stratum_line(&line));
+    }
+
+    #[test]
+    fn rejects_oversized_unterminated_line() {
+        let line = "x".repeat(MAX_STRATUM_LINE_BYTES + 1);
+        assert!(has_oversized_stratum_line(&line));
+    }
+
+    #[test]
+    fn accepts_multiple_short_lines_in_one_buffer() {
+        let batch = format!("{}\n{}\n{}", "a".repeat(32), "b".repeat(64), "c".repeat(128));
+        assert!(!has_oversized_stratum_line(&batch));
     }
 }

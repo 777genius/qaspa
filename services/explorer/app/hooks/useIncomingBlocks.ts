@@ -1,14 +1,9 @@
-import { useSocketRoom } from "./useSocketRoom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { BlockOutput } from "../utils/block";
+import { useSocketRoom } from "./useSocketRoom";
 
-// WebSocket sends outputs as [address, amount] tuples
-export type BlockOutputTuple = [string, string];
-
-export interface BlockOutput {
-  address: string | null;
-  amount: number | string;
-  isStealth?: boolean;
-}
+export { getOutputAmount } from "../utils/block";
+export type { BlockOutput } from "../utils/block";
 
 export interface Block {
   block_hash: string;
@@ -23,14 +18,9 @@ export interface Block {
   totalAmount?: number;
   txs: {
     txId: string;
-    outputs: BlockOutputTuple[];
+    outputs: BlockOutput[];
   }[];
 }
-
-// Helper to get amount from output tuple
-export const getOutputAmount = (output: BlockOutputTuple): number => {
-  return Number(output[1]) || 0;
-};
 
 export const useIncomingBlocks = () => {
   const [blocks, setBlocks] = useState<Block[]>([]);

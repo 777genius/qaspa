@@ -4,13 +4,13 @@ use borsh::{BorshDeserialize, BorshSerialize};
 use hkdf::Hkdf;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use sha3::Sha3_512;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 pub const MASTER_SEED_LEN: usize = 48;
 const MASTER_KDF_INFO: &[u8] = b"kaspa.mldsa.master";
 
 /// Deterministic ML-DSA master seed (48 bytes).
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "borsh", derive(BorshSerialize, BorshDeserialize))]
 #[serde(transparent)]
 pub struct MasterSeed {
@@ -40,6 +40,9 @@ impl MasterSeed {
     }
 
     /// Consumes the seed and returns the inner bytes.
+    ///
+    /// The returned array is raw secret material; the caller must zeroize it
+    /// after use (or immediately wrap it in a zeroizing owner).
     pub fn into_bytes(mut self) -> [u8; MASTER_SEED_LEN] {
         let mut out = [0u8; MASTER_SEED_LEN];
         out.copy_from_slice(&self.bytes);
@@ -68,13 +71,13 @@ pub fn derive_keypair_from_seed(seed: &[u8], level: MlDsaLevel) -> Result<MlDsaK
     if seed.iter().all(|b| *b == 0) {
         return Err(MlDsaError::MasterDerivationFailed("master seed must not be all zeros".to_string()));
     }
-    let mut derived = [0u8; 32];
+    // Guard the derived keygen seed so partial HKDF output is wiped on error
+    // and the temporary secret is wiped even if key generation unwinds.
+    let mut derived = Zeroizing::new([0u8; 32]);
     Hkdf::<Sha3_512>::new(None, seed)
-        .expand(MASTER_KDF_INFO, &mut derived)
+        .expand(MASTER_KDF_INFO, &mut *derived)
         .map_err(|err| MlDsaError::MasterDerivationFailed(format!("HKDF expand failed: {err:?}")))?;
-    let keypair = keypair_from_seed_bytes(&derived, level);
-    derived.zeroize();
-    Ok(keypair)
+    Ok(keypair_from_seed_bytes(&*derived, level))
 }
 
 /// Convenience wrapper accepting [`MasterSeed`].
@@ -84,8 +87,6 @@ pub fn derive_keypair_from_master_seed(master_seed: &MasterSeed, level: MlDsaLev
 
 mod serde_seed {
     use super::*;
-    use std::borrow::Cow;
-
     pub fn serialize<S>(bytes: &[u8; MASTER_SEED_LEN], serializer: S) -> std::result::Result<S::Ok, S::Error>
     where
         S: Serializer,
@@ -97,12 +98,13 @@ mod serde_seed {
     where
         D: Deserializer<'de>,
     {
-        let data: Cow<'de, [u8]> = Deserialize::deserialize(deserializer)?;
+        // Keep the owned deserialization buffer under a zeroizing guard.
+        let data = Zeroizing::new(Vec::<u8>::deserialize(deserializer)?);
         if data.len() != MASTER_SEED_LEN {
             return Err(de::Error::invalid_length(data.len(), &format!("expected {MASTER_SEED_LEN} bytes").as_str()));
         }
         let mut out = [0u8; MASTER_SEED_LEN];
-        out.copy_from_slice(&data);
+        out.copy_from_slice(data.as_slice());
         Ok(out)
     }
 }

@@ -1,12 +1,15 @@
 package config
 
 import (
+	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
 )
 
 type Config struct {
+	NetworkName string
 	Database  DatabaseConfig
 	Server    ServerConfig
 	WebSocket WebSocketConfig
@@ -32,8 +35,9 @@ type DatabaseConfig struct {
 }
 
 type ServerConfig struct {
-	Host string
-	Port int
+	Host              string
+	Port              int
+	TrustedProxyCIDRs []string
 }
 
 type CORSConfig struct {
@@ -50,15 +54,26 @@ type FeaturesConfig struct {
 	EnableStealth bool
 }
 
+func (c *Config) Validate() error {
+	for i, cidr := range c.Server.TrustedProxyCIDRs {
+		if _, err := netip.ParsePrefix(cidr); err != nil {
+			return fmt.Errorf("invalid TRUSTED_PROXY_CIDRS entry %d (%q): %w", i+1, cidr, err)
+		}
+	}
+	return nil
+}
+
 func Load() *Config {
 	return &Config{
+		NetworkName: getEnv("NETWORK_NAME", "qaspa-mainnet"),
 		Database: DatabaseConfig{
 			// DATABASE_URL must be set in environment - no default credentials
 			URL: getEnv("DATABASE_URL", ""),
 		},
 		Server: ServerConfig{
-			Host: getEnv("HOST", "0.0.0.0"),
-			Port: getEnvInt("PORT", 8080),
+			Host:              getEnv("HOST", "0.0.0.0"),
+			Port:              getEnvInt("PORT", 8080),
+			TrustedProxyCIDRs: getEnvSlice("TRUSTED_PROXY_CIDRS", nil),
 		},
 		WebSocket: WebSocketConfig{
 			Enabled: getEnvBool("WEBSOCKET_ENABLED", true),

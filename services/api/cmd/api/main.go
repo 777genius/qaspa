@@ -72,6 +72,12 @@ func main() {
 	// Load configuration
 	cfg := config.Load()
 
+	// Validate configuration before constructing middleware. Chi panics when a trusted
+	// proxy CIDR is malformed; fail with an actionable startup error instead.
+	if err := cfg.Validate(); err != nil {
+		log.Fatalf("invalid configuration: %v", err)
+	}
+
 	// Validate required configuration
 	if cfg.Database.URL == "" {
 		log.Fatal("DATABASE_URL environment variable is required")
@@ -111,12 +117,15 @@ func main() {
 			// Don't fatal - continue without kaspad
 		} else {
 			defer kaspadClient.Close()
-			logger.Info("Connected to kaspad", zap.String("address", cfg.Kaspad.RPCAddress))
+			logger.Info("Kaspad client initialized; transport readiness is monitored", zap.String("address", cfg.Kaspad.RPCAddress))
 		}
 	}
 
 	// Create HTTP server
-	server := httpserver.NewServer(cfg, logger)
+	server, err := httpserver.NewServer(cfg, logger)
+	if err != nil {
+		logger.Fatal("Invalid HTTP server configuration", zap.Error(err))
+	}
 
 	// Create WebSocket server (if enabled)
 	var wsServer *websocket.Server
@@ -179,23 +188,19 @@ func registerRoutes(server *httpserver.Server, database *db.PostgresDB, cfg *con
 	})
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
+		databaseErr := database.Health(r.Context())
+		nodeConnected := kaspadClient != nil && kaspadClient.IsConnected()
+		status, dbStatus, nodeStatus, statusCode := serviceReadiness(databaseErr, cfg.Kaspad.Enabled, nodeConnected)
 
-		status := "healthy"
-		dbStatus := "connected"
-
-		if err := database.Health(ctx); err != nil {
-			status = "unhealthy"
-			dbStatus = "disconnected"
-		}
-
-		httpserver.JSON(w, http.StatusOK, map[string]interface{}{
+		httpserver.JSON(w, statusCode, map[string]interface{}{
 			"status":   status,
 			"database": dbStatus,
+			"node":     nodeStatus,
 			"version":  "1.0.0",
 			"features": map[string]bool{
 				"stealth":   cfg.Features.EnableStealth,
 				"websocket": cfg.WebSocket.Enabled,
+				"kaspad":    cfg.Kaspad.Enabled,
 			},
 		})
 	})
@@ -258,7 +263,7 @@ func registerRoutes(server *httpserver.Server, database *db.PostgresDB, cfg *con
 	// Wire up Mempool feature (if kaspad is connected)
 	// Create fee estimator first as it's also used by Info feature
 	var getFeeEstimateUC *mempoolApp.GetFeeEstimateUseCase
-	if kaspadClient != nil && kaspadClient.IsConnected() {
+	if kaspadClient != nil {
 		mempoolRepository := mempoolKaspad.NewRepository(kaspadClient, logger.Named("mempool-repo"))
 		getMempoolUC := mempoolApp.NewGetMempoolUseCase(mempoolRepository)
 		getFeeEstimateUC = mempoolApp.NewGetFeeEstimateUseCase(mempoolRepository)
@@ -269,7 +274,7 @@ func registerRoutes(server *httpserver.Server, database *db.PostgresDB, cfg *con
 
 	// Wire up Info feature
 	// Pass fee estimator for real mempool-based fee estimation (nil if kaspad not connected)
-	infoRepository := infoRepo.NewRepository(queries)
+	infoRepository := infoRepo.NewRepository(queries, cfg.NetworkName)
 	getBlockDAGUC := infoApp.NewGetBlockDAGUseCase(infoRepository)
 	getCoinSupplyUC := infoApp.NewGetCoinSupplyUseCase(infoRepository)
 	getNetworkUC := infoApp.NewGetNetworkUseCase(infoRepository)
@@ -282,7 +287,7 @@ func registerRoutes(server *httpserver.Server, database *db.PostgresDB, cfg *con
 
 	// Create hash rate use case with kaspad adapter (nil if not connected)
 	var getHashRateUC *infoApp.GetHashRateUseCase
-	if kaspadClient != nil && kaspadClient.IsConnected() {
+	if kaspadClient != nil {
 		hashRateRepo := infoKaspad.NewRepository(kaspadClient, logger.Named("hashrate-repo"))
 		getHashRateUC = infoApp.NewGetHashRateUseCase(hashRateRepo, infoRepository)
 	}

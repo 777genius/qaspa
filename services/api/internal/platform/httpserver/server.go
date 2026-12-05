@@ -22,12 +22,23 @@ type Server struct {
 	rateLimiter *RateLimiter
 }
 
-func NewServer(cfg *config.Config, logger *zap.Logger) *Server {
+func NewServer(cfg *config.Config, logger *zap.Logger) (*Server, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid HTTP server configuration: %w", err)
+	}
+
 	r := chi.NewRouter()
 
 	// Global middleware
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	// Resolve client IP from the socket peer by default. Only trust X-Forwarded-For
+	// when explicit proxy CIDRs are configured; Chi walks the chain from the
+	// socket peer and skips only those trusted proxy ranges.
+	if len(cfg.Server.TrustedProxyCIDRs) > 0 {
+		r.Use(middleware.ClientIPFromXFF(cfg.Server.TrustedProxyCIDRs...))
+	} else {
+		r.Use(middleware.ClientIPFromRemoteAddr)
+	}
 	r.Use(middleware.Recoverer)
 	r.Use(RequestLogger(logger))
 	r.Use(SecurityHeaders)
@@ -64,7 +75,7 @@ func NewServer(cfg *config.Config, logger *zap.Logger) *Server {
 		logger:      logger,
 		config:      cfg,
 		rateLimiter: rateLimiter,
-	}
+	}, nil
 }
 
 func (s *Server) Router() *chi.Mux {

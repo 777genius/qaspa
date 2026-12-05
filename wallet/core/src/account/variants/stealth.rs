@@ -642,7 +642,10 @@ impl StealthAccount {
             && let Some(wallet_folder) = descriptor.data_root()
             && let Ok(network_id) = self.wallet().network_id()
         {
-            let _ = self.ephemeral_keys.load_from_storage(&wallet_folder, network_id, wallet_secret).await;
+            if let Err(err) = self.ephemeral_keys.load_from_storage(&wallet_folder, network_id, wallet_secret).await {
+                // Keep the in-memory snapshot intact when storage is temporarily unreadable.
+                log_warn!("Failed to load persisted ephemeral keys for account {}: {}", self.id().to_hex(), err);
+            }
         }
         self.rebuild_orphan_overlay_from_store();
 

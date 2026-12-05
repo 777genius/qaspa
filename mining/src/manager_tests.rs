@@ -42,15 +42,14 @@ mod tests {
     const TARGET_TIME_PER_BLOCK: u64 = 1_000;
     const MAX_BLOCK_MASS: u64 = 500_000;
 
-    fn disable_stealth_policy() {
-        unsafe {
-            std::env::set_var("KASPA_DISABLE_STEALTH_POLICY", "1");
-        }
-    }
-
     fn new_manager(counters: Arc<MiningCounters>) -> MiningManager {
-        disable_stealth_policy();
-        MiningManager::new(TARGET_TIME_PER_BLOCK, false, MAX_BLOCK_MASS, None, counters)
+        // Keep these tests independent of process-global environment state.
+        // The production config reads KASPA_DISABLE_STEALTH_POLICY, but tests
+        // should opt into the legacy input/output policy on their own config.
+        let mut config = Config::build_default(TARGET_TIME_PER_BLOCK, false, MAX_BLOCK_MASS);
+        config.stealth_only_inputs = false;
+        config.stealth_only_outputs = false;
+        MiningManager::with_config(config, None, counters)
     }
 
     // test_validate_and_insert_transaction verifies that valid transactions were successfully inserted into the mempool.

@@ -3,6 +3,9 @@ package testutil
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"runtime"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +22,7 @@ type TestDB struct {
 	Container testcontainers.Container
 	Pool      *pgxpool.Pool
 	DSN       string
+	closeOnce sync.Once
 }
 
 // NewTestDB creates a new test database using testcontainers
@@ -36,35 +40,37 @@ func NewTestDB(t *testing.T) *TestDB {
 		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
 				WithOccurrence(2).
-				WithStartupTimeout(30*time.Second),
+				WithStartupTimeout(60*time.Second),
 		),
 	)
 	if err != nil {
 		t.Fatalf("Failed to start postgres container: %v", err)
 	}
 
+	testDB := &TestDB{Container: container}
+	// Register cleanup immediately so setup failures cannot leak containers.
+	t.Cleanup(func() { testDB.Close(t) })
+
 	// Get connection string
 	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
 		t.Fatalf("Failed to get connection string: %v", err)
 	}
+	testDB.DSN = dsn
 
 	// Connect
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatalf("Failed to connect to test database: %v", err)
 	}
+	testDB.Pool = pool
 
 	// Run migrations
 	if err := runMigrations(ctx, dsn); err != nil {
 		t.Fatalf("Failed to run migrations: %v", err)
 	}
 
-	return &TestDB{
-		Container: container,
-		Pool:      pool,
-		DSN:       dsn,
-	}
+	return testDB
 }
 
 // runMigrations runs database migrations using goose
@@ -75,29 +81,30 @@ func runMigrations(ctx context.Context, dsn string) error {
 	}
 	defer db.Close()
 
-	migrationPaths := []string{
-		"../../db/migrations",
-		"../../../db/migrations",
-		"../../../../db/migrations",
-		"../../../../../db/migrations",
+	_, sourceFile, _, ok := runtime.Caller(0)
+	if !ok {
+		return fmt.Errorf("failed to resolve testutil source path")
 	}
-
-	for _, path := range migrationPaths {
-		if err := goose.Up(db, path); err == nil {
-			return nil
-		}
+	migrationDir := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "../../db/migrations"))
+	if err := goose.Up(db, migrationDir); err != nil {
+		return fmt.Errorf("failed to apply migrations from %s: %w", migrationDir, err)
 	}
-
-	return fmt.Errorf("failed to run migrations: no valid migration path found")
+	return nil
 }
 
 // Close closes the test database and terminates the container
 func (db *TestDB) Close(t *testing.T) {
 	t.Helper()
-	db.Pool.Close()
-	if err := db.Container.Terminate(context.Background()); err != nil {
-		t.Logf("Failed to terminate container: %v", err)
-	}
+	db.closeOnce.Do(func() {
+		if db.Pool != nil {
+			db.Pool.Close()
+		}
+		if db.Container != nil {
+			if err := db.Container.Terminate(context.Background()); err != nil {
+				t.Logf("Failed to terminate container: %v", err)
+			}
+		}
+	})
 }
 
 // Truncate truncates specified tables

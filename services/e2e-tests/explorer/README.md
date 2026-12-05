@@ -1,7 +1,6 @@
 # Qaspa Explorer E2E Tests
 
-End-to-end тесты для Qaspa Explorer. Тесты проверяют полный цикл работы:
-майнинг блоков → индексация db-filler → доступ через REST API.
+End-to-end тесты для Qaspa Explorer. Тесты проверяют реальный прогресс майнинга, индексацию и чтение блоков/транзакций через REST API. Harness не создаёт synthetic fixture-транзакции: `make testnet-up` ждёт healthy seed/peer/controller, создаёт три miner agents и проверяет, что их контейнеры запущены; pytest требует новые блоки и рост DAA, а не только старые записи в БД.
 
 ## Требования
 
@@ -25,7 +24,10 @@ explorer/
     ├── test_api_endpoints.py     # Тесты API endpoints
     ├── test_blocks_indexing.py   # Тесты индексации блоков
     ├── test_transactions.py      # Тесты транзакций
-    └── test_data_consistency.py  # Тесты консистентности данных
+    ├── test_data_consistency.py  # Сверка live node / indexer / API
+    └── test_live_devnet.py       # Реальные miners и coinbase
+
+services/explorer/tests/e2e/home.spec.ts содержит Playwright-проверки: Socket.IO new-block, block → transaction → address и homepage smoke.
 ```
 
 ## Быстрый старт
@@ -34,8 +36,14 @@ explorer/
 # Установить Python зависимости
 make install
 
-# Запустить полный цикл тестов (up -> test -> down)
+# Поднять devnet, controller и 3 miner agents (создают живые блоки)
+make testnet-up
+
+# Запустить indexer + REST API и выполнить тесты на живых индексированных данных
 make test
+
+# После тестов остановить devnet (опционально, если он больше не нужен)
+make testnet-down
 ```
 
 ## Команды
@@ -43,16 +51,21 @@ make test
 | Команда | Описание |
 |---------|----------|
 | `make install` | Установить Python зависимости |
-| `make up` | Запустить testnet + db-filler + rest-api |
+| `make up` | Запустить db-filler + rest-api поверх уже работающего testnet; fixture-данные не создаются |
 | `make down` | Остановить все сервисы |
-| `make test` | Полный цикл: up → test → down |
+| `make test` | Полный цикл: up → test → down (использует живые индексированные devnet-данные) |
 | `make test-only` | Только тесты (окружение уже запущено) |
 | `make logs` | Показать логи всех сервисов |
 | `make logs-filler` | Логи db-filler |
 | `make logs-api` | Логи rest-api |
+| `make logs-socket` | Логи Socket.IO live feed |
 | `make clean` | Полная очистка всех данных |
 | `make status` | Статус сервисов |
 | `make health` | Проверка здоровья сервисов |
+
+## CI
+
+Изменения в этом harness, Explorer frontend, REST API, indexer, socket, testnet, consensus/mining и txscript запускают отдельный GitHub Actions workflow `Services Explorer Full-Stack E2E`. Он собирает miner-agent, поднимает devnet/controller и три miner agents, запускает db-filler, REST API и отдельный Socket.IO server, выполняет pytest, затем Playwright Chromium против живого API и socket feed и очищает контейнеры. Controller остаётся на host port `8081`; Socket.IO проброшен на `8082`, чтобы не было конфликта портов. Pytest сравнивает live node DAG/sink с индексированным PostgreSQL/API, требует свежий блок и рост DAA, а также проверяет DAA/Blue Score по данным ноды. Playwright проверяет реальное событие `new-block`, переход block → coinbase transaction → payout address и balance/UTXO UI. Workflow имеет увеличенный timeout, поскольку собирает Rust node, miner и socket images с нуля. PQ invoice/spend, stealth spend и multi-node reorg E2E пока не квалифицированы.
 
 ## Архитектура
 
@@ -65,9 +78,9 @@ make test
 │                          │                                   │
 │     ┌────────────────────┼────────────────────┐             │
 │     ▼                    ▼                    ▼             │
-│  REST API            DB (direct)        Testnet             │
-│  :8080               :5434              Controller          │
-│                                          :8081              │
+│  REST API            DB (direct)        Testnet Controller  │
+│  :8080               :5434              :8081               │
+│  Socket.IO live feed :8082                                  │
 └──────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────┐
@@ -123,8 +136,8 @@ make test
 - `test_transaction_search_returns_matching` - поиск работает
 
 ### test_data_consistency.py
-Тесты консистентности данных:
-- `test_block_count_matches_db` - количество блоков API == DB
+Тесты независимой консистентности live node → indexer → PostgreSQL → REST API:
+- `test_block_count_matches_db` - live node count/sink согласованы с DB/API
 - `test_transactions_linked_to_blocks` - транзакции привязаны к блокам
 - `test_no_duplicate_blocks` - нет дубликатов блоков
 - `test_no_duplicate_transactions` - нет дубликатов транзакций

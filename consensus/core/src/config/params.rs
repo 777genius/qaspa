@@ -528,9 +528,8 @@ impl From<NetworkId> for Params {
         match value.network_type {
             NetworkType::Mainnet => MAINNET_PARAMS,
             NetworkType::Testnet => match value.suffix {
-                Some(10) => TESTNET_PARAMS,
-                // Default testnet params are defined for testnet-10; other suffixes are treated as testnet-10.
-                Some(_) | None => TESTNET_PARAMS,
+                Some(10) | None => TESTNET_PARAMS,
+                Some(suffix) => panic!("Unsupported Qaspa testnet suffix {suffix}; only testnet-10 parameters are configured"),
             },
             NetworkType::Devnet => DEVNET_PARAMS,
             NetworkType::Simnet => SIMNET_PARAMS,
@@ -763,6 +762,19 @@ pub const DEVNET_PARAMS: Params = Params {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn testnet_without_suffix_defaults_only_to_testnet_10() {
+        assert_eq!(Params::from(NetworkId::new(NetworkType::Testnet)).net, TESTNET_PARAMS.net);
+        assert_eq!(Params::from(NetworkId::with_suffix(NetworkType::Testnet, 10)).net, TESTNET_PARAMS.net);
+    }
+
+    #[test]
+    #[should_panic(expected = "Unsupported Qaspa testnet suffix 12")]
+    fn unsupported_testnet_suffix_does_not_silently_use_testnet_10() {
+        let _ = Params::from(NetworkId::with_suffix(NetworkType::Testnet, 12));
+    }
 
     #[test]
     fn mldsa_master_activation_evaluation() {

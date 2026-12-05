@@ -12,12 +12,13 @@ import (
 
 // Repository implements InfoRepository using sqlc.
 type Repository struct {
-	q *sqlcdb.Queries
+	q           *sqlcdb.Queries
+	networkName string
 }
 
 // NewRepository creates a new info repository.
-func NewRepository(q *sqlcdb.Queries) *Repository {
-	return &Repository{q: q}
+func NewRepository(q *sqlcdb.Queries, networkName string) *Repository {
+	return &Repository{q: q, networkName: networkName}
 }
 
 var _ app.InfoRepository = (*Repository)(nil)
@@ -25,7 +26,7 @@ var _ app.InfoRepository = (*Repository)(nil)
 // GetBlockDAGInfo retrieves block DAG information.
 func (r *Repository) GetBlockDAGInfo(ctx context.Context) (*domain.BlockDAGInfo, error) {
 	info := &domain.BlockDAGInfo{
-		NetworkName: "qaspa-mainnet",
+		NetworkName: r.networkName,
 		TipHashes:   []string{}, // Initialize to empty slice
 	}
 
@@ -79,10 +80,14 @@ func (r *Repository) GetCoinSupply(ctx context.Context) (*domain.CoinSupply, err
 // GetNetworkInfo retrieves network information.
 func (r *Repository) GetNetworkInfo(ctx context.Context) (*domain.NetworkInfo, error) {
 	info := &domain.NetworkInfo{
-		NetworkName:   "qaspa-mainnet",
+		NetworkName: r.networkName,
 		ServerVersion: "1.0.0",
-		IsUtxoIndexed: true,
-		IsSynced:      true,
+		// This adapter only reads PostgreSQL. It cannot prove node sync or
+		// whether the node's UTXO index is enabled, so report both as unknown
+		// rather than returning hard-coded success.
+		IsUtxoIndexed: false,
+		IsSynced:      false,
+		NodeStatusKnown: false,
 	}
 
 	// Get latest DAA score

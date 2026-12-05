@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 	"golang.org/x/time/rate"
 )
@@ -18,30 +18,25 @@ func RequestLogger(logger *zap.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 
-			// Wrap response writer to capture status code
-			wrapped := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
-
+			// Use Chi's wrapper so logging preserves optional interfaces such as
+			// http.Hijacker and http.Flusher required by WebSocket/streaming handlers.
+			wrapped := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(wrapped, r)
+
+			status := wrapped.Status()
+			if status == 0 {
+				status = http.StatusOK
+			}
 
 			logger.Info("HTTP request",
 				zap.String("method", r.Method),
 				zap.String("path", r.URL.Path),
-				zap.Int("status", wrapped.statusCode),
+				zap.Int("status", status),
 				zap.Duration("duration", time.Since(start)),
 				zap.String("remote_ip", getIP(r)),
 			)
 		})
 	}
-}
-
-type responseWriter struct {
-	http.ResponseWriter
-	statusCode int
-}
-
-func (rw *responseWriter) WriteHeader(code int) {
-	rw.statusCode = code
-	rw.ResponseWriter.WriteHeader(code)
 }
 
 // SecurityHeaders adds security headers to responses
@@ -64,7 +59,9 @@ type RateLimiter struct {
 	r        rate.Limit
 	b        int
 	stopCh   chan struct{}
-	maxSize  int
+	stopOnce sync.Once
+	maxSize         int
+	overflowLimiter *rate.Limiter
 }
 
 type visitor struct {
@@ -80,7 +77,8 @@ func NewRateLimiter(rps int, burst int) *RateLimiter {
 		r:        rate.Limit(rps),
 		b:        burst,
 		stopCh:   make(chan struct{}),
-		maxSize:  defaultMaxVisitors,
+		maxSize:         defaultMaxVisitors,
+		overflowLimiter: rate.NewLimiter(rate.Limit(rps), burst),
 	}
 
 	// Start cleanup goroutine
@@ -91,7 +89,7 @@ func NewRateLimiter(rps int, burst int) *RateLimiter {
 
 // Stop stops the cleanup goroutine
 func (rl *RateLimiter) Stop() {
-	close(rl.stopCh)
+	rl.stopOnce.Do(func() { close(rl.stopCh) })
 }
 
 func (rl *RateLimiter) getVisitor(ip string) *rate.Limiter {
@@ -100,14 +98,11 @@ func (rl *RateLimiter) getVisitor(ip string) *rate.Limiter {
 
 	v, exists := rl.visitors[ip]
 	if !exists {
-		// Check if we've reached max size to prevent unbounded growth
+		// Never evict an active visitor's limiter: an attacker able to churn
+		// source IPs could otherwise evict a victim and reset its rate budget.
+		// Unknown IPs share a bounded overflow limiter until entries expire.
 		if len(rl.visitors) >= rl.maxSize {
-			// Evict batch of oldest entries (10% of max) to prevent frequent eviction
-			evictCount := rl.maxSize / 10
-			if evictCount < 1 {
-				evictCount = 1
-			}
-			rl.evictOldest(evictCount)
+			return rl.overflowLimiter
 		}
 		limiter := rate.NewLimiter(rl.r, rl.b)
 		rl.visitors[ip] = &visitor{limiter, time.Now()}
@@ -117,29 +112,6 @@ func (rl *RateLimiter) getVisitor(ip string) *rate.Limiter {
 	// Update lastSeen directly in the map to avoid updating a copy
 	rl.visitors[ip].lastSeen = time.Now()
 	return v.limiter
-}
-
-// evictOldest removes the n oldest visitors. Caller must hold the write lock.
-func (rl *RateLimiter) evictOldest(n int) {
-	type ipTime struct {
-		ip   string
-		time time.Time
-	}
-	candidates := make([]ipTime, 0, len(rl.visitors))
-	for ip, vis := range rl.visitors {
-		candidates = append(candidates, ipTime{ip, vis.lastSeen})
-	}
-	// Simple selection: find n oldest
-	for i := 0; i < n && i < len(candidates); i++ {
-		minIdx := i
-		for j := i + 1; j < len(candidates); j++ {
-			if candidates[j].time.Before(candidates[minIdx].time) {
-				minIdx = j
-			}
-		}
-		candidates[i], candidates[minIdx] = candidates[minIdx], candidates[i]
-		delete(rl.visitors, candidates[i].ip)
-	}
 }
 
 func (rl *RateLimiter) cleanup() {
@@ -182,35 +154,16 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// TrustProxy controls whether to trust X-Forwarded-For and X-Real-IP headers.
-// WARNING: Only set to true if the application is behind a trusted reverse proxy.
-// If false (default), only RemoteAddr is used for rate limiting to prevent spoofing.
-var TrustProxy = false
-
 func getIP(r *http.Request) string {
-	// Only trust proxy headers if explicitly configured
-	// This prevents rate limit bypass via header spoofing
-	if TrustProxy {
-		// Check X-Forwarded-For first (for reverse proxy)
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			ips := strings.Split(xff, ",")
-			if len(ips) > 0 {
-				if ip := strings.TrimSpace(ips[0]); ip != "" {
-					return ip
-				}
-			}
-		}
-
-		// Check X-Real-IP
-		if xri := r.Header.Get("X-Real-IP"); xri != "" {
-			return xri
-		}
+	// ClientIPFromRemoteAddr / ClientIPFromXFF populate the normalized address
+	// in request context without mutating RemoteAddr.
+	if ip := middleware.GetClientIP(r.Context()); ip != "" {
+		return ip
 	}
 
-	// Use RemoteAddr (secure default)
+	// Defensive fallback for handlers invoked without the client-IP middleware.
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		// RemoteAddr may not contain a port (e.g., Unix sockets)
 		return r.RemoteAddr
 	}
 	return ip
