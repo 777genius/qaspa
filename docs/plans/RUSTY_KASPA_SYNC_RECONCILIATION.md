@@ -2145,3 +2145,16 @@ Three Qaspa commits after the previous snapshot were also classified:
 - SECURITY.md is governance/docs and should reflect Qaspa's actual private reporting path.
 
 The first sync trial should be the smallest complete non-consensus package: adapt the `spin` dependency fix and MASM package-include fix together in a focused branch/PR, preserve Qaspa ML-DSA dependencies, run workspace checks plus package archive verification, and run Windows MSVC package build. It must be compared against the exact upstream patches and not import unrelated upstream release metadata.
+
+
+## 20. First implementation trial — PR #23 (2026-12-05)
+
+[PR #23](https://github.com/qaspa-org/qaspa/pull/23) is the first bounded upstream synchronization implementation, created from current Qaspa master `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`. Its exact head is `9b2ad7af7901bb7bedaeab9cbdd0fa98fec42f03`.
+
+It adapts two upstream commits:
+- `91888a4a25ddeb941124ceaa05d7357fe72fe3d5`: lockfile-only spin 0.9.8→0.9.9, retaining Qaspa's `lock_api` edge because it is in Qaspa's resolved dependency graph;
+- `24854ef83998a6da29f4012fb6d2a8e225685702`: add `src/**/*.asm` to workspace package include; Qaspa has the MASM file and its hashes build script selects it on x86_64-pc-windows-msvc.
+
+The branch adds a focused workflow on Ubuntu and Windows to check the spin dependency tree, assert the MASM source appears in the `kaspa-hashes` package file list, build the package archive without verification, and compile/test `kaspa-hashes`. It also runs the repository root Rust CI. At the first snapshot, the new package workflow had both OS jobs queued and root Rust jobs queued; no PASS is claimed.
+
+The PR remains Draft until the exact-head checks pass. If the lockfile is not reproducible with `--locked`, update it through Cargo's resolver rather than manually weakening the gate. If Windows package verification fails, diagnose archive inclusion and MSVC assembly separately. This is a successful trial only after all required checks pass on the final PR head.
