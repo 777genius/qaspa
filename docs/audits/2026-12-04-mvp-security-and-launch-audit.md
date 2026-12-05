@@ -892,3 +892,6 @@ Source review of Chi v5.5.0's `ClientIPFromXFF` contract confirms that it panics
 ### Rate-limiter state eviction under source-IP churn
 
 Further review of the bounded per-IP visitor map found that evicting the oldest active limiter at capacity lets a distributed source-IP churn attack erase a victim's accumulated rate budget. Replaced eviction with a bounded shared overflow limiter: existing visitor entries are never displaced by new IPs, while unknown IPs share one aggregate limiter until normal cleanup frees map capacity. Added a regression test that fills the map, churns new IPs, and proves the victim's limiter pointer and exhausted budget remain unchanged. This trades fairness among overflow IPs for preserving active per-IP enforcement and a strict memory bound.
+### Keep Testcontainers E2E isolated from the short unit suite
+
+The dedicated `make test-e2e` target runs tests matching `_E2E`/`_Integration`, while `make test-unit` uses `go test -short`. The newly added `TestNetworkInfo_E2E` did not check `testing.Short()`, so the nominal unit-only step also required Docker/Testcontainers and ran the database E2E before the explicit E2E step repeated it. Added a `testing.Short()` skip with an explicit instruction to run `make test-e2e`; the dedicated E2E command does not set short mode and still executes the real PostgreSQL container test.
