@@ -1502,3 +1502,26 @@ Eight additional overlap paths were inspected at both pinned refs:
 
 - 105 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 36 overlap paths remain `NOT_REVIEWED`.
+
+
+## 61. Eighth source-level overlap batch: workspace, build, consensus and script-test contracts
+
+Ten additional paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `.cargo/config.toml` | Qaspa pins wasm_js getrandom and wasm MVP/reference-types flags; upstream adds rationale for the newer rustc/wasm-bindgen requirements | Preserve the actual target flags and add rationale comments; validate wasm-pack/wasm-opt/browser compatibility |
+| `.github/workflows/ci.yaml` | Qaspa root CI excludes service-only paths handled by dedicated workflows and provides manual dispatch; upstream runs root CI on all pushes/PRs with Rust 1.95 | Keep service workflow ownership and verify shared Rust paths cannot be skipped; use Qaspa's declared Rust 1.88 baseline unless deliberately upgraded |
+| `Cargo.toml` | Qaspa workspace is 1.1.0 and includes ML-DSA/stealth/FFI/testnet services; upstream 2.1.0 adds SeqCommit/SMT/covenant/ZK crates and Rust 1.95 | Preserve Qaspa product/version identity and evaluate upstream feature groups incrementally |
+| `consensus/core/Cargo.toml` | Qaspa has a minimal feature graph and Qaspa-specific WASM/devnet features; upstream adds a broad std/sign/metrics/atomic-mass/workflow feature graph | Map feature dependencies per target before porting; require native, WASM and no_std builds |
+| `consensus/benches/check_scripts.rs` | Qaspa benchmarks current TxScriptEngine/Schnorr flow; upstream benchmarks EngineCtx and transaction-v1 ComputeCommit/covenant | Keep baseline and add ML-DSA/mixed-script verification benchmarks when engine APIs are reconciled |
+| `consensus/src/consensus/factory.rs` | Qaspa DB schema version is 6 with Qaspa RocksDB budget/WAL/cache settings; upstream is version 7 with readonly-store and metadata API changes | Do not bump DB version or copy metadata changes without a Qaspa keyspace/migration inventory and old-DB open/resync/rollback tests |
+| `crypto/txscript/Cargo.toml` | Qaspa adds ML-DSA/stealth; upstream adds arkworks/Groth16 and expanded EngineCtx/WASM features | Preserve Qaspa PQ dependencies; defer the larger ZK stack absent an explicit product/protocol requirement |
+| `crypto/txscript/examples/kip-10.rs` | Qaspa uses the current TxScriptEngine API; upstream uses EngineCtx and v1 transaction fields | Keep the example aligned with the Qaspa engine and add a compile/run smoke test on API migration |
+| `crypto/txscript/test-data/script_tests.json` | Qaspa and upstream corpora differ in enabled/disabled opcode vectors (including CAT/SUBSTR vs BLAKE2B_WITH_KEY) | Reconcile every opcode against Qaspa's script-version map; do not merge test vectors without activation/compatibility review |
+| `math/benches/bench.rs` | Qaspa explicitly uses wrapping arithmetic and masked divisors; upstream uses ordinary arithmetic and clippy allowances | Preserve defined overflow behavior so benchmark results are stable across debug/release builds |
+
+### Updated overlap progress
+
+- 115 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 26 overlap paths remain `NOT_REVIEWED`.
