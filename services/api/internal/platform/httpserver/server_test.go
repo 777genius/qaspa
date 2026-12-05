@@ -108,3 +108,14 @@ func TestRateLimiterIgnoresForwardedChainFromUntrustedDirectPeer(t *testing.T) {
 		}
 	}
 }
+
+func TestNewServerRejectsInvalidTrustedProxyCIDR(t *testing.T) {
+	cfg := &config.Config{
+		Server: config.ServerConfig{TrustedProxyCIDRs: []string{"not-a-cidr"}},
+		CORS:   config.CORSConfig{AllowedOrigins: []string{"https://explorer.example"}},
+	}
+
+	if _, err := NewServer(cfg, zap.NewNop()); err == nil {
+		t.Fatal("NewServer() accepted an invalid trusted proxy CIDR")
+	}
+}
