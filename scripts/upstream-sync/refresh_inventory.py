@@ -143,6 +143,7 @@ def commit_metadata(repo: Path, sha: str) -> dict[str, str]:
         "merge": "true" if len(parents.split()) > 1 else "false",
         "subject": subject,
         "changed_paths": str(len(unique_paths)),
+        "changed_path_list": json.dumps(unique_paths),
     }
 
 
@@ -227,7 +228,7 @@ def main() -> int:
     prior_overlap = {r["path"]: r for r in prior_overlap_rows}
     overlaps = overlap_delta(up_paths, qa_paths, prior_overlap)
 
-    commit_fields = ["sha", "date", "parents", "merge", "subject", "changed_paths",
+    commit_fields = ["sha", "date", "parents", "merge", "subject", "changed_paths", "changed_path_list",
                      "review_status", "disposition", "evidence", "reviewer"]
     write_tsv(out_dir / "upstream-commits.tsv", commit_fields, up_rows)
     write_tsv(out_dir / "qaspa-commits.tsv", commit_fields, qa_rows)
