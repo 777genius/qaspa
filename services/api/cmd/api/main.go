@@ -122,7 +122,10 @@ func main() {
 	}
 
 	// Create HTTP server
-	server := httpserver.NewServer(cfg, logger)
+	server, err := httpserver.NewServer(cfg, logger)
+	if err != nil {
+		logger.Fatal("Invalid HTTP server configuration", zap.Error(err))
+	}
 
 	// Create WebSocket server (if enabled)
 	var wsServer *websocket.Server
