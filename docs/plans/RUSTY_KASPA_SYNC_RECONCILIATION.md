@@ -2149,15 +2149,15 @@ The first sync trial should be the smallest complete non-consensus package: adap
 
 ## 20. First implementation trial — PR #23 (2026-12-05)
 
-[PR #23](https://github.com/qaspa-org/qaspa/pull/23) is the first bounded upstream synchronization implementation, created from current Qaspa master `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`. Its exact head is `9b2ad7af7901bb7bedaeab9cbdd0fa98fec42f03`.
+[PR #23](https://github.com/qaspa-org/qaspa/pull/23) is the first bounded upstream synchronization implementation, created from current Qaspa master `66aef64f3830a4b5bdc5431bdf27c54f59c43fca`. Its current head must be re-read from GitHub before qualification; the package workflow has already exposed a real CI issue and the branch has received follow-up fixes.
 
 It adapts two upstream commits:
 - `91888a4a25ddeb941124ceaa05d7357fe72fe3d5`: lockfile-only spin 0.9.8→0.9.9, retaining Qaspa's `lock_api` edge because it is in Qaspa's resolved dependency graph;
-- `24854ef83998a6da29f4012fb6d2a8e225685702`: add `src/**/*.asm` to workspace package include; Qaspa has the MASM file and its hashes build script selects it on x86_64-pc-windows-msvc.
+- `24854ef83998a6da29f4012fb6d2a8e225685702`: add `src/**/*.asm` and the explicit `src/asm/*.asm` package patterns; Qaspa has the MASM file and its hashes build script selects it on x86_64-pc-windows-msvc.
 
-The branch adds a focused workflow on Ubuntu and Windows to check the spin dependency tree, assert the MASM source appears in the `kaspa-hashes` package file list, build the package archive without verification, and compile/test `kaspa-hashes`. It also runs the repository root Rust CI. At the first snapshot, the new package workflow had both OS jobs queued and root Rust jobs queued; no PASS is claimed.
+The branch adds a focused workflow on Ubuntu and Windows to check the spin dependency tree, assert the MASM source appears in the `kaspa-hashes` package file list, build and verify the package archive with `cargo package -p kaspa-hashes --locked`, and compile/test `kaspa-hashes`. It also runs the repository root Rust CI. The first Windows run failed because the package file-list assertion did not find the MASM file; follow-up review found the workflow assertion had also been malformed during an automated edit. The workflow was rewritten as valid YAML/PowerShell, the include patterns were made explicit, and package verification now uses Cargo's default package-build verification rather than `--no-verify`. The corrected exact-HEAD Linux/Windows package jobs and root Rust checks are currently queued; no PASS is claimed.
 
-The PR remains Draft until the exact-head checks pass. If the lockfile is not reproducible with `--locked`, update it through Cargo's resolver rather than manually weakening the gate. If Windows package verification fails, diagnose archive inclusion and MSVC assembly separately. This is a successful trial only after all required checks pass on the final PR head.
+The PR remains Draft until the exact-head checks pass. If the lockfile is not reproducible with `--locked`, update it through Cargo's resolver rather than manually weakening the gate. If Windows package verification fails, inspect the emitted package file list and distinguish archive inclusion from the MSVC assembly compiler/build step. This is a successful trial only after all required checks pass on the final PR head.
 
 
 ## 21. Qaspa-history source-review batch 1 (15 commits)
@@ -2251,3 +2251,14 @@ A repeatable refresh tool is now implemented in `scripts/upstream-sync/refresh_i
 - does not mutate branches, merge or cherry-pick.
 
 The pinned CI workflow is expected to validate the exact 372-row baseline and upload the generated inventory artifact. Its result must be checked before declaring the refresh mechanism qualified. Future syncs must update the pinned refs and re-run the review workflow; no decision is inferred from commit message or path similarity.
+
+
+## 26. Corrected PR #23 package trial gate (2026-12-05)
+
+The first Windows trial attempt exposed two separate issues:
+- The MASM source was not found in the `cargo package --list` output with the initial inherited `src/**/*.asm` include pattern.
+- The diagnostic workflow assertion was malformed by a text replacement, producing a failed workflow run with no usable job-level result.
+
+The workflow has been rewritten and its trigger now includes the dedicated integration branch so that the package gate executes on pushes as well as PR synchronization. The package include list now contains both `src/**/*.asm` and the narrower `src/asm/*.asm` pattern. The Windows PowerShell step prints the full package file list and checks the exact archive-relative path. The archive step now runs `cargo package -p kaspa-hashes --locked` with Cargo's package verification enabled, followed by the crate test suite.
+
+The corrected workflow is queued on PR #23's current exact HEAD. The initial failed attempt remains in the history and is not counted as a passing result. The trial remains Draft until the corrected Linux and Windows package jobs and the root Rust checks pass on the final head.
