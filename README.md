@@ -55,7 +55,7 @@ These milestones build on the code already present. An open PR or a test definit
 
 Optional privacy is part of Qaspa's product vision. The existing code already implements stealth receiving and wallet scanning. That implementation uses classical secp256k1 ECDH/Schnorr cryptography; an ML-DSA master key does not make that delegated spending path post-quantum.
 
-[PR #19](https://github.com/qaspa-org/qaspa/pull/19) develops a separate post-quantum receiving design based on fresh, one-time payment invoices. Its privacy objective is to make a recipient's persistent identity harder to link to individual received outputs, with **transparent amounts**. Full transaction-graph anonymity, hidden amounts and network/IP privacy are separate properties. The invoice proposal and its VM proof of concept still require protocol integration and independent cryptographic review.
+[PR #19](https://github.com/qaspa-org/qaspa/pull/19) develops a separate post-quantum receiving design based on fresh, one-time payment invoices. Its privacy objective is to make a recipient's persistent identity harder to link to individual received outputs, with **transparent amounts**. This depends on private invoice delivery, no invoice reuse and careful wallet behavior; combining inputs can link separate received payments. Full transaction-graph anonymity, hidden amounts and network/IP privacy are separate properties. The invoice proposal and its VM proof of concept still require protocol integration and independent cryptographic review.
 
 The optional-privacy policy, supported output types and activation rules must be reconciled with the final Genesis configuration. Post-quantum authorization, usable recovery and clear privacy guarantees are evaluated together.
 
@@ -70,9 +70,9 @@ Proposed collaboration deliverables include:
 - **Performance and verification:** measured signature, transaction-size and validation costs, documented resource limits and independently repeatable tests.
 - **Controlled pilots:** a local network with observable node, mining, indexing, API and wallet behavior, supported by acceptance criteria and published results.
 
-These proposed outputs overlap with the open-source research, migration-tooling and pilot areas described in [Binance's Post-Quantum Support Program announcement of 5 December 2026](https://www.binance.com/en/support/announcement/detail/b22b2ee7892c40daa7033f7c9298955a). Qaspa is independently maintained; this reference describes thematic alignment, not confirmed eligibility or support. Any funding or partnership will be announced explicitly.
+These proposed outputs overlap with the open-source research, migration-tooling and pilot areas described in [Binance's Post-Quantum Support Program announcement of 5 December 2026](https://www.binance.com/en/square/post/395537984563408). Qaspa is independently maintained; this reference describes thematic alignment, not confirmed eligibility or support. Any funding or partnership will be announced explicitly.
 
-Collaboration proposals should identify the component, deliverable, acceptance criteria, schedule and budget. Start through [Qaspa issues](https://github.com/qaspa-org/qaspa/issues) or a pull request.
+Collaboration proposals should identify the component, deliverable, acceptance criteria, schedule and budget. Contribute through a [Qaspa pull request](https://github.com/qaspa-org/qaspa/pulls), or discuss a specific workstream in its existing PR.
 
 ## Repository map
 
@@ -303,7 +303,7 @@ cargo run --release --bin kaspad -- --devnet --enable-unsynced-mining --utxoinde
 
 See the [testnet Makefile](testnet/Makefile) for multi-node/controller/miner tooling, the [wallet guide](wallet/README.md) for native/WASM development, and the [offline master guide](docs/guides/master_cold_storage.md) for delegation workflows. Final network defaults and the complete PQ payment path are tracked in the workstreams above.
 
-For WASM build targets, use the scripts in [`wasm/`](wasm/). For Stratum setup, use the [bridge guide](bridge/docs/README.md). Report Qaspa-specific issues in [this repository](https://github.com/qaspa-org/qaspa/issues).
+For WASM build targets, follow the [SDK guide](wasm/README.md). The pool's local Node.js SDK can be built from the repository root with `(cd wasm && bash build-node)`. For Stratum setup, use the [bridge guide](bridge/docs/README.md). Discuss Qaspa-specific implementation work in the [relevant pull request](https://github.com/qaspa-org/qaspa/pulls).
 
 ## Development and verification
 

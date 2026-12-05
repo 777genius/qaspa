@@ -36,7 +36,7 @@ PR #20's live pipeline exercises the data path across actual services rather tha
 
 ## Development setup
 
-Commands run from the component directory unless stated otherwise. There is no single package-manager installation for the entire monorepo.
+The component command examples below start at the repository root and then enter the relevant service directory. There is no single package-manager installation for the entire monorepo.
 
 Explorer (Node.js 22):
 
@@ -72,7 +72,7 @@ These are implemented development components; production qualification is ongoin
 
 The pool's target calculation, network identity and post-quantum payout path still need qualification. The faucet's placeholder key derivation and classical signing path are not a production PQ payout implementation. The pool's Flutter dashboard also references an external local dependency, so that frontend is not yet reproducible from this checkout alone.
 
-Optional privacy is the product direction. Existing stealth-related service code does not establish post-quantum privacy; the new one-time invoice design is tracked in [PR #19](https://github.com/qaspa-org/qaspa/pull/19). Its proposed receiver-unlinkability property retains transparent amounts.
+Optional privacy is the product direction. Existing stealth-related service code does not establish post-quantum privacy; the new one-time invoice design is tracked in [PR #19](https://github.com/qaspa-org/qaspa/pull/19). Its proposed receiver-unlinkability property retains transparent amounts and depends on private invoice delivery, avoiding reuse and careful wallet behavior; see the [security and privacy scope](../README.md#privacy-and-security-scope).
 
 ## Open-source collaboration
 
