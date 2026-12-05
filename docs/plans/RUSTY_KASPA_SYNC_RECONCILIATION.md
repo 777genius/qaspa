@@ -1996,3 +1996,18 @@ The machine ledger now records **287/369 reviewed** (183 source/patch, 104 scope
 Reviewed the exact first-parent diff for `fe95b68b` (87 changed files). This is not an ancestry-only merge: it combines consensus body/header/virtual processors, reachability and difficulty, pruning-proof build/validation, DB keys, mempool/orphan pool, notification/subscription, P2P/IBD/transaction relay, RPC service, Stratum Bridge, Risc0 precompile, wallet storage/sync and dependency changes. The correct disposition is one deferred TN12/covenant/pruning/transport/wallet integration package. It must not be cherry-picked file-by-file. Any Qaspa adoption requires coordinated DB version migration, consensus/reorg/pruning-proof verification, RPC/gRPC/wRPC compatibility, wallet persistence/recovery, mempool and Stratum E2E.
 
 The machine ledger now records **288/369 reviewed** (183 source/patch, 105 scope) and **81 NOT_REVIEWED** (14 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**.
+
+
+## 89. Arithmetic-safety port and Stratum worker lifecycle findings (2026-12-05)
+
+Eight additional upstream commits have been reviewed:
+
+- `2a47b249` is a broad arithmetic-side-effect audit. Two directly applicable guards were ported into PR #20: a total expanded-parent bound (`255 × 2048`) for both `CompressedParents` TryFrom paths, with a new `SizeExceeded` error and exact-boundary/oversize tests; and checked BigUint division in Stratum standard/alternative target calculation, returning the configured maximum target when tiny or NaN difficulty scales to zero. Commits: `511d471f`, `42875ca6`, `eb4165a1`. The global lint policy and unrelated changes were not imported. Exact-head CI is queued, so these fixes are not yet PASS-qualified.
+- `d7f9b159` reveals a worker-session metric bug: Qaspa's stats-cache hit returns before ensuring WORKER_START_TIME, and authorization does not sync it. A future small Stratum lifecycle fix should ensure metrics idempotently on cache hit and after wallet+worker authorization.
+- `a07d8b38` replaces remote-IP worker labels with stable `asic-{id}` labels. Qaspa currently falls back to remote IP when worker_name is absent; this exposes addresses in metrics and creates inconsistent series identity. Defer until a backward-compatible worker-label contract is chosen.
+- `78fc1c16` prevents VarDiff/session background jobs from recreating a pruned zero-share worker by using non-creating stats lookups. Qaspa's job paths still call `get_create_stats`; defer as a separate prune→job-tick→no-resurrection fix.
+- `34b6c3fe` changes TOTAL SPM from aggregate pool shares/uptime to average per-worker SPM. These are different metrics, not an unambiguous correctness fix; retain Qaspa's aggregate semantics until the product labels/desired meaning are explicit and multi-worker unequal-uptime tests exist.
+- `bac62c25` is a large txscript signature/covenant refactor touching runtime, builder, opcode table, resource meter, script vectors, mempool standardness and dependencies. Defer as one protocol-sensitive bundle until Qaspa's chain-bound/context-bound ML-DSA contract and opcode/class allocation are frozen.
+- `98a4ccd8` and `a41a333b` are Risc0 Windows symbol and dynamic image-ID verifier changes. Qaspa has no Risc0 verifier dependency/source tree, so neither applies to current scope.
+
+The machine ledger now records **296/369 reviewed** (184 source/patch, 112 scope) and **73 NOT_REVIEWED** (6 upstream, 67 Qaspa). The separate overlap ledger remains **141/141 reviewed**. The two arithmetic fixes are in PR #20 and require exact-head CI; the worker lifecycle/label/SPM items remain explicit follow-up candidates, not silently merged behavior changes.
