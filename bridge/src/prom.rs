@@ -3,9 +3,7 @@ use prometheus::proto::MetricFamily;
 use prometheus::{Counter, register_counter};
 use prometheus::{CounterVec, Gauge, GaugeVec, register_counter_vec, register_gauge, register_gauge_vec};
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "rkstratum_cpu_miner")]
-use std::collections::VecDeque;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -44,8 +42,10 @@ static BLOCK_ACCEPTED_COUNTER: OnceLock<CounterVec> = OnceLock::new();
 
 static BLOCK_NOT_CONFIRMED_BLUE_COUNTER: OnceLock<CounterVec> = OnceLock::new();
 
-/// Block gauge - unique instances per block mined
+/// Block gauge - bounded recent block samples, not an unbounded per-block history.
 static BLOCK_GAUGE: OnceLock<GaugeVec> = OnceLock::new();
+static RECENT_BLOCK_GAUGE_LABELS: OnceLock<parking_lot::Mutex<VecDeque<Vec<String>>>> = OnceLock::new();
+const MAX_BLOCK_GAUGE_SERIES: usize = 256;
 
 /// Disconnect counter - number of disconnects by worker
 static DISCONNECT_COUNTER: OnceLock<CounterVec> = OnceLock::new();
@@ -586,22 +586,58 @@ fn update_worker_activity(worker: &WorkerContext) {
     activity_map.lock().insert(key, Instant::now());
 }
 
+fn push_bounded_block_gauge(
+    gauge: &GaugeVec,
+    recent: &mut VecDeque<Vec<String>>,
+    labels: Vec<String>,
+) -> bool {
+    let Some(hash) = labels.last() else {
+        return false;
+    };
+
+    // A block may be reported more than once while it is still in the recent window.
+    if recent.iter().any(|existing| existing.last() == Some(hash)) {
+        return false;
+    }
+
+    let label_values = labels.iter().map(String::as_str).collect::<Vec<_>>();
+    gauge.with_label_values(&label_values).set(1.0);
+    recent.push_front(labels);
+
+    while recent.len() > MAX_BLOCK_GAUGE_SERIES {
+        if let Some(evicted) = recent.pop_back() {
+            let label_values = evicted.iter().map(String::as_str).collect::<Vec<_>>();
+            let _ = gauge.remove_label_values(&label_values);
+        }
+    }
+
+    true
+}
+
 /// Record a block found
 pub fn record_block_found(worker: &WorkerContext, nonce: u64, bluescore: u64, hash: String) {
-    if let Some(counter) = BLOCK_COUNTER.get() {
-        counter.with_label_values(&worker.labels()).inc();
-    }
-    if let Some(gauge) = BLOCK_GAUGE.get() {
-        let mut labels = worker.labels();
-        let nonce_str = nonce.to_string();
-        let bluescore_str = bluescore.to_string();
-        let timestamp_str =
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs().to_string();
-        labels.push(&nonce_str);
-        labels.push(&bluescore_str);
-        labels.push(&timestamp_str);
-        labels.push(&hash);
-        gauge.with_label_values(&labels).set(1.0);
+    let mut labels = worker.labels().into_iter().map(str::to_owned).collect::<Vec<_>>();
+    let nonce_str = nonce.to_string();
+    let bluescore_str = bluescore.to_string();
+    let timestamp_str =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs().to_string();
+    labels.push(nonce_str);
+    labels.push(bluescore_str);
+    labels.push(timestamp_str);
+    labels.push(hash);
+
+    let recorded = if let Some(gauge) = BLOCK_GAUGE.get() {
+        let recent = RECENT_BLOCK_GAUGE_LABELS
+            .get_or_init(|| parking_lot::Mutex::new(VecDeque::with_capacity(MAX_BLOCK_GAUGE_SERIES)));
+        push_bounded_block_gauge(gauge, &mut recent.lock(), labels)
+    } else {
+        true
+    };
+
+    if recorded {
+        if let Some(counter) = BLOCK_COUNTER.get() {
+            counter.with_label_values(&worker.labels()).inc();
+        }
     }
 }
 
@@ -1033,7 +1069,6 @@ async fn get_stats_json_filtered(instance_id: Option<&str>) -> StatsResponse {
                             nonce,
                             bluescore,
                         });
-                        stats.totalBlocks += 1;
                     }
                 }
             }
@@ -1050,6 +1085,7 @@ async fn get_stats_json_filtered(instance_id: Option<&str>) -> StatsResponse {
                     let entry = worker_stats.entry(key.clone()).or_insert_with(|| new_worker_info(instance, worker_key, wallet));
                     // Aggregate across multiple time series for the same (instance,worker,wallet)
                     entry.blocks = entry.blocks.saturating_add(count);
+                    stats.totalBlocks = stats.totalBlocks.saturating_add(count);
                 }
             }
         }
@@ -1485,6 +1521,57 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
     use tokio::io::AsyncReadExt;
+
+    #[test]
+    fn block_gauge_retention_is_bounded_and_evicts_oldest_series() {
+        use prometheus::core::Collector;
+
+        let gauge = GaugeVec::new(prometheus::Opts::new("test_mined_blocks", "test"), BLOCK_LABELS).unwrap();
+        let mut recent = VecDeque::new();
+
+        for index in 0..=MAX_BLOCK_GAUGE_SERIES {
+            let labels = vec![
+                "instance".to_string(),
+                "worker".to_string(),
+                "miner".to_string(),
+                "wallet".to_string(),
+                "127.0.0.1".to_string(),
+                "1".to_string(),
+                "2".to_string(),
+                index.to_string(),
+                format!("hash-{index}"),
+            ];
+            assert!(push_bounded_block_gauge(&gauge, &mut recent, labels));
+        }
+
+        assert_eq!(recent.len(), MAX_BLOCK_GAUGE_SERIES);
+        let family = gauge.collect().pop().unwrap();
+        assert_eq!(family.get_metric().len(), MAX_BLOCK_GAUGE_SERIES);
+        assert!(!family.get_metric().iter().any(|metric| {
+            metric.get_label().iter().any(|label| label.get_name() == "hash" && label.get_value() == "hash-0")
+        }));
+    }
+
+    #[test]
+    fn block_gauge_deduplicates_recent_hashes() {
+        let gauge = GaugeVec::new(prometheus::Opts::new("test_mined_blocks_dedupe", "test"), BLOCK_LABELS).unwrap();
+        let mut recent = VecDeque::new();
+        let labels = vec![
+            "instance".to_string(),
+            "worker".to_string(),
+            "miner".to_string(),
+            "wallet".to_string(),
+            "127.0.0.1".to_string(),
+            "1".to_string(),
+            "2".to_string(),
+            "3".to_string(),
+            "same-hash".to_string(),
+        ];
+
+        assert!(push_bounded_block_gauge(&gauge, &mut recent, labels.clone()));
+        assert!(!push_bounded_block_gauge(&gauge, &mut recent, labels));
+        assert_eq!(recent.len(), 1);
+    }
 
     async fn send_request(mode: HttpMode, request: &str) -> String {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
