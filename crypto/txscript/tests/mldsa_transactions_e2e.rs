@@ -11,9 +11,10 @@
 
 #![allow(dead_code)]
 //!
-//! Run with: cargo test --test mldsa_transactions_e2e --release -- --ignored --nocapture
+//! Run with: cargo test --test mldsa_transactions_e2e test_mldsa_transaction_creation_and_mining --release -- --ignored --exact --nocapture --test-threads=1
 
 use kaspa_addresses::{Address, Prefix, Version};
+use kaspa_consensus_core::config::bps::TenBps;
 use kaspa_consensus_core::hashing::sighash::SigHashReusedValuesUnsync;
 use kaspa_consensus_core::hashing::sighash_type::SIG_HASH_ALL;
 use kaspa_consensus_core::tx::{
@@ -376,7 +377,9 @@ impl TestNetwork {
 impl Drop for TestNetwork {
     fn drop(&mut self) {
         println!("\n  Shutting down network...");
-        thread::sleep(Duration::from_secs(1));
+        // TestNode::drop kills and reaps each child. Do that before removing
+        // the node data directories so no live process can still write there.
+        self.nodes.clear();
         let _ = fs::remove_dir_all(TEST_DIR);
     }
 }
@@ -421,22 +424,43 @@ fn test_mldsa_transaction_creation_and_mining() {
 
     println!("  ✓ Mined {} blocks", blocks.len());
 
-    // Wait for maturity (need 100 blocks for coinbase maturity in Kaspa)
-    println!("\n  Mining additional 100 blocks for coinbase maturity...");
-    network.nodes[0].generate_blocks(&wallet.address_string(), 100).expect("Failed to generate maturity blocks");
+    // Qaspa devnet is 10 BPS. Coinbase maturity is expressed in DAA score,
+    // not block count: TenBps::coinbase_maturity() is 1,000 DAA score.
+    let maturity_daa_score = TenBps::coinbase_maturity();
+    println!("\n  Mining {} additional blocks for coinbase maturity...", maturity_daa_score + 1);
+    network.nodes[0]
+        .generate_blocks(&wallet.address_string(), maturity_daa_score + 1)
+        .expect("Failed to generate maturity blocks");
 
-    thread::sleep(Duration::from_secs(2));
+    // Wait for the index to expose a coinbase UTXO whose DAA score is at least
+    // the configured maturity behind the latest indexed reward.
+    println!("\n📍 Phase 4: Checking mature UTXOs\n");
+    let mut utxos = Vec::new();
+    for _ in 0..60 {
+        let indexed = network.nodes[0]
+            .get_utxos_by_address(&wallet.address_string())
+            .expect("Failed to get UTXOs");
+        if let Some(current_daa_score) = indexed.iter().map(|u| u.block_daa_score).max() {
+            utxos = indexed
+                .into_iter()
+                .filter(|u| {
+                    !u.is_coinbase
+                        || current_daa_score.saturating_sub(u.block_daa_score) >= maturity_daa_score
+                })
+                .collect();
+            if !utxos.is_empty() {
+                break;
+            }
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
 
-    // Check UTXOs
-    println!("\n📍 Phase 4: Checking UTXOs\n");
-    let utxos = network.nodes[0].get_utxos_by_address(&wallet.address_string()).expect("Failed to get UTXOs");
-
-    println!("  ✓ Found {} UTXOs", utxos.len());
+    println!("  ✓ Found {} spendable UTXOs", utxos.len());
     let total_balance: u64 = utxos.iter().map(|u| u.amount).sum();
-    println!("    Total balance: {} sompi", total_balance);
+    println!("    Mature balance: {} sompi", total_balance);
 
-    assert!(!utxos.is_empty(), "Wallet should have UTXOs");
-    assert!(total_balance > 0, "Wallet should have balance");
+    assert!(!utxos.is_empty(), "Wallet should have coinbase UTXOs past DAA maturity");
+    assert!(total_balance > 0, "Mature wallet balance should be positive");
 
     // Create recipient wallet
     println!("\n📍 Phase 5: Creating recipient wallet\n");
@@ -449,7 +473,8 @@ fn test_mldsa_transaction_creation_and_mining() {
 
     let amount_to_send = 1_000_000_000u64; // 1 billion sompi
     // Cover the actual transaction/locking-script cost; the old 1,000 sompi
-    // fixture could be below the configured minimum relay fee.\n    let fee = 100_000u64;
+    // fixture could be below the configured minimum relay fee.
+    let fee = 100_000u64;
 
     println!("  Creating transaction:");
     println!("    From: {}", wallet.address_string());

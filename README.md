@@ -6,6 +6,8 @@ Qaspa builds on [Rusty Kaspa](https://github.com/kaspanet/rusty-kaspa) and its G
 
 The repository already contains substantial implementation across ML-DSA cryptography, transaction scripts and addresses, wallet master accounts and offline delegation, stealth receiving, native/C/WASM integration surfaces, mining infrastructure, and explorer/API/indexing services. Current work brings these components together into an independently configured Qaspa network with reproducible end-to-end verification.
 
+> **Current security qualification (2026-12-05):** ML-DSA-44 consensus verification and a direct P2PK script exist, but the ordinary wallet transaction signer is not yet integrated for ML-DSA UTXO spends. The current opcode uses an empty FIPS 204 context and the generic transaction-signing hash without an immutable Qaspa chain ID; it is not the proposed Genesis v1 signing domain. Existing stealth receiving/spending uses classical secp256k1 ECDH/Schnorr and is **not post-quantum safe**. The one-time PQ invoice design in [PR #19](https://github.com/qaspa-org/qaspa/pull/19) remains a proposal/VM PoC, not a production wallet, mempool, coinbase or recovery implementation, and has not received an independent cryptographic audit. Do not interpret the project vision as a claim that every current spend is quantum-resistant or that privacy is complete.
+
 [Implemented components](#implemented-components) · [Current work](#current-work-and-pull-requests) · [Research and collaboration](#open-source-research-and-collaboration) · [Build](#installation) · [Services](services/README.md)
 
 ## Vision
