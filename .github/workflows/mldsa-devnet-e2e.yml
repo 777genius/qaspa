@@ -59,4 +59,4 @@ jobs:
         run: cargo build --locked --release -p kaspad
 
       - name: Run ignored real-network ML-DSA transaction test
-        run: cargo test --locked --release -p kaspa-txscript --test mldsa_transactions_e2e -- --ignored --nocapture --test-threads=1
+        run: cargo test --locked --release -p kaspa-txscript --test mldsa_transactions_e2e test_mldsa_transaction_creation_and_mining -- --ignored --exact --nocapture --test-threads=1
