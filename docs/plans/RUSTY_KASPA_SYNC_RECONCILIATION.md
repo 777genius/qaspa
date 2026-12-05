@@ -1312,3 +1312,22 @@ The Qaspa WASM PSKT wrapper snapshots state before a role transition and restore
 
 - 79 of 141 overlap paths now have source-level review status and explicit dispositions.
 - 62 overlap paths remain `NOT_REVIEWED`.
+
+
+## 54. Eighteenth source-level overlap batch: RPC service and WRPC WASM client
+
+Two additional RPC paths were inspected at both pinned refs:
+
+| Overlap path | Confirmed difference | Safe disposition |
+|---|---|---|
+| `rpc/service/src/service.rs` | Qaspa adds stealth output/view-tag scanning, script-version UTXO pagination, safe-RPC gating and bounded ML-DSA anchor/delegation RPC (10,000 anchors, 512-byte metadata); upstream adds block reward, SeqCommit proof and address-v2/covenant UTXO pagination | Preserve Qaspa privacy/PQ methods and bounds; add upstream endpoints only after operation/protobuf IDs, cursor bounds and v1 mass semantics are reconciled. Verify the anchor-key set remains bounded by the anchor map and that restart/cleanup semantics are explicit |
+| `rpc/wrpc/wasm/src/client.rs` | Qaspa exposes its stealth notification/client surface; upstream adds block reward, address-v2 and covenant UTXO methods | Preserve Qaspa event payloads and add all upstream methods after RPC IDs and tx-v1 models are reconciled; require wasm-pack build/tests and generated TypeScript API compatibility |
+
+### RPC resource/privacy boundary
+
+The Qaspa service's in-memory ML-DSA anchor map has an explicit 10,000-entry cap and metadata length cap of 512 bytes. Keep these limits when adding upstream service methods. Safe RPC mode must continue to reject stealth subscriptions because view-tag/anchor notifications expose privacy-sensitive metadata. The new address-v2/covenant query endpoints must not bypass the existing safe-RPC policy or the cursor allocation bound.
+
+### Updated overlap progress
+
+- 81 of 141 overlap paths now have source-level review status and explicit dispositions.
+- 60 overlap paths remain `NOT_REVIEWED`.
