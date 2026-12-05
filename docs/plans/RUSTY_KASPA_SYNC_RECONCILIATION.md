@@ -2158,3 +2158,24 @@ It adapts two upstream commits:
 The branch adds a focused workflow on Ubuntu and Windows to check the spin dependency tree, assert the MASM source appears in the `kaspa-hashes` package file list, build the package archive without verification, and compile/test `kaspa-hashes`. It also runs the repository root Rust CI. At the first snapshot, the new package workflow had both OS jobs queued and root Rust jobs queued; no PASS is claimed.
 
 The PR remains Draft until the exact-head checks pass. If the lockfile is not reproducible with `--locked`, update it through Cargo's resolver rather than manually weakening the gate. If Windows package verification fails, diagnose archive inclusion and MSVC assembly separately. This is a successful trial only after all required checks pass on the final PR head.
+
+
+## 21. Qaspa-history source-review batch 1 (15 commits)
+
+The first Qaspa-side batch has 15 source-reviewed rows. Dispositions and exact evidence are in `commit-review-ledger.tsv`.
+
+Key findings:
+- `90de5e23`: the ML-DSA-44 secret-key size doctest correction (2528→2560) matches current `MlDsaLevel::secret_key_len()` and current keypair documentation.
+- `8ded441c`: the historical benchmark report has a Criterion source but no pinned machine/compiler/commit/raw output or reproducible block-capacity model; retain as historical only, not performance qualification.
+- `eb855d9a` and `3de3ee73`: historical coverage and production-ready claims are not reliable release evidence. The coverage report says QUBIC and lists Clone tests contradicted by the current non-Clone keypair design; implementation status is superseded by subsequent iterations and open audit gates.
+- `4fdc81d9`: the two-parent Qaspa ML-DSA feature merge is Qaspa-originated product scope (crypto/FFI/address/script/wallet/network tests), not upstream code to replay. Preserve the core, but do not inherit its old QUBIC/Kasplex docs as current truth.
+- `7bb9bdd8`: verified upstream merge with a 3-commit/69-path first-parent delta and 42 Qaspa-side commits/58 paths on the other parent. Imported consensus/header/validation, DB, mining, P2P, RPC and test changes are already ancestry; do not cherry-pick again.
+- `692067d1`: verified upstream merge with a 2-commit/24-path first-parent delta and 56 Qaspa-side commits/175 paths on the other parent. It migrates P2P flows from v5 to v7 with IBD, relay, pruning-proof and header/RPC dependencies; treat as existing protocol baseline, not a replay candidate.
+- `b7221541`: despite its lint subject, includes a real wallet fix for creating stealth change support and validating its requirement. Preserve the code; it also removes stale QUBIC docs.
+- `9dc43109`: reintroduces historical docs with unsupported QUBIC/Kasplex/readiness claims; keep the behavior-neutral test cleanup but do not use the docs as evidence.
+- `e5b53d1b`, `0388160a`, `b145343e`: Qaspa random-priority-fee feature plus dependent CLI/test wiring; preserve as one package, not upstream.
+- `f3bd31d6`: raises clippy too-many-arguments threshold 10→12; reject this lint weakening.
+- `d5a389da`: behavior-preserving lint cleanup in RPC collector and stealth integration tests.
+- `860b63d3`: Qaspa ML-DSA master account iteration-3 wallet/CLI/WASM implementation; preserve as Qaspa-specific vertical feature, but do not treat same-commit docs' production claims as qualified evidence.
+
+This batch reduces unreviewed Qaspa-history rows from 67 to 52. The next batch should focus on remaining Qaspa implementation commits and the later upstream merge ancestry, with special attention to network/testnet configuration, random-fee behavior, ML-DSA master lifecycle, and wallet/stealth integration.
