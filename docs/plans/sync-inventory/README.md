@@ -49,4 +49,4 @@ The six final upstream reviews are:
 - MASM `.asm` package include: adapt and verify package archives;
 - SECURITY.md: adapt Qaspa private reporting guidance without upstream reward promises.
 
-This is not yet a completed migration. The first implementation trial should be the bounded dependency/package slice (`spin` update + MASM archive include), not a consensus activation bundle.
+The first bounded dependency/package trial is now open as [PR #23](https://github.com/qaspa-org/qaspa/pull/23): `spin` 0.9.8→0.9.9 plus MASM archive inclusion. Its exact-HEAD Linux/Windows package workflow and root Rust CI are queued; it is not yet PASS-qualified. This is not a completed migration.
