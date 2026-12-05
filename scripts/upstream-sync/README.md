@@ -27,7 +27,7 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
 ## Outputs
 
 - snapshot.json: exact refs and counts
-- upstream-commits.tsv / qaspa-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and JSON path list, plus preserved human disposition
+- upstream-commits.tsv / qaspa-side-commits.tsv: commit SHA, date, parents, merge flag, changed-path count and JSON path list, plus preserved human disposition
 - upstream-changed-paths.tsv / qaspa-changed-paths.tsv: base/head blob inventory
 - overlap-paths.tsv: both-side path overlap plus prior human review decision
 - unreviewed-commits.tsv: new/missing decisions
@@ -36,7 +36,7 @@ scripts/upstream-sync/refresh_inventory.py rebuilds commit ancestry and tracked-
 
 1. The common base must be an ancestor of both refs; otherwise the command fails.
 2. The upstream ledger is base..upstream.
-3. The Qaspa-only ledger is qaspa --not base --not upstream, so already-imported upstream commits are not counted twice as Qaspa changes.
+3. The Qaspa-side ledger is qaspa --not base --not upstream. It means commits not reachable from the pinned current upstream ref; it can include commits imported from historical/diverged upstream branches as well as Qaspa-originated commits. The ledger disposition records that provenance; do not infer authorship from this side label.
 4. Merge commits remain explicit entries with every parent recorded; they are never flattened into an ambiguous patch list.
 5. New commits and new overlap paths are never auto-approved. They default to REVIEW_REQUIRED and make --check fail.
 6. The script never cherry-picks, merges, pushes, edits the tracked ledger, or changes a branch.
