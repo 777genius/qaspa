@@ -131,6 +131,12 @@ impl Mempool {
 
     /// Validates that the transaction wasn't already accepted into the DAG
     fn validate_transaction_unacceptance(&self, transaction: &MutableTransaction) -> RuleResult<()> {
+        // Coinbase transactions are constructed by consensus for block templates;
+        // they are never valid mempool submissions. Consensus isolation validation
+        // intentionally accepts well-formed coinbases for block processing, so the
+        // mempool must enforce this boundary explicitly.
+        reject_coinbase_from_mempool(transaction)?;
+
         // Reject if the transaction is registered as an accepted transaction
         let transaction_id = transaction.id();
         match self.accepted_transactions.has(&transaction_id) {
@@ -245,3 +251,45 @@ impl Mempool {
         }
     }
 }
+
+
+fn reject_coinbase_from_mempool(transaction: &MutableTransaction) -> RuleResult<()> {
+    let transaction_id = transaction.id();
+    if transaction.tx.is_coinbase() {
+        Err(RuleError::RejectInvalid(transaction_id))
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod coinbase_admission_tests {
+    use super::*;
+    use kaspa_consensus_core::{
+        subnets::{SUBNETWORK_ID_COINBASE, SUBNETWORK_ID_NATIVE},
+        tx::Transaction,
+    };
+
+    fn transaction(subnetwork_id: kaspa_consensus_core::subnets::SubnetworkId) -> MutableTransaction {
+        MutableTransaction::with_entries(
+            Transaction::new(0, vec![], vec![], 0, subnetwork_id, 0, vec![]),
+            vec![],
+        )
+    }
+
+    #[test]
+    fn rejects_coinbase_transaction_from_mempool() {
+        let coinbase = transaction(SUBNETWORK_ID_COINBASE);
+        assert_eq!(
+            reject_coinbase_from_mempool(&coinbase),
+            Err(RuleError::RejectInvalid(coinbase.id()))
+        );
+    }
+
+    #[test]
+    fn does_not_reject_native_transaction_by_subnetwork() {
+        let native = transaction(SUBNETWORK_ID_NATIVE);
+        assert_eq!(reject_coinbase_from_mempool(&native), Ok(()));
+    }
+}
+
