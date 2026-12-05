@@ -11,7 +11,7 @@
 
 #![allow(dead_code)]
 //!
-//! Run with: cargo test --test mldsa_transactions_e2e --release -- --ignored --nocapture
+//! Run with: cargo test --test mldsa_transactions_e2e test_mldsa_transaction_creation_and_mining --release -- --ignored --exact --nocapture --test-threads=1
 
 use kaspa_addresses::{Address, Prefix, Version};
 use kaspa_consensus_core::config::bps::TenBps;
