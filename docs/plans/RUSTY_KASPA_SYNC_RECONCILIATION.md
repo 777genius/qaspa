@@ -1799,7 +1799,7 @@ The ledger now records **190/369 reviewed** (139 source/patch, 51 scope): 112 up
 
 A deeper read of the wallet storage path found that the 1561707 delegation/expiry change also cleared in-memory ephemeral keys before file I/O and authenticated decryption. The unlock caller ignored the load error. If the encrypted key file was temporarily unreadable or corrupt, a wallet could unlock with an empty in-memory stealth-key store while hiding the failure.
 
-PR #20 now loads and authenticates the disk snapshot before replacing memory. If the file is absent, stale in-memory entries are still cleared intentionally; if read/decode/decrypt fails, the existing memory and modified flag are preserved. The unlock caller logs the error. A regression test covers corrupt storage preserving an existing entry. Commits: `144af8ba6c1350bf78e139a5d122156e0727cb4d`, `7a300b93b3db3afce5beabdc83c881b6ae81d0bc`. This fix is not yet CI-qualified.
+PR #20 now loads and authenticates the disk snapshot before replacing memory. If the file is absent, stale in-memory entries are still cleared intentionally; if read/decode/decrypt fails, the existing memory and modified flag are preserved. The unlock caller logs the error. A regression test covers corrupt storage preserving an existing entry. The remediation is present on the current PR #20 branch. This fix is not yet CI-qualified.
 
 Ledger status: **210/369 reviewed** (159 source/patch, 51 scope); **159 remain NOT_REVIEWED** (60 upstream, 99 Qaspa). The remaining wallet/RPC/PQ commits still need patch-level review.
 
@@ -1810,7 +1810,7 @@ Five additional Qaspa wallet/address commits were reviewed and recorded:
 
 - The stealth account work improves RPC-not-connected handling and address prefix/version checks, but an intermediate simulated-UTXO helper generated random, unrelated stealth key material and returned an empty script for invalid regular addresses. A later patch reverted this helper to require a valid non-stealth address; current PR #20 contains no generated Dart cache/temp files.
 - The address-script refactor correctly makes generic `pay_to_address_script` reject stealth addresses that require ephemeral output data, makes missing scan extents and invalid WASM UTXO ranges return errors, and validates Flutter send inputs through the wallet address parser.
-- The same history downgraded `Address::new` runtime invariants to `debug_assert!`, a release-only regression. PR #20 restores all-build assertions and adds regression tests in `c464920f6801e400d605ed63d978682075dcd9a9`.
+- The same history downgraded `Address::new` runtime invariants to `debug_assert!`, a release-only regression. PR #20 restores all-build assertions and adds regression tests in the current PR #20 branch.
 - The RPC converter now emits null for unrepresentable/nonstandard script addresses. This is acceptable for optional display metadata but must never be reused as an authorization or validity check; extraction failures remain intentionally non-fatal for block display.
 - Wallet builder methods now avoid panics but silently discard setter errors because the fluent API returns Self. Keep this as best-effort convenience only; production configuration should use fallible setters or verify the final configuration. Shutdown/cancel paths now log or return errors instead of panicking; callers must not interpret best-effort stop as confirmed shutdown.
 
