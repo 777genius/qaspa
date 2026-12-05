@@ -449,7 +449,8 @@ fn test_mldsa_transaction_creation_and_mining() {
 
     let amount_to_send = 1_000_000_000u64; // 1 billion sompi
     // Cover the actual transaction/locking-script cost; the old 1,000 sompi
-    // fixture could be below the configured minimum relay fee.\n    let fee = 100_000u64;
+    // fixture could be below the configured minimum relay fee.
+    let fee = 100_000u64;
 
     println!("  Creating transaction:");
     println!("    From: {}", wallet.address_string());
