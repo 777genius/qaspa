@@ -24,7 +24,7 @@ PR #20 is a separate paused Qaspa implementation/change source, not an upstream 
 - `overlap-paths.tsv`: prior overlap review with post-snapshot Qaspa blob SHAs refreshed.
 - `commit-review-ledger.tsv`: 372 historical commits (172 upstream-side, 200 Qaspa-side); 372 have explicit review status/disposition/evidence, 0 remain unreviewed.
 - `non-overlap-source-review.tsv`: eight high-risk one-sided paths with source review; CI verifies side membership, classification and all pinned blob IDs.
-- `dependency-refresh-review.tsv`: crate-by-crate decisions for the upstream HEAD dependency refresh (12 package rows; ADAPT/KEEP/SKIP/DEFER).
+- `dependency-refresh-review.tsv`: crate-by-crate decisions for the upstream HEAD dependency refresh (12 package rows) plus the separate chacha20 0.10.x applicability decision; ADAPT/KEEP/SKIP/DEFER.
 
 Method: the common-base commit SHA is resolvable and is verified as an ancestor of both pinned refs. The reviewed path manifests retain the previously audited 669/2,475-path deltas and the three verified Qaspa post-snapshot updates. The new full-history Git workflow regenerates path deltas from the pinned common base and both pinned heads, compares them with the tracked manifests, validates the 141 overlap rows and the eight one-sided sidecar rows against exact tree blobs, and uploads a reproducible artifact. The manifests are no longer accepted solely as retained snapshots; CI must prove they match the pinned Git trees.
 
