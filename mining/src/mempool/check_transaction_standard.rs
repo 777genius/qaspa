@@ -645,10 +645,10 @@ mod tests {
         ));
         let mut mtx = MutableTransaction::with_entries(
             tx,
-            vec![UtxoEntry::new(2 * SOMPI_PER_KASPA, mldsa_spk, 0, false)],
+            vec![Some(UtxoEntry::new(2 * SOMPI_PER_KASPA, mldsa_spk, 0, false))],
         );
-        mtx.calculated_non_contextual_masses = Some(NonContextualMasses::new(1000, 1000));
-        mtx.calculated_fee = Some(1000);
+        mtx.calculated_non_contextual_masses = Some(NonContextualMasses::new(5000, 5000));
+        mtx.calculated_fee = Some(SOMPI_PER_KASPA);
 
         let params: Params = NetworkType::Testnet.into();
         let mut config = Config::build_default(params.target_time_per_block(), false, params.max_block_mass);
