@@ -615,6 +615,8 @@ This is a source-confirmed unbounded-allocation pattern. Its exact remote reacha
 
 **Disposition:** P1, Qaspa-specific API hardening. It does not change consensus rules or the upstream merge selection, but it belongs in the service/RPC qualification work package and must not be lost when reconciling `rpc/core/src/model/message.rs`.
 
+**Implementation update (2026-12-05):** PR #20 now contains a source-level correction in `rpc/core/src/model/message.rs`: it rejects script-version cursor lengths outside the canonical 46–10,046-byte key bounds before allocating, verifies the embedded script length against the actual payload, and adds unit cases for `u32::MAX`, oversized, malformed, truncated and min/max valid keys. The new Rust checks are pending on PR #20 HEAD `9eb779bc145b258efe9097741953e9ee57ab5c80`; this does not yet replace the planned live wRPC malformed-frame E2E or broader dynamic-length decoder audit.
+
 ### Updated overlap progress
 
 The existing `rpc/core/src/model/message.rs` overlap disposition now records this additional resource-bound finding. The reviewed-path count remains 22 of 141; this adds a new acceptance gate to one already reviewed path, not a newly reviewed path.
