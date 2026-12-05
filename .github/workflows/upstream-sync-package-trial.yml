@@ -41,7 +41,7 @@ jobs:
       - name: Verify workspace dependency graph is locked
         shell: pwsh
         run: |
-          $tree = cargo tree --workspace --target all --invert spin --locked
+          $tree = cargo tree --color never --workspace --target all --invert spin --locked
           $treeExitCode = $LASTEXITCODE
           if ($treeExitCode -ne 0) { throw "cargo tree failed" }
           $treeText = $tree -join "`n"
